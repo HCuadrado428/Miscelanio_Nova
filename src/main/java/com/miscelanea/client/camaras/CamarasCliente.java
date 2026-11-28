@@ -302,7 +302,10 @@ public final class CamarasCliente {
             MundoCamaras.comprobarFabrica(mc);
             s.prepararLienzos();
             if (falsa == null || falsa.level() != mc.level) falsa = new ArmorStand(mc.level, s.ox, s.oy, s.oz);
-            falsa.moveTo(s.ox, s.oy - falsa.getEyeHeight(), s.oz, s.yaw, s.pitch);
+            // los pies en el punto exacto de la lente: la cámara propia (camaraPropia) nunca pasa por el tic del juego, así que
+            // su "altura de los ojos" es siempre 0 y mira desde los pies de esta entidad. (Antes se le restaba la altura de los
+            // ojos y la imagen salía desde casi dos bloques más abajo: desde dentro del suelo.)
+            falsa.moveTo(s.ox, s.oy, s.oz, s.yaw, s.pitch);
             falsa.setYHeadRot(s.yaw);
             falsa.yHeadRotO = s.yaw;
             falsa.xo = falsa.xOld = falsa.getX();
