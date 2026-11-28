@@ -6,12 +6,12 @@ Cómo van los números de versión:
 - **x.0.0**: cambios o añadidos grandes.
 
 Ramas del repositorio (cada una compila su propio jar al subir algo):
-- **main**: la versión que se juega (ahora la 1.3.3). No se sube de número hasta que lo diga el dueño del mod.
+- **main**: la versión que se juega (ahora la 1.3.2). No se sube de número hasta que lo diga el dueño del mod.
 - **arreglos**: la siguiente 1.x.y (solo arreglos). Se une a main en cuanto está probada, y de main pasa a las otras dos.
 - **novedades**: la siguiente 1.x.0 (cosas pequeñas). Se une a main cuando se publica.
 - **version-2**: la 2.0.0 (lo gordo). Recoge lo de main por el camino y se une al final.
 
-## 1.3.3
+## 1.3.2
 
 - **Cámaras de vigilancia: rehechas por dentro, como los marcos de SecurityCraft.** Antes la imagen la dibujaba otro jugador que estuviera cerca de la cámara y se mandaba como un vídeo en gris, pequeño y a saltos; si no había nadie cerca (o quien estaba llevaba shaders), salía «sin señal». Ahora:
   - Mientras miras una cámara, el **servidor mantiene cargada su zona** y te la manda, y es **tu ordenador** el que dibuja lo que ve: **a color**, con la calidad de tu juego y fluida.
@@ -23,9 +23,6 @@ Ramas del repositorio (cada una compila su propio jar al subir algo):
   - Las cámaras ya puestas se apuntan solas la primera vez que se carga su zona después de actualizar: hasta entonces no salen en la lista.
   - Configuración del servidor (`[camaras]`): `radio_chunks` (hasta dónde ve cada cámara; 3 = 7x7 chunks cargados por cámara que se mire) y `max_por_jugador` (4). Las opciones viejas (`max_activas`, `calidad`) ya no existen.
   - Cliente y servidor tienen que llevar los dos esta versión.
-
-## 1.3.2
-
 - **Peluche de Kaneis: quitado.** Ya no está en la pestaña «Peluches» ni sale de la máquina de garra. Los que hubiera puestos en el mundo o guardados en cofres desaparecen al actualizar.
 - **Mesa de DJ: «Emitir mi PC» ya coge el sonido del ordenador, no el micro.** Antes solo sabía grabar de las entradas de sonido, y en Windows lo que suena por los altavoces no es una entrada (salvo que actives la «Mezcla estéreo»), así que cogía el micrófono y Spotify solo se oía de rebote. Ahora:
   - En **Windows** hay una entrada nueva, **«Sonido del PC»**, que es la que sale elegida: manda tal cual lo que suena en tu ordenador (Spotify, YouTube…) sin configurar nada.
