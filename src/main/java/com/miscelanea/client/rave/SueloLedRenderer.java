@@ -36,7 +36,7 @@ public class SueloLedRenderer implements BlockEntityRenderer<SueloLedBlockEntity
             float k = 1 - (pulsos % 1F);
             brillo = 0.55F + 0.45F * k * k;
         } else {
-            paso = (int) ((be.getLevel().getGameTime() + pt) / 12);
+            paso = (int) ((be.getLevel().getGameTime() / 12) % 1_000_000L);
             brillo = 0.75F;
         }
         // ondas en diagonal: cada fila de la diagonal va un color por detrás

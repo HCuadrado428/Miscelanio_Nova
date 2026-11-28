@@ -78,7 +78,7 @@ public class BolaRenderer implements net.minecraft.client.renderer.blockentity.B
         @Override
         public void setCustomAnimations(BolaBlockEntity e, long id, AnimationState<BolaBlockEntity> st) {
             if (e.getLevel() == null) return;
-            float t = e.getLevel().getGameTime() + st.getPartialTick();
+            double t = e.getLevel().getGameTime() + (double) st.getPartialTick();
             var s = e.getBlockState();
             float g = s.getValue(LucesRave.ENCENDIDA) ? LucesRave.giroBola(t, s.getValue(LucesRave.MODO)) : 0;
             getBone("bola").ifPresent(b -> b.setRotY(g));

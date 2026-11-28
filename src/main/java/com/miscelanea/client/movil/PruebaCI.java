@@ -5543,6 +5543,26 @@ public final class PruebaCI {
                 if (be instanceof com.miscelanea.rave.FocoBlockEntity) focos++;
             }
             RESUMEN.add("  rave luces: bolas " + bolas + ", focos " + focos + ", estroboscopios cargados " + estrobos);
+            // en un mundo viejo (30 millones de ticks) el foco y la bola siguen moviéndose fino, no a saltos de varios ticks
+            double viejo = 30_000_000;
+            boolean fino = true;
+            for (int modo = 0; modo < 4; modo++) {
+                float a = com.miscelanea.rave.LucesRave.panFoco(viejo, modo, 0.3F), b = com.miscelanea.rave.LucesRave.panFoco(viejo + 0.25, modo, 0.3F),
+                        c = com.miscelanea.rave.LucesRave.panFoco(viejo + 0.5, modo, 0.3F);
+                fino &= a != b && b != c && Math.abs(c - a) < 0.2F;
+            }
+            fino &= com.miscelanea.rave.LucesRave.giroBola(viejo, 1) != com.miscelanea.rave.LucesRave.giroBola(viejo + 0.25, 1);
+            // el foco se orienta hacia donde mira quien lo pone, en el suelo y colgado
+            boolean orienta = true;
+            for (float yaw : new float[]{0, 90, 180, -90, 45, -135})
+                for (boolean colgado : new boolean[]{false, true}) {
+                    double g = com.miscelanea.rave.LucesRave.anguloGiro(com.miscelanea.rave.LucesRave.giroHacia(yaw, colgado));
+                    double fx = Math.sin(g), fz = colgado ? -Math.cos(g) : Math.cos(g);
+                    double mx = -Math.sin(Math.toRadians(yaw)), mz = Math.cos(Math.toRadians(yaw));
+                    orienta &= fx * mx + fz * mz > 0.97;
+                }
+            RESUMEN.add("  rave foco: se mueve fino en un mundo viejo " + fino + ", se orienta hacia donde miras " + orienta);
+            if (!fino || !orienta) throw new IllegalStateException("el foco se mueve a saltos o no se orienta (fino " + fino + ", orienta " + orienta + ")");
             if (bolas != 1 || focos != 2 || estrobos < 1) throw new IllegalStateException("faltan luces (bolas " + bolas + ", focos " + focos + ", estroboscopios " + estrobos + ")");
         });
         // hito 3: mesa de DJ con dos altavoces, poniendo un disco

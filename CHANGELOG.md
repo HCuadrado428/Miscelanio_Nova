@@ -27,6 +27,9 @@ Ramas del repositorio (cada una compila su propio jar al subir algo):
   - Cada jugador tiene un volumen propio para la emisión en el voicechat: tecla del voicechat → **Ajustar volúmenes** → **«Mesa de DJ»** (hasta el 400 %).
   - Las canciones de la mesa suenan por el volumen de **«Tocadiscos/Bloques musicales»** de las opciones de sonido de Minecraft: si lo tienes bajo, la mesa también.
 
+- **Foco móvil y bola de discoteca: ya no se mueven a saltos.** El movimiento se calculaba con la hora del mundo en un número de poca precisión: en un mundo nuevo iba fino, pero cuantos más días llevaba el mundo, peor (a partir de unos días de juego iba a tirones, y cada vez más gordos). Ahora va igual de fino siempre.
+- **Foco móvil: se orienta al ponerlo.** El barrido se centra hacia donde miras al colocarlo (16 direcciones), en el suelo y colgado. Antes apuntaba siempre hacia el sur en el suelo y hacia el norte colgado, daba igual cómo lo pusieras. Los focos que ya estén puestos siguen como estaban: quítalos y vuelve a ponerlos para orientarlos.
+
 ## 1.3.1
 
 - **Laboratorio: la consola por fin funciona.** Agachado + clic en la consola de una estación no cambiaba el nivel ni la temperatura: sacaba al sujeto (y, con algo en la mano, ni siquiera llegaba al bloque). Ahora:

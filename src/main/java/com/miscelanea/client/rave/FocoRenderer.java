@@ -39,13 +39,13 @@ public class FocoRenderer implements net.minecraft.client.renderer.blockentity.B
     static float pan(FocoBlockEntity e, float pt) {
         var s = e.getBlockState();
         if (!s.getValue(LucesRave.ENCENDIDA)) return 0;
-        return LucesRave.panFoco(e.getLevel().getGameTime() + pt, s.getValue(LucesRave.MODO), LucesRave.semilla(e.getBlockPos()));
+        return LucesRave.panFoco(e.getLevel().getGameTime() + (double) pt, s.getValue(LucesRave.MODO), LucesRave.semilla(e.getBlockPos()));
     }
 
     static float tilt(FocoBlockEntity e, float pt) {
         var s = e.getBlockState();
         if (!s.getValue(LucesRave.ENCENDIDA)) return 0.3F;
-        return LucesRave.tiltFoco(e.getLevel().getGameTime() + pt, s.getValue(LucesRave.MODO), LucesRave.semilla(e.getBlockPos()));
+        return LucesRave.tiltFoco(e.getLevel().getGameTime() + (double) pt, s.getValue(LucesRave.MODO), LucesRave.semilla(e.getBlockPos()));
     }
 
     static class Modelo extends GeoModel<FocoBlockEntity> {
@@ -96,13 +96,18 @@ public class FocoRenderer implements net.minecraft.client.renderer.blockentity.B
             ps.mulPose(Axis.XP.rotationDegrees(180));
             ps.translate(-0.5, -0.5, -0.5);
         }
+        // orientado hacia donde se puso (alrededor del eje del bloque); el haz de más abajo se gira lo mismo
+        float giro = LucesRave.anguloGiro(be.getBlockState().getValue(LucesRave.GIRO));
+        ps.translate(0.5, 0, 0.5);
+        ps.mulPose(Axis.YP.rotation(giro));
+        ps.translate(-0.5, 0, -0.5);
         geo.render(be, pt, ps, buf, luz, overlay);
         ps.popPose();
         var s = be.getBlockState();
         if (!s.getValue(LucesRave.ENCENDIDA) || be.getLevel() == null) return;
         // dirección de la cabeza: como en el modelo, primero la inclinación (eje X) y luego el giro de la horquilla (eje Y)
         float pan = pan(be, pt), tilt = tilt(be, pt);
-        Vector3f d = new Vector3f(0, 1, 0).rotateX(tilt).rotateY(pan);
+        Vector3f d = new Vector3f(0, 1, 0).rotateX(tilt).rotateY(pan + giro);
         Vector3f o = new Vector3f(0, EJE, 0).add(new Vector3f(d).mul(LENTE));
         if (colgado) {
             d.set(d.x, -d.y, -d.z);

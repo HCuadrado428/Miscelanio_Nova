@@ -17,17 +17,19 @@ public class FocoBlock extends LuzRaveBlock {
     public FocoBlock(Properties p) {
         super(p, FocoBlockEntity::new, RenderShape.ENTITYBLOCK_ANIMATED);
         registerDefaultState(stateDefinition.any().setValue(LucesRave.CON_SENAL, false).setValue(LucesRave.ENCENDIDA, true).setValue(LucesRave.MODO, 0)
-                .setValue(LucesRave.COLGADO, false).setValue(Muebles.COLOR, DyeColor.MAGENTA));
+                .setValue(LucesRave.COLGADO, false).setValue(LucesRave.GIRO, 0).setValue(Muebles.COLOR, DyeColor.MAGENTA));
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> b) {
-        b.add(LucesRave.ENCENDIDA, LucesRave.MODO, LucesRave.CON_SENAL, LucesRave.COLGADO, Muebles.COLOR);
+        b.add(LucesRave.ENCENDIDA, LucesRave.MODO, LucesRave.CON_SENAL, LucesRave.COLGADO, LucesRave.GIRO, Muebles.COLOR);
     }
 
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext c) {
-        return defaultBlockState().setValue(LucesRave.COLGADO, c.getClickedFace() == Direction.DOWN);
+        // el barrido se centra hacia donde mira quien lo pone
+        boolean colgado = c.getClickedFace() == Direction.DOWN;
+        return defaultBlockState().setValue(LucesRave.COLGADO, colgado).setValue(LucesRave.GIRO, LucesRave.giroHacia(c.getRotation(), colgado));
     }
 
     @Override

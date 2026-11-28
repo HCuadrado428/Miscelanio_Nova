@@ -6618,7 +6618,7 @@
   "block.miscelanea.bola_discoteca.ayuda": "Big mirror ball: hang it from the ceiling with 2 free blocks below. It spins and throws light spots all over the room.",
   "block.miscelanea.bola_discoteca.ayuda2": "Right-click: on/off. Sneak + click: speed. Use a dye to colour the spots.",
   "block.miscelanea.bola_discoteca.ayuda3": "It can also be switched on with redstone.",
-  "block.miscelanea.foco_movil.ayuda": "Moving head with a coloured beam that sweeps the room. On the floor or hanging from the ceiling.",
+  "block.miscelanea.foco_movil.ayuda": "Moving head with a coloured beam that sweeps the room. On the floor or hanging from the ceiling: it sweeps towards where you look when placing it.",
   "block.miscelanea.foco_movil.ayuda2": "Right-click: on/off. Sneak + click: pattern (slow sweep, fast, circles, crazy). Use a dye for the colour.",
   "block.miscelanea.foco_movil.ayuda3": "It can also be switched on with redstone.",
   "block.miscelanea.estroboscopio.ayuda": "Flashes white. Whoever looks at it from close sees the flash on the whole screen (not with \"Hide Lightning Flashes\").",

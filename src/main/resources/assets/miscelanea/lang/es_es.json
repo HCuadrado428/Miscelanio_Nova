@@ -6618,7 +6618,7 @@
   "block.miscelanea.bola_discoteca.ayuda": "Bola de espejos grande: cuélgala del techo con 2 bloques libres debajo. Gira y reparte manchas de luz por todo el local.",
   "block.miscelanea.bola_discoteca.ayuda2": "Clic derecho: encender o apagar. Agachado + clic: velocidad. Con un tinte, el color de las manchas.",
   "block.miscelanea.bola_discoteca.ayuda3": "También se enciende con redstone.",
-  "block.miscelanea.foco_movil.ayuda": "Cabeza móvil con un haz de luz de color que barre el local. En el suelo o colgado del techo.",
+  "block.miscelanea.foco_movil.ayuda": "Cabeza móvil con un haz de luz de color que barre el local. En el suelo o colgado del techo: barre hacia donde miras al ponerlo.",
   "block.miscelanea.foco_movil.ayuda2": "Clic derecho: encender o apagar. Agachado + clic: patrón (barrido lento, rápido, círculos, locura). Con un tinte, el color.",
   "block.miscelanea.foco_movil.ayuda3": "También se enciende con redstone.",
   "block.miscelanea.estroboscopio.ayuda": "Destella en blanco. Quien lo mire de cerca ve el destello en toda la pantalla (no con la opción «Ocultar destellos»).",
