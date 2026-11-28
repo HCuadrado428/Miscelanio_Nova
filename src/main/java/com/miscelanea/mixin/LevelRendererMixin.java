@@ -35,6 +35,23 @@ public abstract class LevelRendererMixin {
         if (com.miscelanea.client.pociones.EcoCliente.tapaCielo()) cir.setReturnValue(true);
     }
 
+    /*
+     * Cámaras de vigilancia (como los marcos de SecurityCraft): al dibujar desde una cámara, la lista de secciones que se ven
+     * la pone CamarasCliente, así que el juego no tiene que calcular la suya (la calcularía alrededor del jugador). Con
+     * Embeddium sí se le deja: lo hace él y sabe hacerlo desde cualquier sitio.
+     */
+    @Inject(method = "setupRender", at = @At("HEAD"), cancellable = true, require = 0)
+    private void miscelanea$camaraSinCalcular(CallbackInfo ci) {
+        if (com.miscelanea.client.camaras.CamarasCliente.dibujando && !com.miscelanea.client.camaras.CamarasCliente.EMBEDDIUM) ci.cancel();
+    }
+
+    /** Y las entidades de la zona de la cámara solo se dibujan si su sección está preparada: las de las cámaras van aparte. */
+    @Inject(method = "isChunkCompiled", at = @At("HEAD"), cancellable = true, require = 0)
+    private void miscelanea$seccionDeCamara(net.minecraft.core.BlockPos p, org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Boolean> cir) {
+        if (com.miscelanea.client.camaras.CamarasCliente.dibujando && !com.miscelanea.client.camaras.CamarasCliente.EMBEDDIUM
+                && com.miscelanea.client.camaras.MundoCamaras.compilada(p)) cir.setReturnValue(true);
+    }
+
     @Inject(method = "renderWorldBorder", at = @At("HEAD"), cancellable = true, require = 0)
     private void miscelanea$videoclipBorde(CallbackInfo ci) {
         if (VideoclipCliente.activo()) ci.cancel();

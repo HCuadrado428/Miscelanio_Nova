@@ -2,18 +2,22 @@ package com.miscelanea.client.camaras;
 
 import com.miscelanea.Miscelanea;
 import com.miscelanea.camaras.CamarasRed;
-import com.miscelanea.client.movil.MovilCaptura;
+import com.miscelanea.mixin.GameRendererAccessor;
+import com.miscelanea.mixin.LevelRendererAccessor;
 import com.miscelanea.mixin.MinecraftAccessor;
 import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.platform.Window;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexSorting;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import net.minecraft.Util;
 import net.minecraft.client.CameraType;
-import net.minecraft.client.GraphicsStatus;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.PostChain;
+import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
@@ -23,36 +27,42 @@ import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.common.Mod;
 import org.joml.Matrix4f;
 
-import java.util.*;
+import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import java.util.Set;
+import java.util.TreeSet;
 
 /**
- * Lado del cliente de las cámaras. Hace dos cosas:
- * <ul>
- *   <li><b>Ver</b>: las teles que están a la vista avisan de qué canal enseñan ({@link #visto}); cada medio segundo se lo
- *   decimos al servidor y los fotogramas JPEG que nos reenvía se guardan en una textura por canal.</li>
- *   <li><b>Transmitir</b>: si el servidor nos manda dibujar una cámara (somos quien tiene su chunk cargado), unas diez veces
- *   por segundo se dibuja el mundo desde su posición en una textura pequeña, se comprime en JPEG y se manda al servidor.</li>
- * </ul>
+ * Las cámaras de vigilancia en este cliente, al estilo de los marcos de SecurityCraft: el servidor me manda el mundo de
+ * alrededor de las cámaras que miro (ver {@link MundoCamaras}) y soy yo quien dibuja lo que ve cada una, en una textura que
+ * luego enseñan las teles, los monitores, la pantalla grande y el móvil. Solo se dibujan las cámaras que tengo en pantalla,
+ * una por fotograma y a unas 15 imágenes por segundo cada una.
  */
 @Mod.EventBusSubscriber(modid = Miscelanea.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
 public final class CamarasCliente {
     private CamarasCliente() {}
 
+    /** Con Embeddium (o Rubidium/Sodium) el mundo lo dibuja él: sabe solo qué se ve desde cada cámara. */
+    public static final boolean EMBEDDIUM = ModList.get().isLoaded("embeddium") || ModList.get().isLoaded("rubidium") || ModList.get().isLoaded("sodium");
+
     /** Se está dibujando una cámara de vigilancia (la cámara del móvil no debe copiar esa imagen). */
     public static volatile boolean dibujando;
 
-    // ------------------------------------------------------------------ ver
-    public static final class Senal {
-        public DynamicTexture tex;
-        public ResourceLocation rl;
-        public long ultimo, primero;
-        public int total;
-    }
+    /** Cada cuánto se vuelve a dibujar una misma cámara (milisegundos). */
+    private static final long INTERVALO = 66;
 
-    private static final Map<Integer, Senal> SENALES = new HashMap<>();
+    // ------------------------------------------------------------------ ver
+    /** Las cámaras que me manda el servidor, por canal. */
+    private static final Map<Integer, SenalCamara> SENALES = new HashMap<>();
     private static final Map<Integer, Long> VISTOS = new HashMap<>();
     private static List<Integer> lista = List.of();
     private static Map<Integer, String> NOMBRES = Map.of();
@@ -81,55 +91,78 @@ public final class CamarasCliente {
         return lista.get((int) ((Util.getMillis() / 6000) % lista.size()));
     }
 
-    public static Senal senal(int canal) {
+    @Nullable
+    public static SenalCamara senal(int canal) {
         return SENALES.get(canal);
     }
 
-    /** ¿Llega señal? (un fotograma en el último segundo y medio) */
+    /** ¿Hay imagen? (se ha dibujado hace menos de dos segundos) */
     public static boolean hayEnvio(int canal) {
-        Senal s = SENALES.get(canal);
-        return s != null && Util.getMillis() - s.ultimo < 1500;
+        SenalCamara s = SENALES.get(canal);
+        return s != null && s.rl != null && s.total > 0 && Util.getMillis() - s.ultimo < 2000;
     }
 
-    /** Fotogramas recibidos de un canal (para las pruebas). */
+    /** Imágenes dibujadas de un canal (para las pruebas). */
     public static int recibidos(int canal) {
-        Senal s = SENALES.get(canal);
+        SenalCamara s = SENALES.get(canal);
         return s == null ? 0 : s.total;
     }
 
-    /** Cuántas cámaras estoy dibujando ahora (para las pruebas). */
-    public static int dibujandoAhora() {
-        return ORDENES.size();
+    /** Lo que se ve ahora por ese canal, para mirarlo en las pruebas (hay que cerrarla), o null. */
+    @Nullable
+    public static NativeImage captura(int canal) {
+        SenalCamara s = SENALES.get(canal);
+        return s == null || s.salida == null || s.total == 0 ? null : com.miscelanea.client.movil.MovilCaptura.descargar(s.salida);
     }
 
-    public static long enviados() {
-        return enviados;
+    /** Para las pruebas: cuántas cámaras me manda el servidor y cuántas secciones del mundo se ven desde esa. */
+    public static String estado(int canal) {
+        SenalCamara s = SENALES.get(canal);
+        return SENALES.size() + " señales, " + MundoCamaras.cuantos() + " trozos de cámara guardados"
+                + (s == null ? ", el canal no llega" : ", canal " + canal + (s.lista ? " listo" : " esperando a la cámara") + ", " + s.secciones() + " secciones a la vista");
     }
 
-    private static long enviados;
-
-    // ------------------------------------------------------------------ transmitir
-    private record Orden(String dim, double x, double y, double z, float yaw, float pitch, int calidad, long hasta) {}
-
-    private static final Map<Integer, Orden> ORDENES = new LinkedHashMap<>();
-    private static int turno;
-    private static long ultTx;
-    private static boolean avisadoShaders;
-    private static TextureTarget grande, pequena;
-    private static ArmorStand falsa;
+    /** ¿Cae ese trozo de mundo en la zona de alguna cámara que estoy viendo? */
+    public static boolean enZona(int x, int z) {
+        for (SenalCamara s : SENALES.values()) if (s.cubre(x, z, 1)) return true;
+        return false;
+    }
 
     public static void recibir(int tipo, FriendlyByteBuf b) {
         try {
             switch (tipo) {
-                case CamarasRed.S_ORDEN -> {
-                    int canal = b.readVarInt();
-                    ORDENES.put(canal, new Orden(b.readUtf(), b.readDouble(), b.readDouble(), b.readDouble(), b.readFloat(), b.readFloat(),
-                            b.readUnsignedByte(), Util.getMillis() + 5000));
-                }
-                case CamarasRed.S_PARAR -> ORDENES.remove(b.readVarInt());
-                case CamarasRed.S_FRAME -> {
-                    int canal = b.readVarInt();
-                    fotograma(canal, b.readByteArray(CamarasRed.MAX_FRAME));
+                case CamarasRed.S_SENALES -> {
+                    int n = Math.min(32, b.readVarInt());
+                    Set<Integer> llegan = new HashSet<>();
+                    for (int i = 0; i < n; i++) {
+                        int canal = b.readVarInt();
+                        BlockPos pos = b.readBlockPos();
+                        int radio = b.readUnsignedByte();
+                        boolean lista = b.readBoolean();
+                        double ox = b.readDouble(), oy = b.readDouble(), oz = b.readDouble();
+                        float yaw = b.readFloat(), pitch = b.readFloat();
+                        llegan.add(canal);
+                        SenalCamara s = SENALES.get(canal);
+                        if (s != null && (!s.pos.equals(pos) || s.radio != radio)) {
+                            s.cerrar();
+                            s = null;
+                        }
+                        if (s == null) {
+                            s = new SenalCamara(canal, pos, radio);
+                            SENALES.put(canal, s);
+                        }
+                        s.lista = lista;
+                        s.ox = ox;
+                        s.oy = oy;
+                        s.oz = oz;
+                        s.yaw = yaw;
+                        s.pitch = pitch;
+                    }
+                    SENALES.entrySet().removeIf(e -> {
+                        if (llegan.contains(e.getKey())) return false;
+                        e.getValue().cerrar();
+                        return true;
+                    });
                 }
                 case CamarasRed.S_LISTA -> {
                     int n = Math.min(100, b.readVarInt());
@@ -150,56 +183,32 @@ public final class CamarasCliente {
         }
     }
 
-    private static void fotograma(int canal, byte[] jpeg) {
-        NativeImage img = MovilCaptura.decodificar(jpeg);
-        if (img == null) return;
-        try {
-            Senal s = SENALES.computeIfAbsent(canal, k -> new Senal());
-            if (s.tex == null || s.tex.getPixels() == null || s.tex.getPixels().getWidth() != img.getWidth() || s.tex.getPixels().getHeight() != img.getHeight()) {
-                if (s.rl != null) Minecraft.getInstance().getTextureManager().release(s.rl);
-                s.tex = new DynamicTexture(img.getWidth(), img.getHeight(), false);
-                // con sitio para los mipmaps: DynamicTexture reserva solo un nivel y glGenerateMipmap no hacía nada
-                int niveles = Math.max(0, Math.min(4, 31 - Integer.numberOfLeadingZeros(Math.min(img.getWidth(), img.getHeight()))));
-                com.mojang.blaze3d.platform.TextureUtil.prepareImage(s.tex.getId(), niveles, img.getWidth(), img.getHeight());
-                s.tex.setFilter(true, true);    // suavizado al ampliarla y, al verla pequeña en la tele, reducida con mipmaps (si no, sale granulada)
-                s.rl = Minecraft.getInstance().getTextureManager().register("miscelanea_camara", s.tex);
-            }
-            s.tex.getPixels().copyFrom(img);
-            s.tex.upload();
-            org.lwjgl.opengl.GL30.glGenerateMipmap(org.lwjgl.opengl.GL11.GL_TEXTURE_2D);   // la textura sigue enlazada tras subirla
-            long ahora = Util.getMillis();
-            if (s.total == 0) s.primero = ahora;
-            s.ultimo = ahora;
-            s.total++;
-        } finally {
-            img.close();
-        }
-    }
-
-    /** Al salir del mundo: se olvida todo. */
+    /** Al salir del mundo o cambiar de dimensión: se olvida todo. */
     public static void limpiar() {
-        for (Senal s : SENALES.values()) if (s.rl != null) Minecraft.getInstance().getTextureManager().release(s.rl);
+        for (SenalCamara s : SENALES.values()) s.cerrar();
         SENALES.clear();
         VISTOS.clear();
-        ORDENES.clear();
-        VISTAS.clear();
+        MundoCamaras.limpiar();
         lista = List.of();
         NOMBRES = Map.of();
+        falsa = null;
     }
 
     @SubscribeEvent
     public static void salir(net.minecraftforge.client.event.ClientPlayerNetworkEvent.LoggingOut e) {
         limpiar();
-        falsa = null;
+        nivelAnterior = null;
     }
+
+    private static net.minecraft.client.multiplayer.ClientLevel nivelAnterior;
 
     // ------------------------------------------------------------------ cada tick: decir qué se mira
     private static int tick;
     private static boolean mirabaAlgo;
 
     /*
-     * Mientras se dibuja una cámara, lo que le pasa al jugador que transmite (catalejo, correr, borrachera, sustos, retroceso
-     * de las armas...) no puede salir en la imagen: el ángulo de visión y el giro son los de la cámara, y nada más.
+     * Mientras se dibuja una cámara, lo que le pasa al jugador (catalejo, correr, borrachera, sustos, retroceso de las
+     * armas...) no puede salir en la imagen: el ángulo de visión y el giro son los de la cámara, y nada más.
      */
     @SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.LOWEST)
     public static void fovCamara(net.minecraftforge.client.event.ViewportEvent.ComputeFov e) {
@@ -219,18 +228,14 @@ public final class CamarasCliente {
         if (e.phase != TickEvent.Phase.END) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) return;
+        // otro mundo (otra dimensión): lo que había era del anterior
+        if (mc.level != nivelAnterior) {
+            if (nivelAnterior != null) limpiar();
+            nivelAnterior = mc.level;
+        }
         if (++tick % 10 != 0) return;
         long ahora = Util.getMillis();
         VISTOS.values().removeIf(t -> ahora - t > 700);
-        // texturas de canales que ya no llegan y lo que veían cámaras que ya no dibujo: fuera (antes duraban hasta desconectar)
-        if (tick % 200 == 0) {
-            SENALES.entrySet().removeIf(en -> {
-                if (VISTOS.containsKey(en.getKey()) || ahora - en.getValue().ultimo < 30_000) return false;
-                if (en.getValue().rl != null) mc.getTextureManager().release(en.getValue().rl);
-                return true;
-            });
-            VISTAS.values().removeIf(v -> ahora - (Long) v[2] > 30_000);
-        }
         Set<Integer> c = new TreeSet<>(VISTOS.keySet());
         // en automático también interesan los canales que rota la tele (el 0 en sí solo pide la lista de cámaras)
         if (c.contains(0)) c.add(efectivo(0));
@@ -243,52 +248,40 @@ public final class CamarasCliente {
         });
     }
 
-    // ------------------------------------------------------------------ cada fotograma: dibujar lo que me han mandado
-    @SubscribeEvent
-    public static void fotograma(TickEvent.RenderTickEvent e) {
-        if (e.phase != TickEvent.Phase.END || ORDENES.isEmpty()) return;
-        Minecraft mc = Minecraft.getInstance();
-        long ahora = Util.getMillis();
-        ORDENES.values().removeIf(o -> o.hasta() < ahora);
-        if (ORDENES.isEmpty() || mc.level == null || mc.player == null || ahora - ultTx < 95) return;
-        ultTx = ahora;
-        if (MovilCaptura.shaders() || mc.options.graphicsMode().get() == GraphicsStatus.FABULOUS) {
-            if (!avisadoShaders) {
-                avisadoShaders = true;
-                Miscelanea.LOGGER.warn("[Cámaras] Con shaders o gráficos fabulosos no se puede dibujar desde una cámara: no se transmite");
-            }
-            return;
-        }
-        List<Integer> canales = new ArrayList<>(ORDENES.keySet());
-        int canal = canales.get(turno++ % canales.size());
-        Orden o = ORDENES.get(canal);
-        if (!mc.level.dimension().location().toString().equals(o.dim())) return;
-        byte[] jpeg = dibujar(mc, canal, o);
-        if (jpeg == null) return;
-        enviados++;
-        CamarasRed.alServidor(CamarasRed.C_FRAME, b -> {
-            b.writeVarInt(canal);
-            b.writeByteArray(jpeg);
-        });
+    // ------------------------------------------------------------------ cada fotograma: dibujar una de las cámaras que miro
+    private static ArmorStand falsa;
+    private static net.minecraft.client.Camera camaraPropia;
+    private static boolean avisado;
+
+    /** ¿Tengo esa cámara en pantalla ahora (en una tele, en la pantalla grande o en el móvil)? */
+    private static boolean enPantalla(int canal, long ahora) {
+        Long t = VISTOS.get(canal);
+        if (t != null && ahora - t < 1000) return true;
+        Long auto = VISTOS.get(0);
+        return auto != null && ahora - auto < 1000 && efectivo(0) == canal;
     }
 
-    /** Dibuja el mundo desde la cámara en una textura y devuelve el JPEG de 128x72, o null. */
-    /** Lo que ve cada cámara (qué trozos del mundo), de una pasada para la siguiente; y de qué zona de dibujado es. */
-    private static final Map<Integer, Object[]> VISTAS = new HashMap<>();
-    private static net.minecraft.client.Camera camaraPropia;
-    /** Calidad del JPEG: se queda en la que cabe (si fuera cambiando de un fotograma a otro, la imagen "temblaría"). */
-    private static int calidadJpeg = 78, fotogramasBien;
-
-    @SuppressWarnings({"rawtypes", "unchecked"})
-    private static byte[] dibujar(Minecraft mc, int canal, Orden o) {
-        var gr = mc.gameRenderer;
-        var lr = (com.miscelanea.mixin.LevelRendererAccessor) mc.levelRenderer;
-        // si el juego aún está calculando qué ve el jugador, no se toca: se intenta en el fotograma siguiente
-        java.util.concurrent.Future<?> pendiente = lr.miscelanea$calculo();
-        if (pendiente != null && !pendiente.isDone()) {
-            ultTx = 0;
-            return null;
+    @SubscribeEvent
+    public static void fotograma(TickEvent.RenderTickEvent e) {
+        if (e.phase != TickEvent.Phase.END || SENALES.isEmpty()) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null || mc.level != nivelAnterior) return;
+        long ahora = Util.getMillis();
+        // la que lleva más tiempo sin dibujarse de las que tengo en pantalla
+        SenalCamara toca = null;
+        for (SenalCamara s : SENALES.values()) {
+            if (!s.lista || ahora - s.ultimo < INTERVALO || !enPantalla(s.canal, ahora)) continue;
+            if (toca == null || s.ultimo < toca.ultimo) toca = s;
         }
+        if (toca != null) dibujar(mc, toca);
+    }
+
+    /** Dibuja el mundo desde la cámara en su textura, dejando el juego como estaba. */
+    private static void dibujar(Minecraft mc, SenalCamara s) {
+        var gr = mc.gameRenderer;
+        LevelRenderer lr = mc.levelRenderer;
+        var acceso = (LevelRendererAccessor) lr;
+        Window ventana = mc.getWindow();
         RenderTarget original = mc.getMainRenderTarget();
         Entity camaraAntes = mc.getCameraEntity();
         CameraType tipoAntes = mc.options.getCameraType();
@@ -297,147 +290,88 @@ public final class CamarasCliente {
         var entidadMiraAntes = mc.crosshairPickEntity;
         Matrix4f proyAntes = new Matrix4f(RenderSystem.getProjectionMatrix());
         VertexSorting ordenAntes = RenderSystem.getVertexSorting();
-        // lo que ve el jugador (se devuelve tal cual al acabar)
-        Object almacenJugador = lr.miscelanea$almacen().get();
-        double px = lr.miscelanea$x(), py = lr.miscelanea$y(), pz = lr.miscelanea$z(), prx = lr.miscelanea$rx(), pry = lr.miscelanea$ry();
-        boolean recalcularAntes = lr.miscelanea$recalcular();
-        Object[] vista = VISTAS.get(canal);
-        if (vista != null && vista[1] != lr.miscelanea$zona()) vista = null;      // se ha recargado el dibujado: lo guardado ya no vale
-        boolean primera = vista == null;
-        float aspecto = (float) mc.getWindow().getWidth() / Math.max(1, mc.getWindow().getHeight());
-        int sw = o.calidad() <= 0 ? 256 : o.calidad() == 1 ? 384 : 512, sh = sw * 9 / 16;
-        int th = sh * 2, tw = Math.max(sw, Math.min(sw * 4, Math.round(th * aspecto)));
+        int anchoAntes = ventana.getWidth(), altoAntes = ventana.getHeight();
+        float mareo = mc.player.spinningEffectIntensity, mareoAntes = mc.player.oSpinningEffectIntensity;
+        // con gráficos "fabulosos" el juego dibuja por capas en texturas del tamaño de la ventana: aquí no
+        RenderTarget capa1 = acceso.miscelanea$translucido(), capa2 = acceso.miscelanea$objetos(), capa3 = acceso.miscelanea$particulas(),
+                capa4 = acceso.miscelanea$clima(), capa5 = acceso.miscelanea$nubes();
+        PostChain cadena = acceso.miscelanea$transparencia();
+        ObjectArrayList<LevelRenderer.RenderChunkInfo> seccionesJugador = EMBEDDIUM ? null : lr.renderChunksInFrustum.clone();
         boolean bien = false;
         try {
-            if (grande == null || grande.width != tw || grande.height != th) {
-                if (grande != null) grande.destroyBuffers();
-                grande = new TextureTarget(tw, th, true, Minecraft.ON_OSX);
-            }
-            if (pequena == null || pequena.width != sw) {
-                if (pequena != null) pequena.destroyBuffers();
-                pequena = new TextureTarget(sw, sh, false, Minecraft.ON_OSX);
-            }
-            if (falsa == null || falsa.level() != mc.level) falsa = new ArmorStand(mc.level, o.x(), o.y(), o.z());
-            falsa.moveTo(o.x(), o.y() - falsa.getEyeHeight(), o.z(), o.yaw(), o.pitch());
-            falsa.setYHeadRot(o.yaw());
-            falsa.yHeadRotO = o.yaw();
+            MundoCamaras.comprobarFabrica(mc);
+            s.prepararLienzos();
+            if (falsa == null || falsa.level() != mc.level) falsa = new ArmorStand(mc.level, s.ox, s.oy, s.oz);
+            falsa.moveTo(s.ox, s.oy - falsa.getEyeHeight(), s.oz, s.yaw, s.pitch);
+            falsa.setYHeadRot(s.yaw);
+            falsa.yHeadRotO = s.yaw;
+            falsa.xo = falsa.xOld = falsa.getX();
+            falsa.yo = falsa.yOld = falsa.getY();
+            falsa.zo = falsa.zOld = falsa.getZ();
+            falsa.yRotO = s.yaw;
+            falsa.xRotO = s.pitch;
             if (camaraPropia == null) camaraPropia = new net.minecraft.client.Camera();
+            mc.renderBuffers().bufferSource().endBatch();      // lo que quedara por pintar del jugador, antes de cambiar nada
             dibujando = true;
-            if (!primera) lr.miscelanea$almacen().set(vista[0]);
-            lr.miscelanea$recalcular(true);
-            ((MinecraftAccessor) mc).miscelanea$setMainRenderTarget(grande);
             ((MinecraftAccessor) mc).miscelanea$setCameraEntity(falsa);
-            ((com.miscelanea.mixin.GameRendererAccessor) gr).miscelanea$setMainCamera(camaraPropia);
+            ((GameRendererAccessor) gr).miscelanea$setMainCamera(camaraPropia);
             mc.options.setCameraType(CameraType.FIRST_PERSON);
             gr.setRenderHand(false);
-            grande.setClearColor(0.05F, 0.05F, 0.07F, 1.0F);
-            grande.clear(Minecraft.ON_OSX);
-            grande.bindWrite(true);
+            gr.setRenderBlockOutline(false);
+            mc.player.spinningEffectIntensity = mc.player.oSpinningEffectIntensity = 0;
+            ventana.setWidth(SenalCamara.ANCHO);      // la proporción de la imagen sale de la ventana
+            ventana.setHeight(SenalCamara.ALTO);
+            acceso.miscelanea$translucido(null);
+            acceso.miscelanea$objetos(null);
+            acceso.miscelanea$particulas(null);
+            acceso.miscelanea$clima(null);
+            acceso.miscelanea$nubes(null);
+            acceso.miscelanea$transparencia(null);
+            if (!EMBEDDIUM) {
+                s.descubrir();
+                s.aplicar(lr.renderChunksInFrustum);
+            }
+            s.lienzo.setClearColor(0.05F, 0.05F, 0.07F, 1.0F);
+            s.lienzo.clear(Minecraft.ON_OSX);
+            s.lienzo.bindWrite(true);
+            ((MinecraftAccessor) mc).miscelanea$setMainRenderTarget(s.lienzo);
             gr.renderLevel(mc.getFrameTime(), Util.getNanos(), new PoseStack());
+            if (!EMBEDDIUM) s.recortar(new Frustum(lr.getFrustum()).offsetToFullyIncludeCameraCube(8));
             bien = true;
         } catch (Throwable t) {
-            Miscelanea.LOGGER.warn("[Cámaras] No se pudo dibujar desde la cámara: {}", t.toString());
-            ORDENES.clear();
-        } finally {
-            // se espera a que acabe el cálculo de lo que ve la cámara (unos milisegundos) y se guarda para la próxima pasada
-            boolean acabado = true;
-            java.util.concurrent.Future<?> f = lr.miscelanea$calculo();
-            if (f != null && !f.isDone()) {
-                try {
-                    f.get(250, java.util.concurrent.TimeUnit.MILLISECONDS);
-                } catch (Throwable t) {
-                    acabado = false;
-                }
+            if (!avisado) {
+                avisado = true;
+                Miscelanea.LOGGER.warn("[Cámaras] No se pudo dibujar desde la cámara del canal {}", s.canal, t);
             }
-            if (bien && acabado) VISTAS.put(canal, new Object[]{lr.miscelanea$almacen().get(), lr.miscelanea$zona(), Util.getMillis()});
-            // y todo vuelve a como lo tenía el jugador
-            lr.miscelanea$almacen().set(almacenJugador);
-            lr.miscelanea$x(px);
-            lr.miscelanea$y(py);
-            lr.miscelanea$z(pz);
-            lr.miscelanea$rx(prx);
-            lr.miscelanea$ry(pry);
-            lr.miscelanea$recalcular(recalcularAntes || !acabado);
-            lr.miscelanea$recortar().set(true);
+            s.ultimo = Util.getMillis() + 2000;      // se deja descansar un par de segundos antes de volver a intentarlo
+        } finally {
+            // todo vuelve a como lo tenía el jugador
+            if (seccionesJugador != null) {
+                lr.renderChunksInFrustum.clear();
+                lr.renderChunksInFrustum.addAll(seccionesJugador);
+            }
+            acceso.miscelanea$translucido(capa1);
+            acceso.miscelanea$objetos(capa2);
+            acceso.miscelanea$particulas(capa3);
+            acceso.miscelanea$clima(capa4);
+            acceso.miscelanea$nubes(capa5);
+            acceso.miscelanea$transparencia(cadena);
+            ventana.setWidth(anchoAntes);
+            ventana.setHeight(altoAntes);
+            mc.player.spinningEffectIntensity = mareo;
+            mc.player.oSpinningEffectIntensity = mareoAntes;
             ((MinecraftAccessor) mc).miscelanea$setMainRenderTarget(original);
             ((MinecraftAccessor) mc).miscelanea$setCameraEntity(camaraAntes);
-            ((com.miscelanea.mixin.GameRendererAccessor) gr).miscelanea$setMainCamera(camJugador);
+            ((GameRendererAccessor) gr).miscelanea$setMainCamera(camJugador);
             mc.options.setCameraType(tipoAntes);
             mc.hitResult = miraAntes;
             mc.crosshairPickEntity = entidadMiraAntes;
             gr.setRenderHand(true);
+            gr.setRenderBlockOutline(true);
             RenderSystem.setProjectionMatrix(proyAntes, ordenAntes);
-            original.bindWrite(true);
             dibujando = false;
-        }
-        // la primera pasada de una cámara aún usa lo que veía el jugador (le faltarían trozos): no se manda
-        if (!bien || primera) {
-            if (primera) ultTx = 0;
-            return null;
-        }
-        // solo la franja central 16:9: con la ventana en 16:10, 4:3 o ultrapanorámica, la imagen salía aplastada o estirada
-        int cx0 = 0, cy0 = 0, cx1 = grande.width, cy1 = grande.height;
-        if (grande.width * 9 > grande.height * 16) {
-            int cw = grande.height * 16 / 9;
-            cx0 = (grande.width - cw) / 2;
-            cx1 = cx0 + cw;
-        } else {
-            int ch = grande.width * 9 / 16;
-            cy0 = (grande.height - ch) / 2;
-            cy1 = cy0 + ch;
-        }
-        MovilCaptura.copiar(grande, cx0, cy0, cx1, cy1, pequena);
-        original.bindWrite(true);
-        try (NativeImage img = MovilCaptura.descargar(pequena)) {
-            int max = CamarasRed.MAX_FRAME - 500;
-            for (int intento = 0; intento < 6; intento++) {
-                byte[] b = jpegGris(img, calidadJpeg);
-                if (b != null && b.length <= max) {
-                    // con mucho margen durante un buen rato, se sube un punto la calidad
-                    if (b.length < max * 0.6 && ++fotogramasBien > 50 && calidadJpeg < 84) {
-                        calidadJpeg += 6;
-                        fotogramasBien = 0;
-                    }
-                    return b;
-                }
-                calidadJpeg = Math.max(30, calidadJpeg - 8);
-                fotogramasBien = 0;
-            }
-        }
-        return null;
-    }
-
-    /**
-     * JPEG en escala de grises (un solo canal: pesa tres veces menos que en color, y se puede ir a mucha más resolución) con un
-     * toque de contraste; la imagen viene de un framebuffer (de abajo arriba), así que se le da la vuelta. La tele la tiñe de
-     * verde frío al dibujarla (aspecto de cámara de laboratorio).
-     */
-    private static byte[] jpegGris(NativeImage img, int calidad) {
-        int w = img.getWidth(), h = img.getHeight();
-        java.nio.ByteBuffer px = org.lwjgl.system.MemoryUtil.memAlloc(w * h);
-        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream(16384);
-        try {
-            for (int y = 0; y < h; y++)
-                for (int x = 0; x < w; x++) {
-                    int c = img.getPixelRGBA(x, h - 1 - y);
-                    float l = 0.299F * (c & 0xFF) + 0.587F * ((c >> 8) & 0xFF) + 0.114F * ((c >> 16) & 0xFF);
-                    l = (l - 128F) * 1.12F + 128F;
-                    px.put((byte) Math.max(0, Math.min(255, (int) l)));
-                }
-            px.flip();
-            try (org.lwjgl.stb.STBIWriteCallback cb = org.lwjgl.stb.STBIWriteCallback.create((ctx, data, size) -> {
-                java.nio.ByteBuffer b = org.lwjgl.stb.STBIWriteCallback.getData(data, size);
-                byte[] arr = new byte[size];
-                b.get(arr);
-                out.write(arr, 0, size);
-            })) {
-                if (org.lwjgl.stb.STBImageWrite.stbi_write_jpg_to_func(cb, 0L, w, h, 1, px, calidad) == 0) return null;
-            }
-            return out.toByteArray();
-        } catch (Throwable t) {
-            return null;
-        } finally {
-            org.lwjgl.system.MemoryUtil.memFree(px);
+            if (bien && s.lienzo != null) s.publicar();
+            original.bindWrite(true);
         }
     }
 

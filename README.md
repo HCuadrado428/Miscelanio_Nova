@@ -328,7 +328,9 @@ En la pestaña **Tortura**: estaciones donde un cautivo hace de sujeto de prueba
 - **Cámara de vigilancia:** se cuelga de una pared o del techo y manda su imagen en directo a las pantallas de su canal (clic derecho: canal siguiente). Si la renombras en un yunque, su nombre sale en la pantalla.
 - **Televisión:** pantalla plana de 2 bloques de ancho (ocupa su bloque y el de su derecha). Clic derecho: la imagen en pantalla grande; agachado + clic: canal (el 0 rota entre todas las cámaras).
 - **Monitor de laboratorio:** pon varios juntos en rectángulo (hasta 8x8) y forman una sola pantalla grande.
-- En el móvil, la app **Cámaras** enseña cualquier cámara desde donde estés.
+- En el móvil, la app **Cámaras** enseña cualquier cámara de tu dimensión desde donde estés.
+- **Cómo funciona** (como los marcos de SecurityCraft): mientras miras una cámara, el servidor mantiene cargada su zona y te la manda, y es tu ordenador el que dibuja lo que ve, a color y en directo, con los mobs y jugadores que pasen. No hace falta que haya nadie cerca de la cámara. Solo se ven las cámaras de la dimensión en la que estás, y cada cámara que tengas en pantalla cuesta algo de FPS.
+- En `serverconfig/miscelanea-server.toml`, sección `[camaras]`: `radio_chunks` (hasta dónde ve cada cámara, 3 por defecto) y `max_por_jugador` (cámaras distintas a la vez por jugador, 4 por defecto).
 
 ---
 

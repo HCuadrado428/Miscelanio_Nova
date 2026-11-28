@@ -18,21 +18,19 @@ import java.util.function.Supplier;
 
 /**
  * Canal propio de las cámaras ({@code miscelanea:camaras}): un paquete genérico por sentido, con un tipo y la carga ya
- * serializada (como el del móvil). El servidor solo reenvía fotogramas: no los decodifica.
+ * serializada (como el del móvil). Ya no viajan imágenes: el servidor le manda a cada jugador el mundo de alrededor de las cámaras que mira.
  */
 public final class CamarasRed {
     private CamarasRed() {}
 
-    private static final String PROTOCOLO = "1";
+    private static final String PROTOCOLO = "2";   // 2: cada jugador dibuja sus cámaras (ya no se mandan fotogramas)
     public static final SimpleChannel CANAL = NetworkRegistry.newSimpleChannel(new ResourceLocation(Miscelanea.MOD_ID, "camaras"),
             () -> PROTOCOLO, PROTOCOLO::equals, PROTOCOLO::equals);
 
-    /** Cliente → servidor: canales que estoy mirando; fotograma de un canal que me han mandado dibujar; fijar el canal de una tele. */
-    public static final int C_VER = 0, C_FRAME = 1, C_CANAL = 2;
-    /** Servidor → cliente: dibuja esta cámara; para; fotograma de un canal; lista de canales que existen. */
-    public static final int S_ORDEN = 0, S_PARAR = 1, S_FRAME = 2, S_LISTA = 3;
-    /** Tamaño máximo de un fotograma JPEG (en gris salen de 4 a 25 KB según la calidad; el límite de un paquete de vanilla es 32 KB). */
-    public static final int MAX_FRAME = 30000;
+    /** Cliente → servidor: canales que estoy mirando; fijar el canal de una tele. */
+    public static final int C_VER = 0, C_CANAL = 2;
+    /** Servidor → cliente: lista de canales que existen; las cámaras que estás viendo (dónde están y hacia dónde miran). */
+    public static final int S_LISTA = 3, S_SENALES = 4;
 
     public static final class Paquete {
         final int tipo;

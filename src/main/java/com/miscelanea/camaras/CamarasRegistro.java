@@ -70,6 +70,11 @@ public final class CamarasRegistro {
         BLOCKS.register(modBus);
         ITEMS.register(modBus);
         BLOCK_ENTITIES.register(modBus);
-        modBus.addListener((FMLCommonSetupEvent e) -> e.enqueueWork(CamarasRed::registrar));
+        modBus.addListener((FMLCommonSetupEvent e) -> e.enqueueWork(() -> {
+            CamarasRed.registrar();
+            // las zonas que el servidor mantenía cargadas para las cámaras no sobreviven a un reinicio: nadie las mira aún
+            net.minecraftforge.common.world.ForgeChunkManager.setForcedChunkLoadingCallback(com.miscelanea.Miscelanea.MOD_ID,
+                    (nivel, ayuda) -> new java.util.ArrayList<>(ayuda.getBlockTickets().keySet()).forEach(ayuda::removeAllTickets));
+        }));
     }
 }

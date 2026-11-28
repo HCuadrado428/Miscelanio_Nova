@@ -5424,22 +5424,62 @@ public final class PruebaCI {
             });
         });
         paso("cam_mirar", 10, () -> a2VistaA(a2Punto(14, -0.6, 2.2), a2Punto(7.0, -0.6, 2.4)));
-        vigila("cam_chk", 200, () -> {
+        vigila("cam_chk", 300, () -> {
             int n = com.miscelanea.client.camaras.CamarasCliente.recibidos(5);
             var s = com.miscelanea.client.camaras.CamarasCliente.senal(5);
-            if (n < 3 || s == null) throw new IllegalStateException("el canal 5 no ha recibido fotogramas (" + n + ")");
+            if (n < 3 || s == null) throw new IllegalStateException("el canal 5 no da imagen (" + n + " dibujadas): " + com.miscelanea.client.camaras.CamarasCliente.estado(5));
             double fps = n * 1000.0 / Math.max(1, s.ultimo - s.primero);
             // que la imagen no sea toda del mismo color
-            var px = s.tex.getPixels();
             java.util.Set<Integer> colores = new java.util.HashSet<>();
-            for (int y = 0; y < px.getHeight(); y += 4) for (int x = 0; x < px.getWidth(); x += 4) colores.add(px.getPixelRGBA(x, y) & 0xFFFFFF);
-            RESUMEN.add("  cámaras: imagen de " + px.getWidth() + "x" + px.getHeight() + ", canal 5: " + n + " fotogramas (" + String.format("%.1f", fps) + " por segundo), " + colores.size() + " colores distintos, "
-                    + com.miscelanea.client.camaras.CamarasCliente.enviados() + " enviados por mí, cámaras cargadas en el servidor "
-                    + PI.get("cam_cargadas") + ", transmisor: " + (com.miscelanea.camaras.CamarasServidor.transmisor(5) != null ? "sí" : "no"));
+            try (var px = com.miscelanea.client.camaras.CamarasCliente.captura(5)) {
+                if (px == null) throw new IllegalStateException("el canal 5 no tiene imagen");
+                for (int y = 0; y < px.getHeight(); y += 4) for (int x = 0; x < px.getWidth(); x += 4) colores.add(px.getPixelRGBA(x, y) & 0xFFFFFF);
+            }
+            var yo = mc.getSingleplayerServer().getPlayerList().getPlayer(mc.player.getUUID());
+            RESUMEN.add("  cámaras: imagen de " + s.ancho + "x" + s.alto + " a color, canal 5: " + n + " dibujadas (" + String.format("%.1f", fps) + " por segundo), " + colores.size()
+                    + " colores distintos; " + com.miscelanea.client.camaras.CamarasCliente.estado(5) + "; en el servidor: cámaras cargadas " + PI.get("cam_cargadas")
+                    + ", señales mías " + com.miscelanea.camaras.CamarasServidor.senales(yo.getUUID()) + ", con Embeddium " + com.miscelanea.client.camaras.CamarasCliente.EMBEDDIUM);
             if (colores.size() < 12) throw new IllegalStateException("la imagen del canal 5 es lisa (" + colores.size() + " colores)");
-            if (com.miscelanea.client.camaras.CamarasCliente.hayEnvio(9)) throw new IllegalStateException("el canal 9 no tiene cámara y recibe señal");
+            if (com.miscelanea.client.camaras.CamarasCliente.hayEnvio(9)) throw new IllegalStateException("el canal 9 no tiene cámara y da imagen");
         });
         paso("cam_foto", 25, () -> {});
+        // una cámara lejos (400 bloques, zona sin cargar, nadie cerca): el servidor carga su zona y me la manda
+        sin("cam_lejos", 20, () -> {
+            var srv = mc.getSingleplayerServer();
+            srv.execute(() -> {
+                var l = srv.overworld();
+                var frente = a2Mira.getOpposite();
+                var base = net.minecraft.core.BlockPos.containing(a2Punto(14, 5.5, 1.6));
+                var lejos = new net.minecraft.core.BlockPos(base.getX() + 400, 0, base.getZ());
+                lejos = lejos.atY(l.getChunk(lejos).getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, lejos.getX(), lejos.getZ()) + 12);
+                // un poste con la cámara arriba, mirando al paisaje
+                for (int y = 1; y <= 3; y++) l.setBlock(lejos.relative(frente.getOpposite()).below(y - 1), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
+                l.setBlock(lejos, com.miscelanea.camaras.CamarasRegistro.VIGILANCIA.get().defaultBlockState().setValue(com.miscelanea.camaras.Montaje.FACING, frente), 3);
+                if (l.getBlockEntity(lejos) instanceof com.miscelanea.camaras.VigilanciaBlockEntity v) {
+                    v.canal(6);
+                    v.nombre("Lejos");
+                }
+                PI.put("cam_lejos", lejos);
+                var tele = net.minecraft.core.BlockPos.containing(a2Punto(14, -5.0, 1.6));
+                if (l.getBlockEntity(tele) instanceof com.miscelanea.camaras.TeleBlockEntity tv) tv.canal(6);
+            });
+        });
+        vigila("cam_lejos_chk", 600, () -> {
+            int n = com.miscelanea.client.camaras.CamarasCliente.recibidos(6);
+            if (n < 3) throw new IllegalStateException("la cámara lejana (canal 6) no da imagen (" + n + " dibujadas): " + com.miscelanea.client.camaras.CamarasCliente.estado(6));
+            java.util.Set<Integer> colores = new java.util.HashSet<>();
+            try (var px = com.miscelanea.client.camaras.CamarasCliente.captura(6)) {
+                if (px == null) throw new IllegalStateException("el canal 6 no tiene imagen");
+                for (int y = 0; y < px.getHeight(); y += 4) for (int x = 0; x < px.getWidth(); x += 4) colores.add(px.getPixelRGBA(x, y) & 0xFFFFFF);
+            }
+            var lejos = (net.minecraft.core.BlockPos) PI.get("cam_lejos");
+            boolean tengoSuTrozo = lejos != null && mc.level.getChunkSource().getChunk(lejos.getX() >> 4, lejos.getZ() >> 4, false) != null;
+            RESUMEN.add("  cámara lejana (a 400 bloques, nadie cerca): " + n + " dibujadas, " + colores.size() + " colores distintos, tengo su trozo de mundo " + tengoSuTrozo
+                    + "; " + com.miscelanea.client.camaras.CamarasCliente.estado(6));
+            if (colores.size() < 8) throw new IllegalStateException("la imagen de la cámara lejana es lisa (" + colores.size() + " colores): " + com.miscelanea.client.camaras.CamarasCliente.estado(6));
+            if (!tengoSuTrozo) throw new IllegalStateException("no me ha llegado el trozo de mundo de la cámara lejana");
+        });
+        paso("cam_lejos_foto", 25, () -> {});
         paso("cam_vista", 60, () -> mc.setScreen(new com.miscelanea.client.camaras.VistaCamaraScreen(net.minecraft.core.BlockPos.containing(a2Punto(14, -2.0, 1.6)), 5)));
         sin("cam_vista_cerrar", 5, () -> mc.setScreen(null));
         sin("cam_limpiar", 20, () -> {
@@ -5449,6 +5489,12 @@ public final class PruebaCI {
                 @SuppressWarnings("unchecked")
                 var antes = (java.util.Map<net.minecraft.core.BlockPos, net.minecraft.world.level.block.state.BlockState>) PI.get("cam_antes");
                 if (antes != null) antes.forEach((q, s) -> l.setBlock(q, s, 2));
+                // y la cámara lejana con su poste
+                if (PI.remove("cam_lejos") instanceof net.minecraft.core.BlockPos lejos) {
+                    var frente = a2Mira.getOpposite();
+                    l.setBlock(lejos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+                    for (int y = 1; y <= 3; y++) l.setBlock(lejos.relative(frente.getOpposite()).below(y - 1), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+                }
             });
         });
     }

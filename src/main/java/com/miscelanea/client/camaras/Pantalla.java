@@ -75,7 +75,7 @@ public final class Pantalla {
         float[][] uv = {{u1, v1}, {u0, v1}, {u0, v0}, {u1, v0}};
         var m = ps.last().pose();
         var n = ps.last().normal();
-        int r = senal ? 205 : 255, g = senal ? 245 : 255, b = senal ? 225 : 255;     // gris verdoso de laboratorio
+        int r = 255, g = 255, b = 255;     // la imagen de la cámara va a color, tal cual
         for (int i = 0; i < 4; i++)
             vc.vertex(m, (float) p[i][0], (float) p[i][1], (float) p[i][2]).color(r, g, b, 255).uv(uv[i][0], uv[i][1])
                     .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(LUZ).normal(n, d.getStepX(), d.getStepY(), d.getStepZ()).endVertex();

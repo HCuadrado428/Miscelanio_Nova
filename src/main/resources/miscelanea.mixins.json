@@ -8,7 +8,10 @@
     "LivingEntityAireMixin",
     "LivingEntityGolpeAccessor",
     "RiflePlayerMixin",
-    "PillagerArmadoMixin"
+    "PillagerArmadoMixin",
+    "ChunkMapAccessor",
+    "ChunkMapMixin",
+    "TrackedEntityMixin"
   ],
   "client": [
     "CameraMixin",
@@ -30,7 +33,9 @@
     "ItemRendererTamborMixin",
     "MinecraftAccessor",
     "GameRendererAccessor",
-    "LevelRendererAccessor"
+    "LevelRendererAccessor",
+    "ClientChunkCacheMixin",
+    "ViewAreaMixin"
   ],
   "injectors": {
     "defaultRequire": 1

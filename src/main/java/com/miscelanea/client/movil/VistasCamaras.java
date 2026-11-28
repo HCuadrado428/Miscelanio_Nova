@@ -58,11 +58,11 @@ final class VistasCamaras {
             boolean senal = CamarasCliente.hayEnvio(canal);
             ResourceLocation rl = senal ? CamarasCliente.senal(canal).rl : CamarasCliente.estatica();
             int tw = 128, th = 72;
-            if (senal && CamarasCliente.senal(canal).tex.getPixels() != null) {
-                tw = CamarasCliente.senal(canal).tex.getPixels().getWidth();
-                th = CamarasCliente.senal(canal).tex.getPixels().getHeight();
+            if (senal) {
+                tw = CamarasCliente.senal(canal).ancho;
+                th = CamarasCliente.senal(canal).alto;
             }
-            RenderSystem.setShaderColor(0.80F, 0.96F, 0.88F, 1.0F);      // gris verdoso de laboratorio
+            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);      // la imagen de la cámara va a color, tal cual
             g.blit(rl, x, y, w, h, 0, 0, tw, th, tw, th);
             RenderSystem.setShaderColor(1, 1, 1, 1);
             for (int yy = y; yy < y + h; yy += 3) Ui.rect(g, x, yy, w, 1, 0x22000000);

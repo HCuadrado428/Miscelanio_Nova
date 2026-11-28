@@ -34,6 +34,7 @@ public class VigilanciaBlockEntity extends BlockEntity implements net.minecraft.
         canal = Math.max(1, Math.min(99, c));
         setChanged();
         if (level != null) level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+        apuntar();
     }
 
     public String nombre() { return nombre; }
@@ -54,6 +55,7 @@ public class VigilanciaBlockEntity extends BlockEntity implements net.minecraft.
     public void nombre(String n) {
         nombre = n == null ? "" : n.length() > 16 ? n.substring(0, 16) : n;
         setChanged();
+        apuntar();
     }
 
     public void giro(float g) {
@@ -84,6 +86,12 @@ public class VigilanciaBlockEntity extends BlockEntity implements net.minecraft.
     public void onLoad() {
         super.onLoad();
         if (level instanceof ServerLevel) CamarasServidor.alta(this);
+        apuntar();
+    }
+
+    /** Deja apuntado en el mundo dónde está esta cámara, su canal y su nombre (para poder verla sin tenerla cargada). */
+    private void apuntar() {
+        if (level instanceof ServerLevel sl) CamarasGuardadas.de(sl).apuntar(worldPosition, canal, nombre);
     }
 
     @Override

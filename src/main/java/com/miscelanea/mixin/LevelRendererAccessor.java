@@ -1,67 +1,55 @@
 package com.miscelanea.mixin;
 
+import com.mojang.blaze3d.pipeline.RenderTarget;
 import net.minecraft.client.renderer.LevelRenderer;
-import net.minecraft.client.renderer.ViewArea;
+import net.minecraft.client.renderer.PostChain;
+import net.minecraft.client.renderer.chunk.ChunkRenderDispatcher;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
-import java.util.concurrent.Future;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
-
 /**
- * Estado de "qué trozos del mundo se ven" del dibujado. Se calcula para una sola cámara y en segundo plano: al dibujar desde
- * una cámara de vigilancia hay que guardar el del jugador, usar uno propio de la cámara y devolver el del jugador; si no, la
- * vista del jugador y la de la cámara se pisan y faltan trozos de mundo (parpadeos). Ver CamarasCliente.
+ * Para dibujar el mundo desde una cámara de vigilancia (ver CamarasCliente): la fábrica de secciones de dibujado del juego
+ * (para preparar las de la zona de la cámara) y las capas de los gráficos "fabulosos", que se quitan mientras se dibuja una
+ * cámara porque son del tamaño de la ventana.
  */
 @Mixin(LevelRenderer.class)
 public interface LevelRendererAccessor {
-    @SuppressWarnings("rawtypes")
-    @Accessor("renderChunkStorage")
-    AtomicReference miscelanea$almacen();
+    @Accessor("chunkRenderDispatcher")
+    ChunkRenderDispatcher miscelanea$fabrica();
 
-    @Accessor("lastFullRenderChunkUpdate")
-    Future<?> miscelanea$calculo();
+    @Accessor("translucentTarget")
+    RenderTarget miscelanea$translucido();
 
-    @Accessor("needsFullRenderChunkUpdate")
-    boolean miscelanea$recalcular();
+    @Accessor("translucentTarget")
+    void miscelanea$translucido(RenderTarget t);
 
-    @Accessor("needsFullRenderChunkUpdate")
-    void miscelanea$recalcular(boolean b);
+    @Accessor("itemEntityTarget")
+    RenderTarget miscelanea$objetos();
 
-    @Accessor("needsFrustumUpdate")
-    AtomicBoolean miscelanea$recortar();
+    @Accessor("itemEntityTarget")
+    void miscelanea$objetos(RenderTarget t);
 
-    @Accessor("viewArea")
-    ViewArea miscelanea$zona();
+    @Accessor("particlesTarget")
+    RenderTarget miscelanea$particulas();
 
-    @Accessor("prevCamX")
-    double miscelanea$x();
+    @Accessor("particlesTarget")
+    void miscelanea$particulas(RenderTarget t);
 
-    @Accessor("prevCamX")
-    void miscelanea$x(double v);
+    @Accessor("weatherTarget")
+    RenderTarget miscelanea$clima();
 
-    @Accessor("prevCamY")
-    double miscelanea$y();
+    @Accessor("weatherTarget")
+    void miscelanea$clima(RenderTarget t);
 
-    @Accessor("prevCamY")
-    void miscelanea$y(double v);
+    @Accessor("cloudsTarget")
+    RenderTarget miscelanea$nubes();
 
-    @Accessor("prevCamZ")
-    double miscelanea$z();
+    @Accessor("cloudsTarget")
+    void miscelanea$nubes(RenderTarget t);
 
-    @Accessor("prevCamZ")
-    void miscelanea$z(double v);
+    @Accessor("transparencyChain")
+    PostChain miscelanea$transparencia();
 
-    @Accessor("prevCamRotX")
-    double miscelanea$rx();
-
-    @Accessor("prevCamRotX")
-    void miscelanea$rx(double v);
-
-    @Accessor("prevCamRotY")
-    double miscelanea$ry();
-
-    @Accessor("prevCamRotY")
-    void miscelanea$ry(double v);
+    @Accessor("transparencyChain")
+    void miscelanea$transparencia(PostChain c);
 }
