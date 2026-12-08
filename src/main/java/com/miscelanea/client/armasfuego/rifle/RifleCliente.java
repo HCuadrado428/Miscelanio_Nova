@@ -1,9 +1,6 @@
 package com.miscelanea.client.armasfuego.rifle;
 
 import com.miscelanea.movil.MovilRegistro;
-import com.miscelanea.movil.viejo.MovilRed;
-import com.miscelanea.client.movil.viejo.MovilCliente;
-import com.miscelanea.client.movil.viejo.MovilCaptura;
 import com.miscelanea.Miscelanea;
 import com.miscelanea.armasfuego.rifle.Rifle;
 import com.miscelanea.armasfuego.rifle.RifleAccionPacket;
@@ -154,10 +151,8 @@ public final class RifleCliente {
     private static int fotoFotogramas;
     private static long ultFoto;
     private static boolean hudAntes;
-    /** La foto sale por la cámara del móvil (con el móvil encima) y va a su galería; sin él, a la carpeta de capturas. */
+    /** La foto va a la galería del móvil (con el móvil encima y la cámara activa); sin él, a la carpeta de capturas. */
     private static boolean conMovil;
-    private static float zoomAntes;
-    private static int filtroAntes;
     /** Para la prueba: cuántas fotos se han sacado y dónde ha ido la última. */
     public static int fotosHechas;
     public static String ultimaFoto = "";
@@ -166,39 +161,17 @@ public final class RifleCliente {
         if (Util.getMillis() - ultFoto < 1000 || fotoFotogramas > 0) return;
         ultFoto = Util.getMillis();
         Minecraft mc = Minecraft.getInstance();
-        conMovil = mc.player != null && mc.player.getInventory().hasAnyMatching(MovilRegistro::esMovil);
-        if (conMovil) {
-            zoomAntes = MovilCaptura.zoom;
-            filtroAntes = MovilCaptura.filtro;
-            fotoFotogramas = 8;
-        } else {
-            hudAntes = mc.options.hideGui;
-            mc.options.hideGui = true;
-            fotoFotogramas = 3;
-        }
+        conMovil = mc.player != null && mc.player.getInventory().hasAnyMatching(MovilRegistro::esMovil)
+                && com.miscelanea.client.movil.MovilCliente.APPS_ACTIVAS.contains(com.miscelanea.movil.fotos.Fotos.CAMARA.id());
+        hudAntes = mc.options.hideGui;
+        mc.options.hideGui = true;
+        fotoFotogramas = 3;
     }
 
     /** Unos fotogramas sin HUD y se copia la imagen del último. */
     @SubscribeEvent
     public static void fotograma(TickEvent.RenderTickEvent e) {
         if (e.phase != TickEvent.Phase.END || fotoFotogramas <= 0) return;
-        if (conMovil) {
-            // con el móvil: su cámara copia la imagen y la foto va a su galería
-            MovilCaptura.zoom = 1;
-            MovilCaptura.filtro = 0;
-            MovilCaptura.pedir(true);
-            fotoFotogramas--;
-            // los primeros fotogramas pueden tener una imagen vieja: se espera a que se copie la de ahora
-            if (fotoFotogramas > 4) return;
-            if (MovilCaptura.lista() || fotoFotogramas == 0) {
-                fotoFotogramas = 0;
-                byte[] jpg = MovilCaptura.foto(MovilCliente.maxBytesFoto);
-                MovilCaptura.zoom = zoomAntes;
-                MovilCaptura.filtro = filtroAntes;
-                guardarFotoMovil(jpg);
-            }
-            return;
-        }
         if (--fotoFotogramas > 0) return;
         Minecraft mc = Minecraft.getInstance();
         com.mojang.blaze3d.platform.NativeImage img = null;
@@ -208,23 +181,58 @@ public final class RifleCliente {
             Miscelanea.LOGGER.warn("[Rifle] no se pudo copiar la imagen", ex);
         }
         mc.options.hideGui = hudAntes;
-        guardarFoto(img);
+        if (conMovil && img != null) guardarFotoMovil(img);
+        else guardarFoto(img);
     }
 
-    /** Con el móvil encima: la foto se sube a su galería (el servidor la guarda como cualquier foto del móvil). */
-    private static void guardarFotoMovil(byte[] jpg) {
+    /**
+     * Con el móvil encima: la foto se sube a su galería por el mismo camino que una de la cámara del móvil (el servidor
+     * la vuelve a comprimir y la guarda con sus topes). Se reduce y se comprime fuera del hilo del juego.
+     */
+    private static void guardarFotoMovil(com.mojang.blaze3d.platform.NativeImage img) {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer p = mc.player;
-        if (p == null) return;
-        if (jpg == null) {
-            p.displayClientMessage(Component.translatable("msg.miscelanea.rifle.foto_error").withStyle(ChatFormatting.RED), true);
+        if (p == null) {
+            img.close();
             return;
         }
         p.playSound(MovilRegistro.OBTURADOR.get(), 0.8F, 1.0F);
         fotosHechas++;
-        MovilRed.alServidor(MovilRed.C_FOTO_SUBIR, b -> b.writeByteArray(jpg));
         ultimaFoto = "movil";
-        p.displayClientMessage(Component.translatable("msg.miscelanea.rifle.foto_movil").withStyle(ChatFormatting.GREEN), true);
+        int maxBytes = com.miscelanea.client.movil.fotos.FotosCliente.maxBytes;
+        Util.backgroundExecutor().execute(() -> {
+            byte[] jpeg = null;
+            try (img) {
+                int w = img.getWidth(), h = img.getHeight();
+                int[] px = new int[w * h];
+                for (int y = 0; y < h; y++)
+                    for (int x = 0; x < w; x++) {
+                        int c = img.getPixelRGBA(x, y);
+                        // la imagen nativa es ABGR
+                        px[y * w + x] = ((c & 0xFF) << 16) | (c & 0xFF00) | ((c >> 16) & 0xFF);
+                    }
+                int[] m = com.miscelanea.movil.fotos.Imagenes.caben(w, h, com.miscelanea.movil.fotos.Fotos.MAX_LADO);
+                if (m[0] != w || m[1] != h) px = com.miscelanea.movil.fotos.Imagenes.reescalar(px, w, h, m[0], m[1]);
+                jpeg = com.miscelanea.movil.fotos.Imagenes.jpegQueQuepa(com.miscelanea.movil.fotos.Imagenes.deEnteros(px, m[0], m[1]), 0.9F, maxBytes);
+            } catch (Exception ex) {
+                Miscelanea.LOGGER.warn("[Rifle] no se pudo preparar la foto", ex);
+            }
+            byte[] lista = jpeg;
+            mc.execute(() -> {
+                LocalPlayer yo = mc.player;
+                if (yo == null) return;
+                if (lista == null) {
+                    yo.displayClientMessage(Component.translatable("msg.miscelanea.rifle.foto_error").withStyle(ChatFormatting.RED), true);
+                    return;
+                }
+                com.miscelanea.client.movil.red.SubidasCliente.subir(com.miscelanea.movil.fotos.Fotos.CAMARA.id(), com.miscelanea.movil.fotos.Fotos.TIPO, lista, motivo -> {
+                    LocalPlayer j = Minecraft.getInstance().player;
+                    if (j == null) return;
+                    if (motivo == null) j.displayClientMessage(Component.translatable("msg.miscelanea.rifle.foto_movil").withStyle(ChatFormatting.GREEN), true);
+                    else j.displayClientMessage(Component.translatable("msg.miscelanea.rifle.foto_error").withStyle(ChatFormatting.RED), true);
+                });
+            });
+        });
     }
 
     private static void guardarFoto(com.mojang.blaze3d.platform.NativeImage img) {

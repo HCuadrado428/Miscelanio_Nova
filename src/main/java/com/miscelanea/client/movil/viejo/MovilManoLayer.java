@@ -27,6 +27,9 @@ public class MovilManoLayer extends RenderLayer<AbstractClientPlayer, PlayerMode
     @Override
     public void render(PoseStack ps, MultiBufferSource buf, int luz, AbstractClientPlayer p, float a, float b, float pt, float c, float d, float e) {
         if (MovilCliente.poseDe(p) == MovilRed.POSE_NADA || p.isSpectator()) return;
+        // en el selfie: el propio móvil es la cámara (no se dibuja) y con el palo va en su punta (lo dibuja el palo)
+        int selfie = com.miscelanea.client.movil.fotos.SelfiesCliente.modo(p);
+        if (selfie == com.miscelanea.movil.fotos.Selfies.PALO || (selfie != com.miscelanea.movil.fotos.Selfies.NADA && p == Minecraft.getInstance().player)) return;
         if (MovilRegistro.esMovil(p.getMainHandItem()) || MovilRegistro.esMovil(p.getOffhandItem())) return;
         boolean izq = AnimMovil.izquierda(p);
         HumanoidArm brazo = izq ? HumanoidArm.LEFT : HumanoidArm.RIGHT;

@@ -9,24 +9,14 @@ import net.minecraftforge.common.ForgeConfigSpec;
 public final class MovilConfig {
     private MovilConfig() {}
 
-    private static ForgeConfigSpec.IntValue MAX_FOTOS, MAX_BYTES_FOTO, VIDEO_FPS, VIDEO_ANCHO, VIDEO_MAX_BYTES, DISTANCIA, TIMBRE_S;
-    private static ForgeConfigSpec.BooleanValue SIN_LIMITE, ENTRE_DIMENSIONES, VIDEO, CLIPS, FLASH_DESLUMBRA;
-    private static ForgeConfigSpec.IntValue CLIP_SEGUNDOS, CLIP_MAX_BYTES;
-    private static ForgeConfigSpec.BooleanValue NOTAS_VOZ, UBICACION;
-    private static ForgeConfigSpec.IntValue VOZ_SEGUNDOS, VOZ_MAX_BYTES, MG_MAX_POSTS, MG_MAX_COMENT, MG_MAX_PIE, MG_MAX_COMENTARIOS, UBI_MAX_MIN;
-
-    /** Fotos de 180x320 en JPEG: unos 12-25 KB cada una. El paquete del cliente al servidor no puede pasar de 32 KB. */
-    public static final int TOPE_BYTES_FOTO = 30000;
+    private static ForgeConfigSpec.IntValue VIDEO_FPS, VIDEO_ANCHO, VIDEO_MAX_BYTES, DISTANCIA, TIMBRE_S;
+    private static ForgeConfigSpec.BooleanValue SIN_LIMITE, ENTRE_DIMENSIONES, VIDEO;
 
     public static void definir(ForgeConfigSpec.Builder b) {
-        b.comment("Móvil: cámara, fotos, llamadas y videollamadas entre jugadores (lo que aún viene del móvil de antes).",
-                "Las fotos se guardan EN EL SERVIDOR (carpeta del mundo: miscelanea_movil/ y data/miscelanea_movil.dat).",
-                "Los chats, la agenda, el banco, el reloj, la linterna y los ajustes del móvil nuevo están en las claves sueltas",
-                "[movil.*] y [banco.*] de este mismo archivo (movil.<app>.activa enciende o apaga cada app).").push("movil");
-        MAX_FOTOS = b.comment("Fotos guardadas por jugador en su galería (al llenarse, hay que borrar alguna para hacer más).")
-                .defineInRange("max_fotos", 40, 0, 500);
-        MAX_BYTES_FOTO = b.comment("Tamaño máximo de cada foto en bytes (JPEG de 180x320; tope " + TOPE_BYTES_FOTO + ").")
-                .defineInRange("max_bytes_foto", 30000, 4000, TOPE_BYTES_FOTO);
+        b.comment("Móvil: llamadas y videollamadas entre jugadores (lo que aún viene del móvil de antes).",
+                "Las apps del móvil nuevo (chats, agenda, banco, reloj, linterna, ajustes, cámara, fotos, vídeos, notas de voz, Minegram,",
+                "mapa y cámaras) están en las claves sueltas [movil.*] y [banco.*] de este mismo archivo (movil.<app>.activa enciende",
+                "o apaga cada app). Las fotos, los vídeos y las notas de voz se guardan EN EL SERVIDOR (miscelanea_movil_nova/ en el mundo).").push("movil");
         SIN_LIMITE = b.comment("Llamadas sin límite de distancia (si es false, solo con jugadores a menos de 'distancia_llamadas' bloques).")
                 .define("llamadas_sin_limite", true);
         DISTANCIA = b.comment("Distancia máxima de las llamadas cuando no son sin límite.").defineInRange("distancia_llamadas", 512, 16, 1000000);
@@ -43,33 +33,6 @@ public final class MovilConfig {
         VIDEO_MAX_BYTES = b.comment("Tamaño máximo de cada imagen de vídeo (bytes); las más grandes se descartan (el cliente baja la calidad hasta que cabe).")
                 .defineInRange("video_max_bytes_v3", 20000, 1000, 30000);
 
-        b.comment("Notas de voz en los chats (necesitan Simple Voice Chat en el cliente y en el servidor; se comprimen en Opus).",
-                "Las notas se guardan EN EL SERVIDOR (miscelanea_movil/voz/) hasta que salen del historial del chat.").push("notas_voz");
-        NOTAS_VOZ = b.comment("Permitir notas de voz.").define("activadas", true);
-        VOZ_SEGUNDOS = b.comment("Duración máxima de cada nota (segundos).").defineInRange("max_segundos", 30, 3, 120);
-        VOZ_MAX_BYTES = b.comment("Tamaño máximo de cada nota en bytes (30 s en Opus son unos 60-110 KB).").defineInRange("max_bytes", 160000, 8000, 900000);
-        b.pop();
-
-        b.comment("Minegram: red social del servidor (fotos con pie, me gusta, comentarios, seguir). Se enciende y apaga con activa.",
-                "Las publicaciones y sus fotos se guardan EN EL SERVIDOR (data/miscelanea_minegram.dat y miscelanea_movil/minegram/).").push("minegram");
-        MG_MAX_POSTS = b.comment("Publicaciones como máximo por jugador (al llegar, hay que borrar alguna).").defineInRange("max_posts_jugador", 30, 1, 1000);
-        MG_MAX_PIE = b.comment("Longitud máxima del pie de foto.").defineInRange("max_pie", 150, 0, 256);
-        MG_MAX_COMENT = b.comment("Longitud máxima de cada comentario.").defineInRange("max_comentario", 120, 10, 256);
-        MG_MAX_COMENTARIOS = b.comment("Comentarios como máximo por publicación (los más viejos se borran).").defineInRange("max_comentarios_post", 100, 5, 1000);
-        b.pop();
-
-        b.comment("Ubicación en tiempo real: compartir tu posición con otros jugadores durante unos minutos (reales).").push("ubicacion");
-        UBICACION = b.comment("Permitir compartir la ubicación.").define("activada", true);
-        UBI_MAX_MIN = b.comment("Minutos máximos que se puede compartir de una vez (las opciones son 15, 30 y 60).").defineInRange("max_minutos", 60, 15, 600);
-        b.pop();
-
-        b.comment("Cámara: vídeos cortos (imágenes JPEG pequeñas y, con Simple Voice Chat, el sonido del micro) y flash de verdad.",
-                "Los vídeos se guardan EN EL SERVIDOR (miscelanea_movil/fotos/ y adjuntos/, archivos .mvd) y cuentan como fotos de la galería.").push("camara");
-        CLIPS = b.comment("Permitir grabar vídeos cortos.").define("videos_cortos", true);
-        CLIP_SEGUNDOS = b.comment("Duración máxima de cada vídeo (segundos).").defineInRange("video_max_segundos", 10, 3, 30);
-        CLIP_MAX_BYTES = b.comment("Tamaño máximo de cada vídeo en bytes (10 s suelen ser 250-400 KB).").defineInRange("video_max_bytes", 600000, 50000, 1000000);
-        FLASH_DESLUMBRA = b.comment("El flash deslumbra un momento a los que estén delante mirando a la cámara (y da luz un instante).").define("flash_deslumbra", true);
-        b.pop();
         b.pop();
     }
 
@@ -89,8 +52,6 @@ public final class MovilConfig {
         }
     }
 
-    public static int maxFotos() { return i(MAX_FOTOS); }
-    public static int maxBytesFoto() { return Math.min(TOPE_BYTES_FOTO, i(MAX_BYTES_FOTO)); }
     public static boolean sinLimite() { return b(SIN_LIMITE); }
     public static int distancia() { return i(DISTANCIA); }
     public static boolean entreDimensiones() { return b(ENTRE_DIMENSIONES); }
@@ -100,17 +61,4 @@ public final class MovilConfig {
     public static int videoAncho() { return i(VIDEO_ANCHO) & ~1; }
     public static int videoAlto() { return (videoAncho() * 16 / 9) & ~1; }
     public static int videoMaxBytes() { return i(VIDEO_MAX_BYTES); }
-    public static boolean notasVoz() { return b(NOTAS_VOZ); }
-    public static int vozSegundos() { return i(VOZ_SEGUNDOS); }
-    public static int vozMaxBytes() { return i(VOZ_MAX_BYTES); }
-    public static int mgMaxPosts() { return i(MG_MAX_POSTS); }
-    public static int mgMaxPie() { return i(MG_MAX_PIE); }
-    public static int mgMaxComentario() { return i(MG_MAX_COMENT); }
-    public static int mgMaxComentarios() { return i(MG_MAX_COMENTARIOS); }
-    public static boolean ubicacion() { return b(UBICACION); }
-    public static int ubiMaxMinutos() { return i(UBI_MAX_MIN); }
-    public static boolean clips() { return b(CLIPS); }
-    public static int clipSegundos() { return i(CLIP_SEGUNDOS); }
-    public static int clipMaxBytes() { return i(CLIP_MAX_BYTES); }
-    public static boolean flashDeslumbra() { return b(FLASH_DESLUMBRA); }
 }

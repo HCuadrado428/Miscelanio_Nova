@@ -33,25 +33,23 @@ import java.nio.ByteBuffer;
 import java.nio.IntBuffer;
 
 /**
- * Cámara del móvil. Cuando hace falta (visor abierto o videollamada con cámara), justo después de dibujar el mundo y
- * antes de la mano y el HUD ({@code AFTER_PARTICLES}; con shaders, al acabar de dibujar el nivel, ver
- * {@link #trasNivel()}), copia en la GPU el centro de la pantalla a una textura: en
- * vertical una franja 9:16 (360x640) y con el móvil girado una 16:9 (640x360). De ahí salen el visor, la foto (180x320
- * o 320x180) y las imágenes de vídeo (72x128 por defecto, siempre en vertical), que se comprimen en JPEG con STB.
+ * La cámara de las videollamadas del móvil de antes (hasta {@code nova-movil-3}; las fotos y los vídeos ya son de la
+ * cámara nueva, {@code client.movil.fotos}). Cuando hace falta (videollamada con cámara), justo después de dibujar el
+ * mundo y antes de la mano y el HUD ({@code AFTER_PARTICLES}; con shaders, al acabar de dibujar el nivel, ver
+ * {@link #trasNivel()}), copia en la GPU el centro de la pantalla a una textura 9:16 (360x640). De ahí salen el visor y
+ * las imágenes de vídeo (72x128 por defecto), que se comprimen en JPEG con STB. También deja a otros sistemas leer una
+ * textura ({@link #descargar}) y saber si hay shaders ({@link #shaders}).
  */
 @Mod.EventBusSubscriber(modid = Miscelanea.MOD_ID, value = Dist.CLIENT)
 public final class MovilCaptura {
     private MovilCaptura() {}
 
     public static final int MW = 360, MH = 640, FW = 180, FH = 320;
-    private static TextureTarget medio, medioH, foto, fotoH, video;
-    private static TextureTarget previa, previaH, clip;
+    private static TextureTarget medio, medioH, foto, video;
     private static long pedidoHasta;
     private static boolean hay, hayH, horizontal;
     /** Zoom digital (1 a 4): recorta el centro de la pantalla antes de copiarlo. */
     public static float zoom = 1;
-    /** Filtro de la cámara ({@link Filtros}); se aplica a las fotos, los vídeos y la vista previa. */
-    public static int filtro;
 
     /** Pedirlo en cada fotograma mientras se necesite (en vertical). */
     public static void pedir() {
@@ -223,31 +221,6 @@ public final class MovilCaptura {
         return t == null ? -1 : t.getColorTextureId();
     }
 
-    /** Foto de 180x320 (o 320x180 en horizontal) en JPEG de como mucho maxBytes (baja la calidad si hace falta), o null. */
-    public static byte[] foto(int maxBytes) {
-        boolean h = horizontal;
-        TextureTarget de = h ? medioH : medio;
-        if (!(h ? hayH : hay) || de == null) return null;
-        TextureTarget a;
-        if (h) {
-            if (fotoH == null) fotoH = nuevo(FH, FW);
-            a = fotoH;
-        } else {
-            if (foto == null) foto = nuevo(FW, FH);
-            a = foto;
-        }
-        copiar(de, 0, 0, de.width, de.height, a);
-        Minecraft.getInstance().getMainRenderTarget().bindWrite(true);
-        try (NativeImage img = descargar(a)) {
-            Filtros.aplicar(img, filtro);
-            for (int q : new int[]{88, 78, 66, 54, 42, 30}) {
-                byte[] b = jpeg(img, q);
-                if (b != null && b.length <= maxBytes) return b;
-            }
-        }
-        return null;
-    }
-
     /** Imagen de vídeo w x h en JPEG, o null. */
     public static byte[] video(int w, int h, int maxBytes) {
         if (horizontal || !hay || medio == null) return null;
@@ -272,97 +245,6 @@ public final class MovilCaptura {
             }
         }
         return null;
-    }
-
-    /**
-     * Imagen de un vídeo corto (w x h, en vertical u horizontal según esté la cámara) con el filtro puesto, en JPEG de como
-     * mucho maxBytes; o null.
-     */
-    public static byte[] clip(int w, int h, int maxBytes) {
-        boolean hz = horizontal;
-        TextureTarget de = hz ? medioH : medio;
-        if (!(hz ? hayH : hay) || de == null) return null;
-        int cw = hz ? h : w, chh = hz ? w : h;     // w x h siempre en vertical; girado, al revés
-        if (clip == null || clip.width != cw || clip.height != chh) {
-            if (clip != null) clip.destroyBuffers();
-            clip = nuevo(cw, chh);
-        }
-        TextureTarget mitad = paso(hz);
-        copiar(de, 0, 0, de.width, de.height, mitad);
-        copiar(mitad, 0, 0, mitad.width, mitad.height, clip);
-        Minecraft.getInstance().getMainRenderTarget().bindWrite(true);
-        try (NativeImage img = descargar(clip)) {
-            Filtros.aplicar(img, filtro);
-            for (int q : new int[]{62, 48, 36, 26}) {
-                byte[] b = jpeg(img, q);
-                if (b != null && b.length <= maxBytes) return b;
-            }
-        }
-        return null;
-    }
-
-    /** Diana intermedia de la mitad del tamaño (para reducir en dos pasos y que no salga dentado). */
-    private static TextureTarget paso(boolean hz) {
-        if (hz) {
-            if (fotoH == null) fotoH = nuevo(FH, FW);
-            return fotoH;
-        }
-        if (foto == null) foto = nuevo(FW, FH);
-        return foto;
-    }
-
-    // ------------------------------------------------------------------ vista previa con filtro
-    private static net.minecraft.client.renderer.texture.DynamicTexture texPrevia;
-    private static net.minecraft.resources.ResourceLocation rlPrevia;
-    private static long ultPrevia;
-    private static boolean previaHoriz;
-    public static final int PW = 108, PH = 192;
-
-    /**
-     * Con un filtro puesto, el visor enseña una copia pequeña ya filtrada (en el procesador), unas 12 veces por segundo.
-     * Devuelve la textura, o null si aún no hay.
-     */
-    public static net.minecraft.resources.ResourceLocation previa() {
-        boolean hz = horizontal;
-        TextureTarget de = hz ? medioH : medio;
-        if (!(hz ? hayH : hay) || de == null) return null;
-        long ahora = Util.getMillis();
-        if (rlPrevia != null && previaHoriz == hz && ahora - ultPrevia < 80) return rlPrevia;
-        ultPrevia = ahora;
-        TextureTarget a;
-        if (hz) {
-            if (previaH == null) previaH = nuevo(PH, PW);
-            a = previaH;
-        } else {
-            if (previa == null) previa = nuevo(PW, PH);
-            a = previa;
-        }
-        TextureTarget mitad = paso(hz);
-        copiar(de, 0, 0, de.width, de.height, mitad);
-        copiar(mitad, 0, 0, mitad.width, mitad.height, a);
-        Minecraft.getInstance().getMainRenderTarget().bindWrite(true);
-        NativeImage img = descargar(a);
-        Filtros.aplicar(img, filtro);
-        // del framebuffer viene de abajo arriba: se le da la vuelta
-        int w = img.getWidth(), h = img.getHeight();
-        if (texPrevia == null || previaHoriz != hz || texPrevia.getPixels() == null) {
-            soltarPrevia();
-            texPrevia = new net.minecraft.client.renderer.texture.DynamicTexture(w, h, false);
-            rlPrevia = Minecraft.getInstance().getTextureManager().register("miscelanea_previa", texPrevia);
-            previaHoriz = hz;
-        }
-        NativeImage dst = texPrevia.getPixels();
-        for (int y = 0; y < h; y++)
-            for (int x = 0; x < w; x++) dst.setPixelRGBA(x, y, img.getPixelRGBA(x, h - 1 - y));
-        img.close();
-        texPrevia.upload();
-        return rlPrevia;
-    }
-
-    public static void soltarPrevia() {
-        if (rlPrevia != null) Minecraft.getInstance().getTextureManager().release(rlPrevia);
-        rlPrevia = null;
-        texPrevia = null;
     }
 
     public static NativeImage descargar(RenderTarget t) {

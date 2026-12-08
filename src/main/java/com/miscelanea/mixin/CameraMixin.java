@@ -76,4 +76,19 @@ public abstract class CameraMixin {
         setRotation((float) r[3], (float) r[4]);
         setPosition(r[0], r[1], r[2]);
     }
+
+    /**
+     * El selfie de la cámara del móvil: en vez de la vista frontal de vanilla (a cuatro bloques), la cámara se pone en el
+     * móvil que el jugador sostiene delante de la cara, mirándole, sin meterse en los bloques (ver EncuadreSelfie).
+     */
+    @Inject(method = "setup", at = @At("TAIL"))
+    private void miscelanea$selfieDesdeLaMano(BlockGetter level, Entity entity, boolean detached, boolean reverse, float partial, CallbackInfo ci) {
+        if (!detached || !com.miscelanea.client.movil.fotos.CamaraCliente.selfieActivo() || !(entity instanceof net.minecraft.world.entity.player.Player j)
+                || entity != net.minecraft.client.Minecraft.getInstance().player) return;
+        com.miscelanea.client.movil.fotos.EncuadreSelfie.Encuadre e = com.miscelanea.client.movil.fotos.EncuadreSelfie.calcular(level, j, partial,
+                com.miscelanea.client.movil.fotos.CamaraCliente.distancia,
+                com.miscelanea.client.movil.fotos.SelfiesCliente.brazo(j) == net.minecraft.world.entity.HumanoidArm.RIGHT);
+        setRotation(e.yaw(), e.pitch());
+        setPosition(e.posicion().x, e.posicion().y, e.posicion().z);
+    }
 }

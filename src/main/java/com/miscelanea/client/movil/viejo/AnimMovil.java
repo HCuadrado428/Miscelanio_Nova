@@ -36,6 +36,8 @@ public class AnimMovil implements IAnimation {
     @Override
     public boolean isActive() {
         if (com.miscelanea.client.movil.CarasCliente.dibujandoCara) return false;     // la cara del móvil, sin el brazo delante
+        // haciéndose un selfie con la cámara nueva, el brazo lo pone ella (ver PoseSelfieMixin)
+        if (com.miscelanea.client.movil.fotos.SelfiesCliente.modo(p) != com.miscelanea.movil.fotos.Selfies.NADA) return false;
         return peso > 0 || pesoO > 0 || MovilCliente.poseDe(p) != MovilRed.POSE_NADA;
     }
 

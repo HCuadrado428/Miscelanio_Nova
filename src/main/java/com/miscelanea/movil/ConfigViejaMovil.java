@@ -28,7 +28,7 @@ import java.util.function.Consumer;
 
 /**
  * La configuración del móvil de antes ({@code [movil]}, {@code [movil.banco]}, {@code [movil.linterna]},
- * {@code [movil.minegram]} de 1.3.2) pasa una sola vez a las claves nuevas. Forge quita del archivo las claves que ya no
+ * {@code [movil.minegram]}, {@code [movil.notas_voz]}, {@code [movil.ubicacion]} y {@code [movil.camara]} de 1.3.2) pasa una sola vez a las claves nuevas. Forge quita del archivo las claves que ya no
  * existen en cuanto lo lee, así que se hace en dos tiempos:
  * <ol>
  *   <li><b>Antes de que Forge lo lea</b> ({@link #antesDeCargar}, desde un mixin al empezar el hilo del servidor): si el
@@ -69,7 +69,23 @@ public final class ConfigViejaMovil {
             new Paso("movil.banco.cajero_distancia", 6, null, "el cajero se usa siempre a 5 bloques como mucho"),
             new Paso("movil.linterna.alcance", 10, Linterna.ALCANCE, null, 2, 32),
             new Paso("movil.linterna.luz_real", true, null, "la linterna nueva siempre da luz de verdad (con su propio bloque, que se quita solo)"),
-            new Paso("movil.linterna.nivel", 12, null, "la linterna nueva tiene su propia luz (15 en el haz)"));
+            new Paso("movil.linterna.nivel", 12, null, "la linterna nueva tiene su propia luz (15 en el haz)"),
+            // las de la cámara, las fotos, los vídeos, las notas de voz, Minegram y la ubicación (nova-movil-2)
+            new Paso("movil.max_fotos", 40, com.miscelanea.movil.fotos.Fotos.POR_JUGADOR, null, 1, 2000),
+            new Paso("movil.max_bytes_foto", 30000, null, "las fotos nuevas son más grandes: su tope está en KB (movil.fotos.max_kb)"),
+            new Paso("movil.camara.videos_cortos", true, null, "para no dejar grabar vídeos, movil.videos.por_jugador = 0"),
+            new Paso("movil.camara.video_max_segundos", 10, com.miscelanea.movil.fotos.Videos.MAX_SEGUNDOS, null, 3, 30),
+            new Paso("movil.camara.video_max_bytes", 600000, null, "el tope de los vídeos está en KB (movil.videos.max_kb)"),
+            new Paso("movil.camara.flash_deslumbra", true, com.miscelanea.movil.fotos.Flash.DESLUMBRA, null),
+            new Paso("movil.notas_voz.activadas", true, com.miscelanea.movil.voz.NotasVoz.ACTIVAS, null),
+            new Paso("movil.notas_voz.max_segundos", 30, com.miscelanea.movil.voz.NotasVoz.SEGUNDOS, null, 3, 120),
+            new Paso("movil.notas_voz.max_bytes", 160000, null, "el tope de las notas de voz está en KB (movil.chats.notas_voz_kb)"),
+            new Paso("movil.minegram.max_posts_jugador", 30, null, "Minegram ya no tiene tope de publicaciones: cada una es una foto de la galería, que sí lo tiene"),
+            new Paso("movil.minegram.max_pie", 150, null, "el pie de foto mide siempre como mucho lo mismo"),
+            new Paso("movil.minegram.max_comentario", 120, null, "cada comentario mide siempre como mucho lo mismo"),
+            new Paso("movil.minegram.max_comentarios_post", 100, com.miscelanea.movil.minegram.Minegram.COMENTARIOS_POR_PUBLICACION, null, 10, 5000),
+            new Paso("movil.ubicacion.activada", true, com.miscelanea.movil.mapa.Mapa.COMPARTIR, null),
+            new Paso("movil.ubicacion.max_minutos", 60, null, "la ubicación se comparte 15, 30 o 60 minutos"));
 
     /** Por dónde se cuenta lo que se ha traído. Solo se cambia en las pruebas. */
     public static Consumer<String> registro = linea -> Miscelanea.LOGGER.warn(linea);

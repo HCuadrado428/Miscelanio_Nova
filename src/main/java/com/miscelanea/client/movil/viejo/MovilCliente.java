@@ -49,20 +49,6 @@ public final class MovilCliente {
 
     public record Msg(long sec, UUID de, String nombreDe, long t, String texto, int adjunto, int voz, int vozMs, byte[] onda) {}
 
-    /** Alguien que me comparte su ubicación (posición de hace como mucho ~2 s). */
-    public record UbiAmigo(UUID id, String nombre, String dim, double x, double y, double z, float yaw, int restanS, long recibido) {
-        public int restan() {
-            return Math.max(0, restanS - (int) ((Util.getMillis() - recibido) / 1000));
-        }
-    }
-
-    /** Con quién comparto yo la mía. */
-    public record UbiMia(UUID id, String nombre, int restanS, long recibido) {
-        public int restan() {
-            return Math.max(0, restanS - (int) ((Util.getMillis() - recibido) / 1000));
-        }
-    }
-
     public record Registro(UUID otro, String nombre, long t, int tipo, int dur, boolean video) {}
 
     public static final class ChatInfo {
@@ -81,9 +67,6 @@ public final class MovilCliente {
         public final List<Msg> msgs = new ArrayList<>();
     }
 
-    /** Foto de la galería; con {@code ms > 0} es un vídeo corto. */
-    public record Foto(int id, long t, int ms) {}
-
     public static String miNumero = "---";
     public static boolean silencio, vozServidor, videoServidor, sincronizado;
     public static int tono, fondo, alarma = -1;
@@ -92,13 +75,6 @@ public final class MovilCliente {
     public static final List<Registro> REGISTRO = new ArrayList<>();
     public static ChatAbierto chat;
     public static int chatPendiente = -1;
-    public static final List<Foto> FOTOS = new ArrayList<>();
-    public static int maxFotos = 40, maxBytesFoto = 30000, clipMaxSeg = 10, clipMaxBytes = 600000;
-    public static boolean clipsServidor;
-    /** Fogonazo del flash de otro (cuándo y cuánto). */
-    private static long tDeslumbre;
-    private static float deslumbre;
-    public static boolean fotosCargadas;
     /** Llamadas perdidas desde la última vez que se abrió el teléfono. */
     public static long registroVisto;
 
@@ -128,15 +104,6 @@ public final class MovilCliente {
     public static long llInicio, llFin;
     public static int vFps = 5, vW = 72, vH = 128, vMax = 9000;
 
-    public static final int MG_SEGUIR = com.miscelanea.movil.viejo.MinegramDatos.N_SEGUIR;
-    public static boolean linterna;
-    // funciones del protocolo 2 (las activa el servidor)
-    public static boolean notasVozServidor, minegram, ubicacion, banco, bancoObjetos, linternaReal;
-    public static int vozMaxSeg = 30, vozMaxBytes = 160000;
-    public static final List<UbiAmigo> UBI_LE = new ArrayList<>();
-    public static final List<UbiMia> UBI_MIAS = new ArrayList<>();
-    /** Jugadores (id de entidad) con la linterna encendida, para dibujar su haz. */
-    public static final java.util.Set<Integer> LINTERNAS = new java.util.HashSet<>();
     public static int colorAbierto = MovilItem.COLOR_BASE;
     private static final Map<Integer, Integer> POSES = new HashMap<>();
     private static int poseLocal;
@@ -148,25 +115,6 @@ public final class MovilCliente {
         return ModList.get().isLoaded("voicechat");
     }
 
-    /** Se pueden grabar y oír notas de voz (voicechat en los dos lados y su códec cargado). */
-    public static boolean notasVoz() {
-        return notasVozServidor && vozLocal() && com.miscelanea.movil.viejo.MovilVoz.codecDisponible();
-    }
-
-    public static UbiAmigo ubiDe(UUID id) {
-        for (UbiAmigo u : UBI_LE) if (u.id().equals(id)) return u;
-        return null;
-    }
-
-    public static UbiMia ubiMia(UUID id) {
-        for (UbiMia u : UBI_MIAS) if (u.id().equals(id)) return u;
-        return null;
-    }
-
-    /** Enciende o apaga la linterna (la del móvil nuevo: la cámara la usa de flash al grabar). */
-    public static void linterna(boolean on) {
-        com.miscelanea.client.movil.MovilCliente.accion("linterna", "poner", b -> b.writeBoolean(on));
-    }
 
     /** Traduce los textos que manda el servidor como {@code \u0001clave\u0001arg...}. */
     public static String traducir(String s) {
@@ -181,7 +129,6 @@ public final class MovilCliente {
     public static void noti(int app, String titulo, String texto, boolean sonar) {
         Minecraft mc = Minecraft.getInstance();
         String tit = traducir(titulo), txt = traducir(texto);
-        if (app == Ui.APP_MINEGRAM) MinegramCliente.noVistas++;
         if (sonar && !silencio) sonido(MovilRegistro.MENSAJE.get(), 0.7F, app == Ui.APP_BANCO ? 1.3F : 1.1F);
         if (mc.screen instanceof MovilScreen s) s.banner(app, tit, txt, -1);
         else mc.getToasts().addToast(new MovilToast(app, tit, txt));
@@ -436,12 +383,6 @@ public final class MovilCliente {
                 if (!antesPartes.contains(p.id()) && mc.screen instanceof MovilScreen s) s.banner(Ui.APP_LLAMAR, llNombre, Component.translatable("movil.miscelanea.se_une", nombreVisible(p.id(), p.nombre())).getString(), -2);
     }
 
-    /** El flash de alguien que me apunta con la cámara. */
-    public static void deslumbrar(float f) {
-        tDeslumbre = Util.getMillis();
-        deslumbre = Math.max(0.1F, Math.min(1, f));
-    }
-
     public static void videoParams(boolean permitido, int fps, int w, int h, int max) {
         llVideoPermitido = permitido;
         vFps = Math.max(1, fps);
@@ -482,8 +423,6 @@ public final class MovilCliente {
             sonido(MovilRegistro.CLIC.get(), 0.9F, 1.6F);
             sonido(MovilRegistro.ESPERA.get(), 0.25F, 1.8F);
         }
-        NotasVozCliente.tick();
-        MapaCache.tick();
     }
 
     private static ItemStack movilEnMano(Player p) {
@@ -500,13 +439,6 @@ public final class MovilCliente {
         if (mc.player == null || mc.options.hideGui) return;
         GuiGraphics g = e.getGuiGraphics();
         int w = mc.getWindow().getGuiScaledWidth(), h = mc.getWindow().getGuiScaledHeight();
-        long td = Util.getMillis() - tDeslumbre;
-        if (td < 900 && deslumbre > 0) {
-            // fogonazo: blanco del todo un instante y se va apagando (con una mancha que tarda más)
-            float a = td < 120 ? deslumbre : deslumbre * (1 - (td - 120) / 780F);
-            int al = (int) (Math.max(0, Math.min(1, a)) * 245);
-            g.fill(0, 0, w, h, (al << 24) | 0xFFFFF4);
-        }
         if (manosLibres && llEstado != MovilRed.LL_FIN && !(mc.screen instanceof MovilScreen)) {
             tarjetaManosLibres(g, w, h);
             return;
@@ -557,25 +489,15 @@ public final class MovilCliente {
         CONTACTOS.clear();
         CHATS.clear();
         REGISTRO.clear();
-        FOTOS.clear();
         POSES.clear();
         chat = null;
         chatPendiente = -1;
-        fotosCargadas = false;
         sincronizado = false;
         llEstado = MovilRed.LL_FIN;
         PARTES.clear();
         dosEstado = -1;
         llMute = manosLibres = false;
         poseLocal = 0;
-        linterna = false;
         FotoCache.limpiar();
-        UBI_LE.clear();
-        UBI_MIAS.clear();
-        LINTERNAS.clear();
-        NotasVozCliente.limpiar();
-        ClipCliente.limpiar();
-        MinegramCliente.limpiar();
-        MapaCache.salir();
     }
 }
