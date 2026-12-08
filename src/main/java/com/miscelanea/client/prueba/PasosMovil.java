@@ -160,10 +160,12 @@ final class PasosMovil {
         }));
         paso("114_cajero", 20, () -> comprobar("no se abre la pantalla del cajero", Minecraft.getInstance().screen instanceof CajeroScreen));
         sin("cajero_ingresar", 10, () -> {
-            com.miscelanea.client.banco.BancoCliente.cajero("ingresar", cajero, 30L);
+            if (Minecraft.getInstance().screen instanceof CajeroScreen c) c.ingresar(30L);
         });
         paso("115_cajero_ingresado", 10, () -> {});
-        sin("cajero_fichas", 10, () -> com.miscelanea.client.banco.BancoCliente.fichas(cajero, 4));
+        sin("cajero_fichas", 10, () -> {
+            if (Minecraft.getInstance().screen instanceof CajeroScreen c) c.comprarFichas(4);
+        });
         paso("116_cajero_fichas", 10, () -> enServidor(sp -> comprobar("no se han comprado las fichas",
                 sp.getInventory().countItem(com.miscelanea.registry.ModItems.FICHA.get()) == 4)));
         sin("cajero_fuera", 10, () -> {

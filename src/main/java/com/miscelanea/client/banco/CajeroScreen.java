@@ -232,14 +232,24 @@ public class CajeroScreen extends Screen {
         if (Ui.dentro(mx, my, bx2, y0 + TODO_Y, medio, 16) && saldo > 0) return hacer("retirar_todo", null);
         if (Ui.dentro(mx, my, x0 + 10, y0 + TODO_Y, IZQ_W, 16) && puedeFichas()) {
             Ui.clic();
-            if (esperando > 0) return true;
-            esperando = 40;
-            ingresando = false;
-            fichas = true;
-            BancoCliente.fichas(pos, (int) importe);
+            comprarFichas((int) importe);
             return true;
         }
         return super.mouseClicked(mx, my, boton);
+    }
+
+    /** Pide {@code cuantas} fichas, como el botón de las fichas (también lo usa la prueba en el juego). */
+    public void comprarFichas(int cuantas) {
+        if (esperando > 0) return;
+        esperando = 40;
+        ingresando = false;
+        fichas = true;
+        BancoCliente.fichas(pos, cuantas);
+    }
+
+    /** Ingresa {@code cuanto}, como el botón Ingresar (también lo usa la prueba en el juego). */
+    public void ingresar(long cuanto) {
+        pedir("ingresar", cuanto);
     }
 
     private boolean hacer(String accion, Long cuanto) {

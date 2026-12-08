@@ -49,10 +49,10 @@ public class VistaAjustes extends Vista {
         return MovilCliente.datos(Ajustes.APP.id());
     }
 
-    private static void fila(GuiGraphics g, int y, boolean encima, int glifo, String texto) {
+    private static void fila(GuiGraphics g, int y, boolean encima, int glifo, String texto, int ancho, int color) {
         Ui.redondo(g, 6, y, W - 12, 18, 4, encima ? 0xFF2A343E : Ui.TARJETA);
         Ui.glifo(g, glifo, 11, y + 5, Ui.TEXTO2);
-        Ui.texto(g, Ui.cortar(texto, W - 70), 23, y + 5, Ui.TEXTO);
+        Ui.texto(g, Ui.cortar(texto, ancho), 23, y + 5, color);
     }
 
     @Override
@@ -67,12 +67,12 @@ public class VistaAjustes extends Vista {
             VistaInicio.dibujarFondo(g, i, x, MINI_Y, MINI_W, MINI_H);
         }
 
-        fila(g, TONO_Y, Ui.dentro(mx, my, 6, TONO_Y, W - 12, 18), Ui.G_CAMPANA, I18n.get("movil.miscelanea.ajustes.tono"));
+        // la campana dice que es el tono de llamada: el nombre del tono (que puede ser largo) se queda con todo el ancho
         String tono = I18n.get("movil.miscelanea.ajustes.tono" + Math.floorMod(datos().getInt(Ajustes.TONO), Ajustes.TONOS));
-        Ui.texto(g, tono, W - 11 - Ui.ancho(tono), TONO_Y + 5, Ui.AZUL);
+        fila(g, TONO_Y, Ui.dentro(mx, my, 6, TONO_Y, W - 12, 18), Ui.G_CAMPANA, tono, W - 34, Ui.AZUL);
 
         boolean silencio = datos().getBoolean(Ajustes.SILENCIO);
-        fila(g, SILENCIO_Y, Ui.dentro(mx, my, 6, SILENCIO_Y, W - 12, 18), G_ALTAVOZ, I18n.get("movil.miscelanea.ajustes.silencio"));
+        fila(g, SILENCIO_Y, Ui.dentro(mx, my, 6, SILENCIO_Y, W - 12, 18), G_ALTAVOZ, I18n.get("movil.miscelanea.ajustes.silencio"), W - 60, Ui.TEXTO);
         Ui.interruptor(g, W - 34, SILENCIO_Y + 3, silencio);
         Ui.miniCentrado(g, Ui.cortarMini(I18n.get(silencio ? "movil.miscelanea.ajustes.silencio_si" : "movil.miscelanea.ajustes.silencio_no"), W - 12),
                 W / 2, SILENCIO_Y + 23, Ui.TEXTO2);

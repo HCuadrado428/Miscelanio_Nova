@@ -112,10 +112,10 @@ public class VistaContacto extends Vista {
         boolean encima = Ui.dentro(mx, my, 8, ty, W - 16, 18);
         Ui.redondo(g, 8, ty, W - 16, 18, 4, encima ? 0xFF2A343E : Ui.TARJETA);
         Ui.glifo(g, Ui.G_CAMPANA, 12, ty + 5, Ui.TEXTO2);
-        Ui.texto(g, I18n.get("movil.miscelanea.agenda.tono"), 24, ty + 5, Ui.TEXTO);
+        // la campana ya dice que es el tono: el nombre del tono (que puede ser largo) se queda con todo el ancho
         int t = tono();
         String cual = t < 0 ? I18n.get("movil.miscelanea.ajustes.tono_general") : I18n.get("movil.miscelanea.ajustes.tono" + t);
-        Ui.texto(g, cual, W - 12 - Ui.ancho(cual), ty + 5, Ui.AZUL);
+        Ui.texto(g, Ui.cortar(cual, W - 36), 24, ty + 5, Ui.AZUL);
     }
 
     @Override
