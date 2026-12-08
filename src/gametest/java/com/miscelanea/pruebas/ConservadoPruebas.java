@@ -385,6 +385,10 @@ public class ConservadoPruebas {
         ServerPlayer ana = jugador(h, "fl_ana", true), beto = jugador(h, "fl_beto", true), carla = jugador(h, "fl_carla", true);
         colocarFlash(h, ana, beto, carla);
         Function<ServerPlayer, Collection<ServerPlayer>> antes = Flash.candidatos;
+        MinecraftServer s = h.getLevel().getServer();
+        boolean pvp = s.isPvpAllowed();
+        // el servidor de las pruebas viene sin PvP: sin él el flash no deslumbra a jugadores
+        s.setPvpAllowed(true);
         Flash.candidatos = j -> List.of(ana, beto, carla);
         Flash.reiniciar();
         try {
@@ -401,6 +405,7 @@ public class ConservadoPruebas {
             // otra foto sin flash nuevo: nada
             comprobar(Flash.alLlegarFoto(ana).isEmpty(), "una foto sin su flash deslumbra");
         } finally {
+            s.setPvpAllowed(pvp);
             Flash.candidatos = antes;
             Flash.reiniciar();
         }
@@ -433,6 +438,7 @@ public class ConservadoPruebas {
         Flash.candidatos = j -> List.of(ana, beto);
         Flash.ahora = () -> t[0];
         Flash.reiniciar();
+        s.setPvpAllowed(true);
         try {
             // la foto llega demasiado tarde: nada
             capturar(() -> Flash.pedir(ana));
