@@ -165,7 +165,9 @@ public class ConservadoPruebas {
             FriendlyByteBuf b = e.leer();
             if (b.readVarInt() != ref) continue;
             int estado = b.readVarInt();
-            r = estado == Subidas.SIGUE ? "sigue" : estado == Subidas.HECHA ? "hecha" : b.readUtf();
+            String esta = estado == Subidas.SIGUE ? "sigue" : estado == Subidas.HECHA ? "hecha" : b.readUtf();
+            // el primer rechazo es el que cuenta (los trozos de detrás de una subida rechazada dicen «caducada»)
+            if (r.equals("nada") || r.equals("sigue")) r = esta;
         }
         return r;
     }

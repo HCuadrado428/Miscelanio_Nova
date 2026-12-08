@@ -32,6 +32,8 @@ public class VistaCamaras extends Vista {
     public static int canalVisto = -1;
 
     private int canal = 1;
+    /** Si el jugador ya ha cambiado de cámara (si no, se coge la primera de la lista en cuanto llega). */
+    private boolean elegido;
 
     public static void registrar() {
         AppsCliente.registrar(new AppCliente(AppCamaras.APP, Ui.APP_CAMARAS, VistaCamaras::new));
@@ -50,6 +52,7 @@ public class VistaCamaras extends Vista {
     }
 
     private void cambiar(int sentido) {
+        elegido = true;
         List<Integer> l = CamarasCliente.lista();
         if (l.isEmpty()) {
             canal = Math.max(1, Math.min(99, canal + sentido));
@@ -67,6 +70,9 @@ public class VistaCamaras extends Vista {
 
     @Override
     public void dibujar(GuiGraphics g, int mx, int my, float parcial) {
+        // la lista llega del servidor después de abrir: hasta que se elija otra, la primera que haya
+        List<Integer> l = CamarasCliente.lista();
+        if (!elegido && !l.isEmpty() && !l.contains(canal)) canal = l.get(0);
         CamarasCliente.visto(canal);
         CamarasCliente.pedirLista();
         canalVisto = canal;

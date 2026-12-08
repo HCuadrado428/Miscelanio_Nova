@@ -284,10 +284,9 @@ final class PasosFotos {
         });
         // el flash, de noche: el servidor pone su luz un instante
         sin("flash_noche", 20, () -> enServidor(sp -> sp.serverLevel().setDayTime(18000L)));
-        paso("145_camara_flash", 3, () -> {
-            CamaraCliente.modoFlash = CamaraCliente.FLASH_SI;
-            movil().keyPressed(GLFW.GLFW_KEY_SPACE, 0, 0);
-        });
+        // el visor de noche con el flash encendido (el rayo amarillo) y luego, la foto
+        paso("145_camara_flash", 10, () -> CamaraCliente.modoFlash = CamaraCliente.FLASH_SI);
+        sin("flash_disparar", 3, () -> movil().keyPressed(GLFW.GLFW_KEY_SPACE, 0, 0));
         sin("flash_luz", 2, () -> enServidor(sp -> {
             long luces = BlockPos.betweenClosedStream(sp.blockPosition().offset(-6, -2, -6), sp.blockPosition().offset(6, 4, 6))
                     .filter(p -> sp.serverLevel().getBlockState(p).is(MovilRegistro.LUZ.get())).count();
@@ -389,6 +388,8 @@ final class PasosFotos {
             movil().vista().clic(w / 2.0, h - Vista.ABAJO - 10, 0);
             comprobar("no se abre la lista de chats para mandar el vídeo", movil().vista() instanceof VistaElegirChat);
             ((VistaElegirChat) movil().vista()).mandar(chatAna);
+            // la foto de Ana queda arriba, fuera de la vista (debajo van las notas): su miniatura se pide como al verla
+            FotosCliente.imagen(fotoDeAna, FotosCliente.Forma.MINI);
         });
         sin("chat_comprobar", 2, () -> {
             comprobar("al mandar el vídeo no se abre el chat", movil().vista() instanceof VistaChat);

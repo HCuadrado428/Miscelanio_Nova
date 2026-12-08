@@ -190,7 +190,7 @@ public final class Reproductor {
             if (datos == null) return;
             try {
                 // en el cliente se admite cualquier cosa que tenga forma de vídeo (lo ha validado el servidor)
-                ix = VideoArchivo.leer(datos, new VideoArchivo.Limites(4096, Integer.MAX_VALUE, Integer.MAX_VALUE, 1000, Integer.MAX_VALUE, 1));
+                ix = VideoArchivo.leer(datos, new VideoArchivo.Limites(4096, Integer.MAX_VALUE, Integer.MAX_VALUE, 1000, Integer.MAX_VALUE, 1, Integer.MAX_VALUE));
             } catch (Imagenes.NoVale e) {
                 Miscelanea.LOGGER.warn("[Vídeos] El vídeo {} no se puede leer: {}", id, e.getMessage());
                 roto = true;
