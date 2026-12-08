@@ -30,10 +30,11 @@
 14. [Rave, discoteca y concierto](#rave-discoteca-y-concierto)
 15. [Colección, pesca y tesoros](#colección-pesca-y-tesoros)
 16. [Casa, cocina y movimiento](#casa-cocina-y-movimiento)
-17. [Comandos](#comandos)
-18. [Configuración](#configuración)
-19. [Compatibilidad con otros mods](#compatibilidad-con-otros-mods)
-20. [Compilar desde el código](#compilar-desde-el-código)
+17. [Panel de admins](#panel-de-admins)
+18. [Comandos](#comandos)
+19. [Configuración](#configuración)
+20. [Compatibilidad con otros mods](#compatibilidad-con-otros-mods)
+21. [Compilar desde el código](#compilar-desde-el-código)
 
 ---
 
@@ -367,6 +368,56 @@ Configuración en `[rave]` (alcance de la música). Las recetas están en el CHA
 - **Trampolín.**
 
 ---
+
+## Panel de admins
+
+Una pantalla para llevar el servidor sin escribir comandos (viene de Nova 3). Se abre con su tecla (**U** por defecto,
+se cambia en Controles → Miscelánea) y solo si eres **op** o tienes un **rango** que te dé alguna sección: a los demás
+la tecla no les hace nada. El servidor comprueba cada cosa que se pide desde el panel. Tiene el aspecto de las pantallas
+de opciones del juego; las secciones están en la fila de botones de arriba.
+
+| Sección | Qué hace | Quién |
+|---|---|---|
+| **Jugadores** | Los conectados y su rango; dar o quitar el rango a cada uno | Solo op |
+| **Rangos** | Crear, renombrar y borrar rangos: nombre, etiqueta, color, secciones del panel que da, **qué puede coger en creativo** y quién lo tiene | Solo op |
+| **Vanish** | Un interruptor para ti (ver abajo) | Op, o un rango que la dé |
+| **Mundo** | Hora (amanecer, mediodía, atardecer, medianoche) y clima (despejado, lluvia, tormenta) | Op, o un rango que la dé |
+| **Eventos** | Piñata, aviso a todos, cuenta atrás, búsqueda del tesoro y carrera (ver abajo) | Op, o un rango que la dé |
+
+- **Rangos:** son del mod (no hace falta LuckPerms). Hasta 32; un jugador tiene como mucho uno. La **etiqueta** del rango
+  sale delante del nombre en el chat, en el tabulador y encima de la cabeza, sin tocar los equipos del marcador. Un rango
+  nunca puede dar las secciones Jugadores ni Rangos: repartir permisos es cosa de los op.
+- **Creativo por rango:** en Rangos → «Permisos» se enciende «Limitar el creativo» y se eligen pestañas enteras del
+  creativo (las del juego y las de Miscelánea) u objetos sueltos. Por defecto no hay nada vetado: el op elige. Quien tiene
+  ese rango (y no es op) no puede sacar del creativo nada más: lo comprueba el servidor en cada objeto, también por dentro
+  (cofres con cosas) y al clonar con el clic central, y con límite tampoco usa ni coloca en creativo lo que no está en la
+  lista. Solo pasan los datos que el creativo pone de por sí (desgaste, nombre, encantamientos hasta su máximo, las
+  pociones del juego, el vuelo de un cohete, el dibujo de un estandarte, cofres con objetos de la lista…); un cofre con
+  botín, un arma con atributos o una poción a medida, no. En su pantalla del creativo solo ve lo que puede coger. Si un
+  mod añade objetos a una pestaña marcada entera, hay que abrir el rango y guardar para que entren (el panel avisa).
+- **Vanish:** no sales en el tabulador, no se ve tu nombre encima, no se anuncia tu entrada ni tu salida, no cuentas en
+  la lista de servidores ni en `/list` ni al completar nombres, y tus muertes y logros no salen en el chat. **Tu cuerpo se
+  sigue viendo**: no es invisibilidad. Los op y quien tenga la sección te ven marcado con «(vanish)». Se guarda al salir.
+  Tapa, no es un secreto total: lo que escribas en el chat se ve, `@a` te incluye y un cliente modificado puede saber que
+  estás. Quien está en vanish tampoco sale en los **minimapas** de los demás (Xaero's, JourneyMap, VoxelMap, FTB Chunks):
+  va en el cliente y no depende de que estén instalados, pero no se ha podido probar con ellos en marcha.
+- **Eventos:** la **piñata** (un jugador conectado suelta chuches cuando otro le pega; un minuto, con barra, tope de
+  chuches y botón de parar; solo se le anulan los golpes de otros jugadores y mientras lo es no puede hacer daño a nadie;
+  entre una y otra hay 2 minutos de espera), el **aviso a todos** (texto corto en grande) y la **cuenta atrás**.
+- **Búsqueda del tesoro y carrera:** en «Preparar», la búsqueda apunta **cofres del tesoro** (hasta 10) donde miras (no
+  aparecen hasta el «¡Ya!» y se quitan al acabar) y la carrera marca la **salida**, hasta 8 **puntos de control** y la
+  **meta** donde estás. En «Premios», para los tres primeros, un objeto de la lista de la configuración con tope de
+  cantidad (el **dinero** del banco llegará con el móvil nuevo: hasta entonces el panel no lo ofrece). Con menos de 3
+  participantes se juega sin premios. Juegan los conectados al lanzarla, menos quien la lanza, los que están en vanish,
+  creativo o espectador y, en la búsqueda, los op y quien tiene la sección Eventos (saben dónde están los cofres). Queda
+  fuera quien se teletransporta (comandos, perlas, fruta coral: lo avisa el propio juego), se pone en creativo o entra en
+  vanish; en la carrera, también quien cambia de dimensión o muere. El **cofre del tesoro no tiene objeto** y no se puede
+  conseguir ni romper en supervivencia. Solo una de las dos a la vez, con 2 minutos de espera entre una y la siguiente.
+- **Dónde se guarda:** `data/miscelanea_rangos.dat` (rangos, quién tiene cuál y quién está en vanish) y
+  `data/miscelanea_competicion.dat` (cofres y recorrido preparados), dentro del mundo.
+- **Configuración** (`serverconfig/miscelanea-server.toml`): `panel.<sección>.activa`, `creativo.por_rango.activo`,
+  `eventos.<evento>.activo`, y en `[eventos]` la duración, los topes y las chuches de la piñata, el máximo de la cuenta
+  atrás, los minutos, la espera, los premios permitidos y sus topes de la búsqueda y la carrera.
 
 ## Comandos
 

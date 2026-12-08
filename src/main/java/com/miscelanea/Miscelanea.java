@@ -57,6 +57,8 @@ public class Miscelanea {
         // ---- Armas de fuego: se encuentran en cofres (Global Loot Modifier)
         com.miscelanea.armasfuego.BotinArmas.registrar(modBus);
         com.miscelanea.armasfuego.comun.ArmasFuegoRegistro.registrar(modBus);
+        // ---- Panel de admins (Nova 3): rangos, creativo por rango, vanish, mundo y eventos
+        com.miscelanea.admin.PanelRegistro.registrar(modBus);
 
         modBus.addListener(this::commonSetup);
         modBus.addListener(this::creativeTabs);
