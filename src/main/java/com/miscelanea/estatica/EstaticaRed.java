@@ -49,15 +49,15 @@ public final class EstaticaRed {
             CANAL.messageBuilder(Charco.class, id++, NetworkDirection.PLAY_TO_CLIENT).encoder(Charco::encode).decoder(Charco::new).consumerMainThread(Charco::handle).add();
             CANAL.messageBuilder(Imitar.class, id++, NetworkDirection.PLAY_TO_CLIENT).encoder(Imitar::encode).decoder(Imitar::new).consumerMainThread(Imitar::handle).add();
             CANAL.messageBuilder(Tentaculo.class, id++, NetworkDirection.PLAY_TO_CLIENT).encoder(Tentaculo::encode).decoder(Tentaculo::new).consumerMainThread(Tentaculo::handle).add();
-            CANAL.messageBuilder(Usar.class, id++, NetworkDirection.PLAY_TO_SERVER).encoder(Usar::encode).decoder(Usar::new).consumerMainThread(Usar::handle).add();
-            CANAL.messageBuilder(SalirPantalla.class, id++, NetworkDirection.PLAY_TO_SERVER).encoder(SalirPantalla::encode).decoder(SalirPantalla::new).consumerMainThread(SalirPantalla::handle).add();
-            CANAL.messageBuilder(Grabacion.class, id++, NetworkDirection.PLAY_TO_SERVER).encoder(Grabacion::encode).decoder(Grabacion::new).consumerMainThread(Grabacion::handle).add();
-            CANAL.messageBuilder(VerPantalla.class, id++, NetworkDirection.PLAY_TO_SERVER).encoder(VerPantalla::encode).decoder(VerPantalla::new).consumerMainThread(VerPantalla::handle).add();
+            CANAL.messageBuilder(Usar.class, id++, NetworkDirection.PLAY_TO_SERVER).encoder(Usar::encode).decoder(Usar::new).consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(Usar::handle)).add();
+            CANAL.messageBuilder(SalirPantalla.class, id++, NetworkDirection.PLAY_TO_SERVER).encoder(SalirPantalla::encode).decoder(SalirPantalla::new).consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(SalirPantalla::handle)).add();
+            CANAL.messageBuilder(Grabacion.class, id++, NetworkDirection.PLAY_TO_SERVER).encoder(Grabacion::encode).decoder(Grabacion::new).consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(Grabacion::handle)).add();
+            CANAL.messageBuilder(VerPantalla.class, id++, NetworkDirection.PLAY_TO_SERVER).encoder(VerPantalla::encode).decoder(VerPantalla::new).consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(VerPantalla::handle)).add();
             CANAL.messageBuilder(CaraPantalla.class, id++, NetworkDirection.PLAY_TO_CLIENT).encoder(CaraPantalla::encode).decoder(CaraPantalla::new).consumerMainThread(CaraPantalla::handle).add();
             CANAL.messageBuilder(SenalMsg.class, id++, NetworkDirection.PLAY_TO_CLIENT).encoder(SenalMsg::encode).decoder(SenalMsg::new).consumerMainThread(SenalMsg::handle).add();
             CANAL.messageBuilder(Pantallazo.class, id++, NetworkDirection.PLAY_TO_CLIENT).encoder(Pantallazo::encode).decoder(Pantallazo::new).consumerMainThread(Pantallazo::handle).add();
             CANAL.messageBuilder(Clon.class, id++, NetworkDirection.PLAY_TO_CLIENT).encoder(Clon::encode).decoder(Clon::new).consumerMainThread(Clon::handle).add();
-            CANAL.messageBuilder(AccionTent.class, id++, NetworkDirection.PLAY_TO_SERVER).encoder(AccionTent::encode).decoder(AccionTent::new).consumerMainThread(AccionTent::handle).add();
+            CANAL.messageBuilder(AccionTent.class, id++, NetworkDirection.PLAY_TO_SERVER).encoder(AccionTent::encode).decoder(AccionTent::new).consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(AccionTent::handle)).add();
         });
     }
 

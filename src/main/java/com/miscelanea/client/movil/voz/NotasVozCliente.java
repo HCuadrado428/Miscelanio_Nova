@@ -160,6 +160,17 @@ public final class NotasVozCliente {
 
     /** Tocar una nota: suena o, si ya sonaba, para. */
     public static void alternar(int chat, String id) {
+        alternarComo(id, () -> MovilCliente.accion(Chats.APP.id(), "voz", b -> {
+            b.writeVarInt(chat);
+            b.writeUtf(id, NotasVoz.LARGO_ID);
+        }));
+    }
+
+    /**
+     * Tocar una nota que se pide por otro camino (el panel de admins): suena o, si ya sonaba, para; si aún no está
+     * bajada, se pide con {@code pedir} y suena al llegar.
+     */
+    public static void alternarComo(String id, Runnable pedir) {
         if (AudioCliente.suena(id)) {
             AudioCliente.parar();
             return;
@@ -175,11 +186,13 @@ public final class NotasVozCliente {
         }
         if (NO_HAY.contains(id)) return;
         quiero = id;
-        if (PEDIDAS.putIfAbsent(id, chat) == null)
-            MovilCliente.accion(Chats.APP.id(), "voz", b -> {
-                b.writeVarInt(chat);
-                b.writeUtf(id, NotasVoz.LARGO_ID);
-            });
+        if (PEDIDAS.putIfAbsent(id, -1) == null) pedir.run();
+    }
+
+    /** Lo que se pidió por otro camino y no ha llegado: ya no se espera (se puede volver a pedir). */
+    public static void olvidarPedida(String id) {
+        PEDIDAS.remove(id);
+        if (id.equals(quiero)) quiero = null;
     }
 
     public static boolean suena(String id) {

@@ -30,7 +30,7 @@ public final class SawRed {
             CANAL.messageBuilder(SawEstadoPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                     .encoder(SawEstadoPacket::encode).decoder(SawEstadoPacket::new).consumerMainThread(SawEstadoPacket::handle).add();
             CANAL.messageBuilder(SawManosPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
-                    .encoder(SawManosPacket::encode).decoder(SawManosPacket::new).consumerMainThread(SawManosPacket::handle).add();
+                    .encoder(SawManosPacket::encode).decoder(SawManosPacket::new).consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(SawManosPacket::handle)).add();
         });
     }
 

@@ -23,6 +23,11 @@ public final class EnchufesCliente {
     @SubscribeEvent
     public static void preparar(FMLClientSetupEvent e) {
         enchufar();
+        // nova-panel-2: las secciones Moderar, Móvil y Reportes del panel y la app Ayuda del móvil
+        e.enqueueWork(() -> {
+            com.miscelanea.client.admin.moderar.ModeracionCliente.registrar();
+            com.miscelanea.client.admin.reportes.ReportesCliente.registrar();
+        });
     }
 
     private static boolean hecho;

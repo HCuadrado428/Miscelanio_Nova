@@ -158,6 +158,8 @@ public final class MovilServidor {
      */
     public static boolean seAtiende(ServerPlayer p, int tipo, FriendlyByteBuf b) {
         if (SIEMPRE.contains(tipo)) return true;
+        if ((tipo == MovilRed.C_LLAMAR || tipo == MovilRed.C_LLAMAR_NUMERO || tipo == MovilRed.C_LLAMAR_GRUPO) && !puedeLlamar.test(p)) return false;
+        if (tipo == MovilRed.C_CONTESTAR && !puedeContestar.test(p)) return false;
         boolean primeroCero = b.isReadable() && b.getByte(b.readerIndex()) == 0;
         if (tipo == MovilRed.C_POSE && primeroCero) return true;
         com.miscelanea.movil.AppMovil app = APP_DE.get(tipo);
@@ -166,6 +168,14 @@ public final class MovilServidor {
         return com.miscelanea.movil.red.MovilRed.llevaMovil.test(p) && !com.miscelanea.movil.red.MovilRed.CANAL.bloqueado.test(p)
                 && !com.miscelanea.movil.red.MovilRed.retenido.test(p);
     }
+
+    /**
+     * Si ese jugador puede empezar una llamada ahora (la moderación: ni congelado ni silenciado). Por defecto, sí. Quien
+     * lo cambie encadena con el que hubiera.
+     */
+    public static java.util.function.Predicate<ServerPlayer> puedeLlamar = p -> true;
+    /** Si ese jugador puede coger una llamada ahora (la moderación: no silenciado). Por defecto, sí. Se encadena. */
+    public static java.util.function.Predicate<ServerPlayer> puedeContestar = p -> true;
 
     public static void recibir(ServerPlayer p, int tipo, FriendlyByteBuf b) {
         try {

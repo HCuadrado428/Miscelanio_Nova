@@ -25,7 +25,7 @@ public final class ModNetwork {
         CHANNEL.messageBuilder(SoltarCapturaPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(SoltarCapturaPacket::encode)
                 .decoder(SoltarCapturaPacket::new)
-                .consumerMainThread(SoltarCapturaPacket::handle)
+                .consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(SoltarCapturaPacket::handle))
                 .add();
         CHANNEL.messageBuilder(AgarrePacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(AgarrePacket::encode)
@@ -35,7 +35,7 @@ public final class ModNetwork {
         CHANNEL.messageBuilder(ForcejeoPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(ForcejeoPacket::encode)
                 .decoder(ForcejeoPacket::new)
-                .consumerMainThread(ForcejeoPacket::handle)
+                .consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(ForcejeoPacket::handle))
                 .add();
         CHANNEL.messageBuilder(MedigunPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(MedigunPacket::encode)
@@ -45,7 +45,7 @@ public final class ModNetwork {
         CHANNEL.messageBuilder(MochilaAccionPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(MochilaAccionPacket::encode)
                 .decoder(MochilaAccionPacket::new)
-                .consumerMainThread(MochilaAccionPacket::handle)
+                .consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(MochilaAccionPacket::handle))
                 .add();
         CHANNEL.messageBuilder(CapturaPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(CapturaPacket::encode)
@@ -60,7 +60,7 @@ public final class ModNetwork {
         CHANNEL.messageBuilder(NucleoActivarPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(NucleoActivarPacket::encode)
                 .decoder(NucleoActivarPacket::new)
-                .consumerMainThread(NucleoActivarPacket::handle)
+                .consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(NucleoActivarPacket::handle))
                 .add();
         CHANNEL.messageBuilder(NucleoEstadoPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(NucleoEstadoPacket::encode)
@@ -80,17 +80,17 @@ public final class ModNetwork {
         CHANNEL.messageBuilder(com.miscelanea.gravedad.GravedadPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(com.miscelanea.gravedad.GravedadPacket::encode)
                 .decoder(com.miscelanea.gravedad.GravedadPacket::new)
-                .consumerMainThread(com.miscelanea.gravedad.GravedadPacket::handle)
+                .consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(com.miscelanea.gravedad.GravedadPacket::handle))
                 .add();
         CHANNEL.messageBuilder(com.miscelanea.armas.GanchoPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(com.miscelanea.armas.GanchoPacket::encode)
                 .decoder(com.miscelanea.armas.GanchoPacket::new)
-                .consumerMainThread(com.miscelanea.armas.GanchoPacket::handle)
+                .consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(com.miscelanea.armas.GanchoPacket::handle))
                 .add();
         CHANNEL.messageBuilder(com.miscelanea.llave.AccionPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(com.miscelanea.llave.AccionPacket::encode)
                 .decoder(com.miscelanea.llave.AccionPacket::new)
-                .consumerMainThread(com.miscelanea.llave.AccionPacket::handle)
+                .consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(com.miscelanea.llave.AccionPacket::handle))
                 .add();
         CHANNEL.messageBuilder(com.miscelanea.llave.AnimPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(com.miscelanea.llave.AnimPacket::encode)
@@ -105,12 +105,12 @@ public final class ModNetwork {
         CHANNEL.messageBuilder(com.miscelanea.hacha.HachaPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(com.miscelanea.hacha.HachaPacket::encode)
                 .decoder(com.miscelanea.hacha.HachaPacket::new)
-                .consumerMainThread(com.miscelanea.hacha.HachaPacket::handle)
+                .consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(com.miscelanea.hacha.HachaPacket::handle))
                 .add();
         CHANNEL.messageBuilder(com.miscelanea.hacha.PosturaPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(com.miscelanea.hacha.PosturaPacket::encode)
                 .decoder(com.miscelanea.hacha.PosturaPacket::new)
-                .consumerMainThread(com.miscelanea.hacha.PosturaPacket::handle)
+                .consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(com.miscelanea.hacha.PosturaPacket::handle))
                 .add();
         CHANNEL.messageBuilder(com.miscelanea.hacha.PosturaOtroPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(com.miscelanea.hacha.PosturaOtroPacket::encode)
@@ -130,7 +130,7 @@ public final class ModNetwork {
         CHANNEL.messageBuilder(com.miscelanea.bichos.PescaResultadoPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(com.miscelanea.bichos.PescaResultadoPacket::encode)
                 .decoder(com.miscelanea.bichos.PescaResultadoPacket::new)
-                .consumerMainThread(com.miscelanea.bichos.PescaResultadoPacket::handle)
+                .consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(com.miscelanea.bichos.PescaResultadoPacket::handle))
                 .add();
         CHANNEL.messageBuilder(com.miscelanea.consola.RecordsPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(com.miscelanea.consola.RecordsPacket::encode)
@@ -140,17 +140,17 @@ public final class ModNetwork {
         CHANNEL.messageBuilder(com.miscelanea.consola.RecordPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(com.miscelanea.consola.RecordPacket::encode)
                 .decoder(com.miscelanea.consola.RecordPacket::new)
-                .consumerMainThread(com.miscelanea.consola.RecordPacket::handle)
+                .consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(com.miscelanea.consola.RecordPacket::handle))
                 .add();
         CHANNEL.messageBuilder(com.miscelanea.ocarina.NotaPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(com.miscelanea.ocarina.NotaPacket::encode)
                 .decoder(com.miscelanea.ocarina.NotaPacket::new)
-                .consumerMainThread(com.miscelanea.ocarina.NotaPacket::handle)
+                .consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(com.miscelanea.ocarina.NotaPacket::handle))
                 .add();
         CHANNEL.messageBuilder(com.miscelanea.ocarina.CancionPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(com.miscelanea.ocarina.CancionPacket::encode)
                 .decoder(com.miscelanea.ocarina.CancionPacket::new)
-                .consumerMainThread(com.miscelanea.ocarina.CancionPacket::handle)
+                .consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(com.miscelanea.ocarina.CancionPacket::handle))
                 .add();
         CHANNEL.messageBuilder(com.miscelanea.arcade.ArcadeAbrirPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(com.miscelanea.arcade.ArcadeAbrirPacket::encode)
@@ -160,12 +160,12 @@ public final class ModNetwork {
         CHANNEL.messageBuilder(com.miscelanea.arcade.ArcadeAccionPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(com.miscelanea.arcade.ArcadeAccionPacket::encode)
                 .decoder(com.miscelanea.arcade.ArcadeAccionPacket::new)
-                .consumerMainThread(com.miscelanea.arcade.ArcadeAccionPacket::handle)
+                .consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(com.miscelanea.arcade.ArcadeAccionPacket::handle))
                 .add();
         CHANNEL.messageBuilder(com.miscelanea.arcade.ArcadeFramePacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(com.miscelanea.arcade.ArcadeFramePacket::encode)
                 .decoder(com.miscelanea.arcade.ArcadeFramePacket::new)
-                .consumerMainThread(com.miscelanea.arcade.ArcadeFramePacket::handle)
+                .consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(com.miscelanea.arcade.ArcadeFramePacket::handle))
                 .add();
         CHANNEL.messageBuilder(com.miscelanea.arcade.ArcadeFrameS2CPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(com.miscelanea.arcade.ArcadeFrameS2CPacket::encode)
@@ -175,17 +175,17 @@ public final class ModNetwork {
         CHANNEL.messageBuilder(com.miscelanea.feria.GanchoPacket.class, id++)
                 .encoder(com.miscelanea.feria.GanchoPacket::encode)
                 .decoder(com.miscelanea.feria.GanchoPacket::new)
-                .consumerMainThread(com.miscelanea.feria.GanchoPacket::handle)
+                .consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(com.miscelanea.feria.GanchoPacket::handle))
                 .add();
         CHANNEL.messageBuilder(com.miscelanea.cartas.CartasPacket.class, id++)
                 .encoder(com.miscelanea.cartas.CartasPacket::encode)
                 .decoder(com.miscelanea.cartas.CartasPacket::new)
-                .consumerMainThread(com.miscelanea.cartas.CartasPacket::handle)
+                .consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(com.miscelanea.cartas.CartasPacket::handle))
                 .add();
         CHANNEL.messageBuilder(com.miscelanea.mesas.AirHockeyMandoPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(com.miscelanea.mesas.AirHockeyMandoPacket::encode)
                 .decoder(com.miscelanea.mesas.AirHockeyMandoPacket::new)
-                .consumerMainThread(com.miscelanea.mesas.AirHockeyMandoPacket::handle)
+                .consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(com.miscelanea.mesas.AirHockeyMandoPacket::handle))
                 .add();
         CHANNEL.messageBuilder(com.miscelanea.armas.TemblorPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(com.miscelanea.armas.TemblorPacket::encode)
@@ -195,17 +195,17 @@ public final class ModNetwork {
         CHANNEL.messageBuilder(com.miscelanea.feria.ChoquePacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(com.miscelanea.feria.ChoquePacket::encode)
                 .decoder(com.miscelanea.feria.ChoquePacket::new)
-                .consumerMainThread(com.miscelanea.feria.ChoquePacket::handle)
+                .consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(com.miscelanea.feria.ChoquePacket::handle))
                 .add();
         CHANNEL.messageBuilder(com.miscelanea.baile.BailePacket.class, id++)
                 .encoder(com.miscelanea.baile.BailePacket::encode)
                 .decoder(com.miscelanea.baile.BailePacket::new)
-                .consumerMainThread(com.miscelanea.baile.BailePacket::handle)
+                .consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(com.miscelanea.baile.BailePacket::handle))
                 .add();
         CHANNEL.messageBuilder(com.miscelanea.arcade.ArcadeInputPacket.class, id++)
                 .encoder(com.miscelanea.arcade.ArcadeInputPacket::encode)
                 .decoder(com.miscelanea.arcade.ArcadeInputPacket::new)
-                .consumerMainThread(com.miscelanea.arcade.ArcadeInputPacket::handle)
+                .consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(com.miscelanea.arcade.ArcadeInputPacket::handle))
                 .add();
         CHANNEL.messageBuilder(com.miscelanea.arcade.ArcadeRecordsPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(com.miscelanea.arcade.ArcadeRecordsPacket::encode)
@@ -220,17 +220,17 @@ public final class ModNetwork {
         CHANNEL.messageBuilder(com.miscelanea.juegos.TableroClicPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(com.miscelanea.juegos.TableroClicPacket::encode)
                 .decoder(com.miscelanea.juegos.TableroClicPacket::new)
-                .consumerMainThread(com.miscelanea.juegos.TableroClicPacket::handle)
+                .consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(com.miscelanea.juegos.TableroClicPacket::handle))
                 .add();
         CHANNEL.messageBuilder(com.miscelanea.trampolin.TrucoPacket.class, id++)
                 .encoder(com.miscelanea.trampolin.TrucoPacket::encode)
                 .decoder(com.miscelanea.trampolin.TrucoPacket::new)
-                .consumerMainThread(com.miscelanea.trampolin.TrucoPacket::handle)
+                .consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(com.miscelanea.trampolin.TrucoPacket::handle))
                 .add();
         CHANNEL.messageBuilder(com.miscelanea.imperio.ImperioClicPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(com.miscelanea.imperio.ImperioClicPacket::encode)
                 .decoder(com.miscelanea.imperio.ImperioClicPacket::new)
-                .consumerMainThread(com.miscelanea.imperio.ImperioClicPacket::handle)
+                .consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(com.miscelanea.imperio.ImperioClicPacket::handle))
                 .add();
         CHANNEL.messageBuilder(com.miscelanea.mesas.MesaFisicaPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(com.miscelanea.mesas.MesaFisicaPacket::encode)
@@ -240,37 +240,37 @@ public final class ModNetwork {
         CHANNEL.messageBuilder(com.miscelanea.mesas.BillarTiroPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(com.miscelanea.mesas.BillarTiroPacket::encode)
                 .decoder(com.miscelanea.mesas.BillarTiroPacket::new)
-                .consumerMainThread(com.miscelanea.mesas.BillarTiroPacket::handle)
+                .consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(com.miscelanea.mesas.BillarTiroPacket::handle))
                 .add();
         CHANNEL.messageBuilder(com.miscelanea.mesas.FutbolinMandoPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(com.miscelanea.mesas.FutbolinMandoPacket::encode)
                 .decoder(com.miscelanea.mesas.FutbolinMandoPacket::new)
-                .consumerMainThread(com.miscelanea.mesas.FutbolinMandoPacket::handle)
+                .consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(com.miscelanea.mesas.FutbolinMandoPacket::handle))
                 .add();
         CHANNEL.messageBuilder(com.miscelanea.parchis.ParchisClicPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(com.miscelanea.parchis.ParchisClicPacket::encode)
                 .decoder(com.miscelanea.parchis.ParchisClicPacket::new)
-                .consumerMainThread(com.miscelanea.parchis.ParchisClicPacket::handle)
+                .consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(com.miscelanea.parchis.ParchisClicPacket::handle))
                 .add();
         CHANNEL.messageBuilder(com.miscelanea.oca.OcaClicPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(com.miscelanea.oca.OcaClicPacket::encode)
                 .decoder(com.miscelanea.oca.OcaClicPacket::new)
-                .consumerMainThread(com.miscelanea.oca.OcaClicPacket::handle)
+                .consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(com.miscelanea.oca.OcaClicPacket::handle))
                 .add();
         CHANNEL.messageBuilder(com.miscelanea.cuatro.CuatroClicPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(com.miscelanea.cuatro.CuatroClicPacket::encode)
                 .decoder(com.miscelanea.cuatro.CuatroClicPacket::new)
-                .consumerMainThread(com.miscelanea.cuatro.CuatroClicPacket::handle)
+                .consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(com.miscelanea.cuatro.CuatroClicPacket::handle))
                 .add();
         CHANNEL.messageBuilder(com.miscelanea.flota.FlotaClicPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(com.miscelanea.flota.FlotaClicPacket::encode)
                 .decoder(com.miscelanea.flota.FlotaClicPacket::new)
-                .consumerMainThread(com.miscelanea.flota.FlotaClicPacket::handle)
+                .consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(com.miscelanea.flota.FlotaClicPacket::handle))
                 .add();
         CHANNEL.messageBuilder(com.miscelanea.domino.DominoClicPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(com.miscelanea.domino.DominoClicPacket::encode)
                 .decoder(com.miscelanea.domino.DominoClicPacket::new)
-                .consumerMainThread(com.miscelanea.domino.DominoClicPacket::handle)
+                .consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(com.miscelanea.domino.DominoClicPacket::handle))
                 .add();
         CHANNEL.messageBuilder(com.miscelanea.mesas.PrivadoPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(com.miscelanea.mesas.PrivadoPacket::encode)
@@ -281,25 +281,25 @@ public final class ModNetwork {
         CHANNEL.messageBuilder(com.miscelanea.armas.BallestaRecargaPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(com.miscelanea.armas.BallestaRecargaPacket::encode)
                 .decoder(com.miscelanea.armas.BallestaRecargaPacket::new)
-                .consumerMainThread(com.miscelanea.armas.BallestaRecargaPacket::handle)
+                .consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(com.miscelanea.armas.BallestaRecargaPacket::handle))
                 .add();
         // ---- Pistola
         CHANNEL.messageBuilder(com.miscelanea.armasfuego.pistola.GirarPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(com.miscelanea.armasfuego.pistola.GirarPacket::encode)
                 .decoder(com.miscelanea.armasfuego.pistola.GirarPacket::new)
-                .consumerMainThread(com.miscelanea.armasfuego.pistola.GirarPacket::handle)
+                .consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(com.miscelanea.armasfuego.pistola.GirarPacket::handle))
                 .add();
         // ---- Escopeta de presión
         CHANNEL.messageBuilder(com.miscelanea.armasfuego.escopeta.DispararPresionPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(com.miscelanea.armasfuego.escopeta.DispararPresionPacket::encode)
                 .decoder(com.miscelanea.armasfuego.escopeta.DispararPresionPacket::new)
-                .consumerMainThread(com.miscelanea.armasfuego.escopeta.DispararPresionPacket::handle)
+                .consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(com.miscelanea.armasfuego.escopeta.DispararPresionPacket::handle))
                 .add();
         // ---- Rifle
         CHANNEL.messageBuilder(com.miscelanea.armasfuego.rifle.RifleAccionPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(com.miscelanea.armasfuego.rifle.RifleAccionPacket::encode)
                 .decoder(com.miscelanea.armasfuego.rifle.RifleAccionPacket::new)
-                .consumerMainThread(com.miscelanea.armasfuego.rifle.RifleAccionPacket::handle)
+                .consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(com.miscelanea.armasfuego.rifle.RifleAccionPacket::handle))
                 .add();
         CHANNEL.messageBuilder(com.miscelanea.armasfuego.rifle.TirolinasPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(com.miscelanea.armasfuego.rifle.TirolinasPacket::encode)
@@ -310,24 +310,24 @@ public final class ModNetwork {
         CHANNEL.messageBuilder(com.miscelanea.armasfuego.gatling.GatlingPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(com.miscelanea.armasfuego.gatling.GatlingPacket::encode)
                 .decoder(com.miscelanea.armasfuego.gatling.GatlingPacket::new)
-                .consumerMainThread(com.miscelanea.armasfuego.gatling.GatlingPacket::handle)
+                .consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(com.miscelanea.armasfuego.gatling.GatlingPacket::handle))
                 .add();
         // ---- Derringer: sacarla de la manga (al final: paquete nuevo)
         CHANNEL.messageBuilder(com.miscelanea.armasfuego.oeste.MangaPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(com.miscelanea.armasfuego.oeste.MangaPacket::encode)
                 .decoder(com.miscelanea.armasfuego.oeste.MangaPacket::new)
-                .consumerMainThread(com.miscelanea.armasfuego.oeste.MangaPacket::handle)
+                .consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(com.miscelanea.armasfuego.oeste.MangaPacket::handle))
                 .add();
         // ---- Armas de cobre de Copper Slug: apuntar (clic derecho) y disparar con el clic izquierdo (al final: paquetes nuevos)
         CHANNEL.messageBuilder(com.miscelanea.armasfuego.comun.ApuntarPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(com.miscelanea.armasfuego.comun.ApuntarPacket::encode)
                 .decoder(com.miscelanea.armasfuego.comun.ApuntarPacket::new)
-                .consumerMainThread(com.miscelanea.armasfuego.comun.ApuntarPacket::handle)
+                .consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(com.miscelanea.armasfuego.comun.ApuntarPacket::handle))
                 .add();
         CHANNEL.messageBuilder(com.miscelanea.armasfuego.comun.GatilloPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(com.miscelanea.armasfuego.comun.GatilloPacket::encode)
                 .decoder(com.miscelanea.armasfuego.comun.GatilloPacket::new)
-                .consumerMainThread(com.miscelanea.armasfuego.comun.GatilloPacket::handle)
+                .consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(com.miscelanea.armasfuego.comun.GatilloPacket::handle))
                 .add();
         // ---- Canales de los sistemas que vienen de Nova 3 (móvil, panel...): acción y estado (al final: paquetes nuevos)
         CHANNEL.messageBuilder(com.miscelanea.base.CanalPacket.AlServidor.class, id++, NetworkDirection.PLAY_TO_SERVER)

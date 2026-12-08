@@ -60,6 +60,12 @@ public final class Canal {
      */
     public Predicate<ServerPlayer> bloqueado = j -> false;
 
+    /**
+     * Si a quien está {@link #bloqueado} se le siguen atendiendo las acciones que solo piden (las que empiezan por
+     * «pedir»): el panel lo usa para que un admin congelado pueda mirar, pero no hacer nada.
+     */
+    public boolean bloqueadoPuedePedir;
+
     /** Si se apunta en el registro quién hace qué (todas las acciones menos las que empiezan por «pedir»). */
     public boolean apuntar;
 
@@ -141,7 +147,8 @@ public final class Canal {
         BiConsumer<ServerPlayer, FriendlyByteBuf> manejador = manejadores.get(grupo + "/" + accion);
         if (manejador == null) return false;
         // aquí está el permiso, en el momento de la acción (no cuando se abrió la pantalla)
-        if (!puede.test(jugador, grupo) || bloqueado.test(jugador)) return false;
+        if (!puede.test(jugador, grupo)) return false;
+        if (bloqueado.test(jugador) && !(bloqueadoPuedePedir && accion.startsWith("pedir"))) return false;
         try {
             manejador.accept(jugador, datos);
             if (apuntar && !accion.startsWith("pedir"))

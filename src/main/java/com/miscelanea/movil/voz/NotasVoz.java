@@ -269,6 +269,15 @@ public final class NotasVoz {
             noHay(j, idValido(id) ? id : "");
             return;
         }
+        mandarSinMirar(j, id);
+    }
+
+    /**
+     * Manda a ese jugador una nota sin mirar si puede oírla: quien llama ya lo ha comprobado (el móvil, que esté en el
+     * chat; el panel de admins, que pueda leer ese chat y que la escucha quede apuntada). Llega igual que en el móvil.
+     */
+    public static void mandarSinMirar(ServerPlayer j, String id) {
+        if (!idValido(id)) return;
         String clave = CLAVE + id;
         UUID quien = j.getUUID();
         Set<String> suyas = LEYENDO.computeIfAbsent(quien, u -> new HashSet<>());

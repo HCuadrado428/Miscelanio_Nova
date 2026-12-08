@@ -34,7 +34,9 @@
     "JugadorPocionesMixin",
     "BloqueReboteMixin",
     "ConexionPocionesMixin",
-    "ObjetoSueltoMixin"
+    "ObjetoSueltoMixin",
+    "CongelarMixin",
+    "CongelarMovimientoMixin"
   ],
   "client": [
     "CameraMixin",

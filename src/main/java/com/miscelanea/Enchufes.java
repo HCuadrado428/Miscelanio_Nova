@@ -41,5 +41,11 @@ public final class Enchufes {
         Pociones.enVanish = Pociones.enVanish.or(j -> Vanish.esta(j));
         Pociones.esAdmin = j -> Panel.esOp.test(j) || !Panel.secciones(j).isEmpty();
         Creativo.vetar(Pociones::vetadaEnCreativo);
+
+        // ---- panel ↔ móvil (nova-panel-2): la moderación (congelar, silenciar, quitar el móvil, leer chats...) y los
+        // reportes con la app Ayuda. Cada uno engancha lo suyo en el móvil, el panel y la red; los reportes van después
+        // de la moderación (su puerta de las fotos va delante de la de la sección Móvil)
+        com.miscelanea.admin.moderar.Moderacion.registrar();
+        com.miscelanea.admin.reportes.Reportes.registrar();
     }
 }

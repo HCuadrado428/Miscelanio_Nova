@@ -198,14 +198,14 @@ public final class RaveRed {
     }
 
     static void registrar() {
-        CANAL.messageBuilder(Dj.class, 0, NetworkDirection.PLAY_TO_SERVER).encoder(Dj::encode).decoder(Dj::decode).consumerMainThread(Dj::handle).add();
-        CANAL.messageBuilder(Audio.class, 1, NetworkDirection.PLAY_TO_SERVER).encoder(Audio::encode).decoder(Audio::decode).consumerMainThread(Audio::handle).add();
-        CANAL.messageBuilder(PonerVideo.class, 2, NetworkDirection.PLAY_TO_SERVER).encoder(PonerVideo::encode).decoder(PonerVideo::decode).consumerMainThread(PonerVideo::handle).add();
-        CANAL.messageBuilder(PedirVideo.class, 3, NetworkDirection.PLAY_TO_SERVER).encoder(PedirVideo::encode).decoder(PedirVideo::decode).consumerMainThread(PedirVideo::handle).add();
-        CANAL.messageBuilder(Luces.class, 5, NetworkDirection.PLAY_TO_SERVER).encoder(Luces::encode).decoder(Luces::decode).consumerMainThread(Luces::handle).add();
+        CANAL.messageBuilder(Dj.class, 0, NetworkDirection.PLAY_TO_SERVER).encoder(Dj::encode).decoder(Dj::decode).consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(Dj::handle)).add();
+        CANAL.messageBuilder(Audio.class, 1, NetworkDirection.PLAY_TO_SERVER).encoder(Audio::encode).decoder(Audio::decode).consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(Audio::handle)).add();
+        CANAL.messageBuilder(PonerVideo.class, 2, NetworkDirection.PLAY_TO_SERVER).encoder(PonerVideo::encode).decoder(PonerVideo::decode).consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(PonerVideo::handle)).add();
+        CANAL.messageBuilder(PedirVideo.class, 3, NetworkDirection.PLAY_TO_SERVER).encoder(PedirVideo::encode).decoder(PedirVideo::decode).consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(PedirVideo::handle)).add();
+        CANAL.messageBuilder(Luces.class, 5, NetworkDirection.PLAY_TO_SERVER).encoder(Luces::encode).decoder(Luces::decode).consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(Luces::handle)).add();
         CANAL.messageBuilder(Puesto.class, 6, NetworkDirection.PLAY_TO_CLIENT).encoder(Puesto::encode).decoder(Puesto::decode).consumerMainThread(Puesto::handle).add();
         CANAL.messageBuilder(QuitarAccesorio.class, 7, NetworkDirection.PLAY_TO_SERVER).encoder(QuitarAccesorio::encode).decoder(QuitarAccesorio::decode)
-                .consumerMainThread(QuitarAccesorio::handle).add();
+                .consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(QuitarAccesorio::handle)).add();
     }
 
     /** Desde el cliente: quitarme la pulsera o el collar con la mano vacía. */

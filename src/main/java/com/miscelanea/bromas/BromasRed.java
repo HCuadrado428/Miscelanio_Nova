@@ -46,11 +46,11 @@ public final class BromasRed {
             CANAL.messageBuilder(Cartel.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                     .encoder(Cartel::encode).decoder(Cartel::new).consumerMainThread(Cartel::handle).add();
             CANAL.messageBuilder(QuitarCartel.class, id++, NetworkDirection.PLAY_TO_SERVER)
-                    .encoder(QuitarCartel::encode).decoder(QuitarCartel::new).consumerMainThread(QuitarCartel::handle).add();
+                    .encoder(QuitarCartel::encode).decoder(QuitarCartel::new).consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(QuitarCartel::handle)).add();
             CANAL.messageBuilder(RuedaS2C.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                     .encoder(RuedaS2C::encode).decoder(RuedaS2C::new).consumerMainThread(RuedaS2C::handle).add();
             CANAL.messageBuilder(RuedaC2S.class, id++, NetworkDirection.PLAY_TO_SERVER)
-                    .encoder(RuedaC2S::encode).decoder(RuedaC2S::new).consumerMainThread(RuedaC2S::handle).add();
+                    .encoder(RuedaC2S::encode).decoder(RuedaC2S::new).consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(RuedaC2S::handle)).add();
         });
     }
 

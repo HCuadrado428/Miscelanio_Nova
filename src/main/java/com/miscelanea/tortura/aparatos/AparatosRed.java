@@ -35,11 +35,11 @@ public final class AparatosRed {
             CANAL.messageBuilder(AparatoEfectoPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                     .encoder(AparatoEfectoPacket::encode).decoder(AparatoEfectoPacket::new).consumerMainThread(AparatoEfectoPacket::handle).add();
             CANAL.messageBuilder(AparatoAccionPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
-                    .encoder(AparatoAccionPacket::encode).decoder(AparatoAccionPacket::new).consumerMainThread(AparatoAccionPacket::handle).add();
+                    .encoder(AparatoAccionPacket::encode).decoder(AparatoAccionPacket::new).consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(AparatoAccionPacket::handle)).add();
             CANAL.messageBuilder(MarcaDibujoPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
-                    .encoder(MarcaDibujoPacket::encode).decoder(MarcaDibujoPacket::new).consumerMainThread(MarcaDibujoPacket::handle).add();
+                    .encoder(MarcaDibujoPacket::encode).decoder(MarcaDibujoPacket::new).consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(MarcaDibujoPacket::handle)).add();
             CANAL.messageBuilder(InterrogaAccionPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
-                    .encoder(InterrogaAccionPacket::encode).decoder(InterrogaAccionPacket::new).consumerMainThread(InterrogaAccionPacket::handle).add();
+                    .encoder(InterrogaAccionPacket::encode).decoder(InterrogaAccionPacket::new).consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(InterrogaAccionPacket::handle)).add();
             CANAL.messageBuilder(InterrogaEfectoPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                     .encoder(InterrogaEfectoPacket::encode).decoder(InterrogaEfectoPacket::new).consumerMainThread(InterrogaEfectoPacket::handle).add();
             // cinemáticas de muerte (al final, para no mover los ids)

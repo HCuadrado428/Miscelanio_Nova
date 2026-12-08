@@ -32,6 +32,8 @@ public final class PanelRed {
         // el permiso se mira en el momento de cada acción (no al abrir el panel)
         CANAL.puede = Panel::puede;
         CANAL.apuntar = true;
+        // a quien está bloqueado (un admin congelado) se le deja mirar: solo las acciones de pedir
+        CANAL.bloqueadoPuedePedir = true;
     }
 
     /** Lo que hace el servidor cuando un jugador pide esa acción de esa sección. Se ejecuta en el hilo del servidor. */
@@ -40,8 +42,8 @@ public final class PanelRed {
     }
 
     /**
-     * A quién no se le atiende ninguna acción del panel aunque pueda usarlo (para la moderación de {@code nova-panel-2}).
-     * Quien lo cambie encadena con el que hubiera.
+     * A quién no se le atiende ninguna acción del panel que haga algo aunque pueda usarlo: sí las de pedir, que solo
+     * leen (un admin congelado mira, pero no se escapa con «Ir a su lado» ni modera). Encadena con el que hubiera.
      */
     public static void bloquear(Predicate<ServerPlayer> quien) {
         CANAL.bloqueado = CANAL.bloqueado.or(quien);

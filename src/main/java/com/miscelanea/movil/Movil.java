@@ -63,7 +63,7 @@ public final class Movil {
      */
     public static void cargarApps() {
         List.of(Chats.APP, Agenda.APP, Banco.APP, Reloj.APP, Linterna.APP, Ajustes.APP, Fotos.CAMARA, Fotos.APP, Minegram.APP, Mapa.APP,
-                AppCamaras.APP);
+                AppCamaras.APP, com.miscelanea.admin.reportes.Reportes.APP);
         com.miscelanea.movil.viejo.AppsViejas.cargar();
     }
 

@@ -88,7 +88,7 @@ public final class CamarasRed {
     static void registrar() {
         int id = 0;
         CANAL.messageBuilder(AlServidor.class, id++, NetworkDirection.PLAY_TO_SERVER)
-                .encoder((m, b) -> m.p.encode(b)).decoder(b -> new AlServidor(new Paquete(b))).consumerMainThread(AlServidor::handle).add();
+                .encoder((m, b) -> m.p.encode(b)).decoder(b -> new AlServidor(new Paquete(b))).consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(AlServidor::handle)).add();
         CANAL.messageBuilder(AlCliente.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder((m, b) -> m.p.encode(b)).decoder(b -> new AlCliente(new Paquete(b))).consumerMainThread(AlCliente::handle).add();
     }

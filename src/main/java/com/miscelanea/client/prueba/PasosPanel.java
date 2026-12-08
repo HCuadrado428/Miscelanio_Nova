@@ -52,7 +52,7 @@ final class PasosPanel {
 
     /** Cambia una clave suelta de la configuración del servidor (solo para esta prueba; no se escribe en el archivo). */
     @SuppressWarnings({"unchecked", "rawtypes"})
-    private static void fijar(String clave, Object valor) {
+    static void fijar(String clave, Object valor) {
         try {
             java.lang.reflect.Field f = com.miscelanea.ConfigServidor.class.getDeclaredField("CLAVES");
             f.setAccessible(true);

@@ -13,7 +13,7 @@ public final class PanelConfig {
     private PanelConfig() {}
 
     /** Las secciones que trae esta parte del panel (cada una con su interruptor {@code panel.<id>.activa}). */
-    private static final String[] SECCIONES = {"jugadores", "rangos", "vanish", "mundo", "eventos"};
+    private static final String[] SECCIONES = {"jugadores", "rangos", "vanish", "mundo", "eventos", "moderar", "moviles", "reportes"};
 
     /** Las chuches de la piñata si no se dice otra cosa: comida dulce del juego, y una manzana dorada muy de vez en cuando. */
     public static final String CHUCHES_BASE = "minecraft:cookie*10, minecraft:sweet_berries*6, minecraft:pumpkin_pie*4, "
@@ -31,6 +31,26 @@ public final class PanelConfig {
             ConfigServidor.definirBool(b, "panel." + s + ".activa", true, "Panel de admins: activa la sección «" + s + "».");
         ConfigServidor.definirBool(b, "creativo.por_rango.activo", true,
                 "Creativo por rango: aplica el límite de lo que cada rango puede coger en creativo.");
+
+        ConfigServidor.definirEntero(b, "moderacion.registro_maximo", 5000, 100, 100000,
+                "Moderación: cuántas líneas guarda el registro de moderación. Al pasar de ahí se borran las más viejas.");
+        ConfigServidor.definirEntero(b, "moderacion.lecturas_maximo", 5000, 100, 100000, "Moderación: cuántas lecturas (chats, notas de voz,"
+                + " fotos, galerías, bancos y llamadas de otros que ha mirado un admin) se guardan, aparte del resto del registro. Al pasar de ahí"
+                + " se borran las más viejas; las demás acciones nunca las borran.");
+        ConfigServidor.definirEntero(b, "moderacion.ajuste_maximo", 100000, 1, 1000000000,
+                "Moderación: lo máximo que un admin puede sumar o quitar del saldo de alguien de una vez.");
+        ConfigServidor.definirEntero(b, "moderacion.llamadas_maximo", 2000, 100, 100000, "Moderación: cuántas llamadas entre jugadores (quién"
+                + " llamó a quién, cuándo y cuánto duró) se guardan en el registro de moderación, aparte de lo demás.");
+
+        ConfigServidor.definirEntero(b, "reportes.abiertos_maximo", 3, 1, 50, "Reportes: cuántos reportes sin cerrar puede tener a la vez cada jugador.");
+        ConfigServidor.definirEntero(b, "reportes.segundos_entre", 60, 0, 86400, "Reportes: cuántos segundos tienen que pasar entre dos reportes del mismo jugador.");
+        ConfigServidor.definirEntero(b, "reportes.por_dia", 10, 1, 1000, "Reportes: cuántos reportes puede hacer cada jugador en 24 horas.");
+        ConfigServidor.definirEntero(b, "reportes.cerrados_maximo", 1000, 10, 100000,
+                "Reportes: cuántos reportes cerrados se guardan. Al pasar de ahí se borran los que se cerraron antes (los abiertos, nunca).");
+        ConfigServidor.definirEntero(b, "reportes.avisos_por_minuto", 6, 1, 1000,
+                "Reportes: cuántos avisos de reportes nuevos les llegan a los admins por minuto, entre todos. Los que pasen se juntan en un «N reportes nuevos».");
+        ConfigServidor.definirEntero(b, "reportes.abiertos_total", 200, 1, 100000,
+                "Reportes: cuántos reportes sin cerrar puede haber en total. Al llegar, no se aceptan más hasta que se cierre alguno.");
 
         activo(b, "pinata");
         ConfigServidor.definirEntero(b, "eventos.pinata.segundos", 60, 10, 600, "Piñata: cuántos segundos dura");
