@@ -146,6 +146,15 @@ El panel de Nova 3 entra entero (`nova-panel-1` y `-2`), sin sustituir nada; los
 limitado de los rangos tiene que conocer las pestañas de Miscelánea (9) y su lista de «solo admins» (bromas, glitch,
 estática, armas…) — **P12**.
 
+**Hecho en `nova-panel-1`** y pendiente para otras ramas:
+- **Premios en dinero de la búsqueda y la carrera:** el panel llega antes que el banco nuevo, así que por ahora los
+  premios son solo objetos. `nova-movil-1` lo enchufa con una línea al registrar el banco:
+  `Premio.banco = (j, cuanto, concepto, autor) -> Banco.mover(j.server, j.getUUID(), cuanto, concepto, autor);`
+  (con eso el panel ya ofrece la casilla del dinero; los topes están en `eventos.competir.*`).
+- **Vanish en el móvil:** la regla de los chats está en `Vanish.dejaAbrirChat`; la agenda y los chats nuevos la tienen
+  que usar (y portar sus GameTests de `AdminPruebas` de Nova 3, que aquí no se traen sin el móvil).
+- **Bloquear acciones del panel** (congelados, para `nova-panel-2`): `PanelRed.bloquear(...)`.
+
 ### La base que deja `nova-base` (`com.miscelanea.base`)
 - `ArchivoSeguro`: copia `.bien` del último arranque sano y `.roto-<fecha>` si no se lee.
 - `DatosGuardados`: `abrir(servidor, "miscelanea_x", DatosX::new)`, con versión, lo desconocido conservado, por tandas
