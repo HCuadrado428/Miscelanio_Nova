@@ -49,9 +49,18 @@ public final class ConfigViejaMovil {
      * Una clave de antes: dónde estaba, su valor de fábrica en 1.3.2 y la clave nueva donde va (null: ya no existe, no
      * se trae). Las que van a un número se recortan a lo que admite la nueva.
      */
-    public record Paso(String vieja, Object deFabrica, String nueva, String porQueNo, int min, int max) {
+    public record Paso(String vieja, Object deFabrica, String nueva, String porQueNo, int min, int max, java.util.function.Function<Object, Object> cambio) {
         Paso(String vieja, Object deFabrica, String nueva, String porQueNo) {
-            this(vieja, deFabrica, nueva, porQueNo, Integer.MIN_VALUE, Integer.MAX_VALUE);
+            this(vieja, deFabrica, nueva, porQueNo, Integer.MIN_VALUE, Integer.MAX_VALUE, null);
+        }
+
+        Paso(String vieja, Object deFabrica, String nueva, String porQueNo, int min, int max) {
+            this(vieja, deFabrica, nueva, porQueNo, min, max, null);
+        }
+
+        /** Una que cambia de forma: {@code cambio} pasa el valor viejo al nuevo (null si no se puede). */
+        static Paso cambiando(String vieja, Object deFabrica, String nueva, java.util.function.Function<Object, Object> cambio) {
+            return new Paso(vieja, deFabrica, nueva, null, Integer.MIN_VALUE, Integer.MAX_VALUE, cambio);
         }
     }
 
@@ -73,13 +82,17 @@ public final class ConfigViejaMovil {
             // las de la cámara, las fotos, los vídeos, las notas de voz, Minegram y la ubicación (nova-movil-2)
             new Paso("movil.max_fotos", 40, com.miscelanea.movil.fotos.Fotos.POR_JUGADOR, null, 1, 2000),
             new Paso("movil.max_bytes_foto", 30000, null, "las fotos nuevas son más grandes: su tope está en KB (movil.fotos.max_kb)"),
-            new Paso("movil.camara.videos_cortos", true, null, "para no dejar grabar vídeos, movil.videos.por_jugador = 0"),
+            // sin vídeos cortos: nadie puede guardar vídeos
+            Paso.cambiando("movil.camara.videos_cortos", true, com.miscelanea.movil.fotos.Videos.POR_JUGADOR,
+                    v -> v instanceof Boolean b && !b ? (Object) 0 : null),
             new Paso("movil.camara.video_max_segundos", 10, com.miscelanea.movil.fotos.Videos.MAX_SEGUNDOS, null, 3, 30),
             new Paso("movil.camara.video_max_bytes", 600000, null, "el tope de los vídeos está en KB (movil.videos.max_kb)"),
             new Paso("movil.camara.flash_deslumbra", true, com.miscelanea.movil.fotos.Flash.DESLUMBRA, null),
             new Paso("movil.notas_voz.activadas", true, com.miscelanea.movil.voz.NotasVoz.ACTIVAS, null),
             new Paso("movil.notas_voz.max_segundos", 30, com.miscelanea.movil.voz.NotasVoz.SEGUNDOS, null, 3, 120),
-            new Paso("movil.notas_voz.max_bytes", 160000, null, "el tope de las notas de voz está en KB (movil.chats.notas_voz_kb)"),
+            // de bytes a KB (redondeando hacia arriba), dentro de lo que admite la nueva
+            Paso.cambiando("movil.notas_voz.max_bytes", 160000, com.miscelanea.movil.voz.NotasVoz.MAX_KB,
+                    v -> v instanceof Number n ? (Object) (int) Math.max(8, Math.min(900, (n.longValue() + 1023) / 1024)) : null),
             new Paso("movil.minegram.max_posts_jugador", 30, null, "Minegram ya no tiene tope de publicaciones: cada una es una foto de la galería, que sí lo tiene"),
             new Paso("movil.minegram.max_pie", 150, null, "el pie de foto mide siempre como mucho lo mismo"),
             new Paso("movil.minegram.max_comentario", 120, null, "cada comentario mide siempre como mucho lo mismo"),
@@ -186,6 +199,7 @@ public final class ConfigViejaMovil {
 
     /** El valor como lo quiere la clave nueva (Integer recortado a sus límites, o Boolean), o null si no es del tipo que toca. */
     private static Object convertir(Object v, Paso p) {
+        if (p.cambio() != null) return p.cambio().apply(v);
         if (p.deFabrica() instanceof Boolean) return v instanceof Boolean b ? b : null;
         if (v instanceof Number n) return (int) Math.max(p.min(), Math.min(p.max(), n.longValue()));
         return null;
