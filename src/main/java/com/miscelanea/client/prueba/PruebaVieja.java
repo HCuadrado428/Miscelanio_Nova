@@ -6569,7 +6569,6 @@ public final class PruebaVieja {
 
     private static void terminar() {
         terminada = true;
-        sinLlamada();
         RESUMEN.add(fallos == 0 ? "TODO BIEN" : fallos + " PASOS FALLARON");
         try {
             Files.write(new File(Minecraft.getInstance().gameDirectory, "prueba_miscelanea.txt").toPath(), RESUMEN);
