@@ -177,10 +177,11 @@ public class PocionesRarezasPruebas {
         paraOtro.setTarget(mia.getUUID());
         // lo que está más cerca de otro jugador que de quien lleva el imán
         ItemEntity deAna = objeto(h, 5.5D, 2.5D, 1.5D);
-        // lo que suelta otro al morir (sin dueño en el juego), aunque luego se aleje de él
-        mia.getInventory().add(new ItemStack(Items.GOLD_INGOT, 3));
-        mia.getInventory().dropAll();
-        List<ItemEntity> soltados = h.getLevel().getEntitiesOfClass(ItemEntity.class, mia.getBoundingBox().inflate(4.0D),
+        // lo que suelta otro al morir (sin dueño en el juego; se muere de verdad), aunque luego se aleje de él
+        PocionesComun.Mortal muerta = mortal(h, "iman2_muerta", 4.5D, 2.0D, 4.5D);
+        muerta.getInventory().add(new ItemStack(Items.GOLD_INGOT, 3));
+        muerta.hurt(h.getLevel().damageSources().generic(), 1000.0F);
+        List<ItemEntity> soltados = h.getLevel().getEntitiesOfClass(ItemEntity.class, muerta.getBoundingBox().inflate(4.0D),
                 o -> o.getItem().is(Items.GOLD_INGOT));
         comprobar(soltados.size() == 1, "al morir no suelta lo que lleva: " + soltados.size());
         ItemEntity deMuerto = soltados.get(0);

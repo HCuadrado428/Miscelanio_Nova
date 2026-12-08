@@ -122,15 +122,16 @@ public class PocionesArreglosPruebas {
             comprobar(Tamanos.escalaPehkui(nuevo) == Tamanos.escala(nuevo),
                     "al clonar se queda la escala de Pehkui del viejo: " + Tamanos.escalaPehkui(nuevo) + " frente a " + Tamanos.escala(nuevo));
             Tamanos.ponerPehkui(nuevo, 3.0F);
-            MinecraftForge.EVENT_BUS.post(new PlayerEvent.PlayerLoggedInEvent(nuevo));
+            // (los eventos, a sus oyentes: los de otros sistemas mandan paquetes y el jugador de mentira no tiene conexión)
+            com.miscelanea.pociones.PocionesEventos.entra(new PlayerEvent.PlayerLoggedInEvent(nuevo));
             comprobar(Tamanos.escalaPehkui(nuevo) == Tamanos.escala(nuevo), "al entrar no se corrige: " + Tamanos.escalaPehkui(nuevo));
             Tamanos.ponerPehkui(nuevo, 3.0F);
-            MinecraftForge.EVENT_BUS.post(new PlayerEvent.PlayerChangedDimensionEvent(nuevo, Level.OVERWORLD, Level.NETHER));
+            com.miscelanea.pociones.PocionesEventos.cambiaDeDimension(new PlayerEvent.PlayerChangedDimensionEvent(nuevo, Level.OVERWORLD, Level.NETHER));
             comprobar(Tamanos.escalaPehkui(nuevo) == Tamanos.escala(nuevo), "al cambiar de dimensión no se corrige: " + Tamanos.escalaPehkui(nuevo));
             // y cada segundo, en el tic de la criatura
             Tamanos.ponerPehkui(nuevo, 3.0F);
             nuevo.tickCount = 20 - Math.floorMod(nuevo.getId(), 20);
-            MinecraftForge.EVENT_BUS.post(new LivingEvent.LivingTickEvent(nuevo));
+            com.miscelanea.pociones.PocionesEventos.tic(new LivingEvent.LivingTickEvent(nuevo));
             comprobar(Tamanos.escalaPehkui(nuevo) == Tamanos.escala(nuevo), "cada segundo no se corrige: " + Tamanos.escalaPehkui(nuevo));
             viejo.removeAllEffects();
             TicPociones.tic(viejo);
@@ -218,7 +219,8 @@ public class PocionesArreglosPruebas {
         TicPociones.tic(ana);
         comprobar(casi(ana.getBbHeight(), 1.8D) && casi(ana.getAttributeValue(Attributes.MOVEMENT_SPEED), velocidad), "al acabar no vuelve a lo normal");
         // sin sitio encima: se le lleva por aire a uno libre
-        h.setBlock(new BlockPos(3, 5, 3), Blocks.STONE);
+        // un bloque a la altura de su cabeza normal más un poco: ×4 no cabe ni a rastras (2,4 de alto)
+        h.setBlock(new BlockPos(3, 4, 3), Blocks.STONE);
         Vec3 antes = ana.position();
         ana.addEffect(new MobEffectInstance(Pociones.GIGANTE.efecto(), 2000, 2));
         TicPociones.tic(ana);
@@ -227,7 +229,7 @@ public class PocionesArreglosPruebas {
         comprobar(h.getLevel().noCollision(ana, ana.getBoundingBox().deflate(1.0E-7D)), "le lleva a un sitio donde no cabe ×4");
         ana.removeAllEffects();
         TicPociones.tic(ana);
-        h.setBlock(new BlockPos(3, 5, 3), Blocks.AIR);
+        h.setBlock(new BlockPos(3, 4, 3), Blocks.AIR);
     }
 
     @GameTest(template = Pruebas.VACIA)
