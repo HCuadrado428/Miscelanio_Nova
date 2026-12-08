@@ -43,7 +43,9 @@ public class MarcoFotoBlockEntity extends BlockEntity {
     }
 
     public void poner(String foto, int indiceGaleria) {
+        String antes = id;
         id = foto == null ? "" : foto;
+        if (level instanceof ServerLevel sl) Marcos.cambiaFoto(sl, worldPosition, antes, id);
         indice = indiceGaleria;
         setChanged();
         if (level != null && !level.isClientSide)
