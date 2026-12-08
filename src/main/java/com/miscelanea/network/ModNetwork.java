@@ -7,7 +7,7 @@ import net.minecraftforge.network.NetworkRegistry;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 public final class ModNetwork {
-    private static final String PROTOCOLO = "58";
+    private static final String PROTOCOLO = "59";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(Miscelanea.MOD_ID, "main"),
@@ -328,6 +328,17 @@ public final class ModNetwork {
                 .encoder(com.miscelanea.armasfuego.comun.GatilloPacket::encode)
                 .decoder(com.miscelanea.armasfuego.comun.GatilloPacket::new)
                 .consumerMainThread(com.miscelanea.armasfuego.comun.GatilloPacket::handle)
+                .add();
+        // ---- Canales de los sistemas que vienen de Nova 3 (móvil, panel...): acción y estado (al final: paquetes nuevos)
+        CHANNEL.messageBuilder(com.miscelanea.base.CanalPacket.AlServidor.class, id++, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(com.miscelanea.base.CanalPacket.AlServidor::encode)
+                .decoder(com.miscelanea.base.CanalPacket.AlServidor::decode)
+                .consumerMainThread(com.miscelanea.base.CanalPacket.AlServidor::handle)
+                .add();
+        CHANNEL.messageBuilder(com.miscelanea.base.CanalPacket.AlCliente.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(com.miscelanea.base.CanalPacket.AlCliente::encode)
+                .decoder(com.miscelanea.base.CanalPacket.AlCliente::decode)
+                .consumerMainThread(com.miscelanea.base.CanalPacket.AlCliente::handle)
                 .add();
     }
 }

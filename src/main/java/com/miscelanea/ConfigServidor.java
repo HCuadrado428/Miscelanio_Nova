@@ -84,6 +84,15 @@ public final class ConfigServidor {
             EST_PARPADEO_DANO, EST_PARPADEO_EMPUJE, EST_ARRASTRAR_TAMANO, EST_FRAG_DANO, EST_LANZAR_IMPACTO, EST_ESTAMPAR_ONDA,
             EST_SOBRECARGA_RADIO, EST_SOBRECARGA_DANO, EST_SOBRECARGA_EMPUJE;
 
+    /**
+     * Claves sueltas, al estilo de Nova 3 ({@code "movil.fotos.max_kb"}): cada sistema las define en su
+     * {@code XxxConfig.definir(b)} con {@link #definirBool}, {@link #definirEntero} o {@link #definirTexto} y las lee con
+     * {@link #bool}, {@link #entero} y {@link #texto}. Tiene que ir antes del bloque {@code static} que las rellena.
+     */
+    private static final java.util.Map<String, ForgeConfigSpec.ConfigValue<?>> CLAVES = new java.util.LinkedHashMap<>();
+    /** Lo máximo que mide una opción de texto (en una sola línea). */
+    public static final int MAX_TEXTO = 1024;
+
     static {
         ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
 
@@ -467,6 +476,8 @@ public final class ConfigServidor {
         com.miscelanea.sangre.HachaSangreConfig.definir(b);
         // ---- armas de fuego: equilibrio (daño, cadencia, recarga...) y botín de las nuevas (sección propia)
         com.miscelanea.armasfuego.comun.EquilibrioArmas.definir(b);
+        // ---- lo que viene de Nova 3: claves sueltas (secciones [base], y las de cada sistema según lleguen)
+        com.miscelanea.base.Base.definirClaves(b);
 
         SPEC = b.build();
     }
@@ -730,4 +741,57 @@ public final class ConfigServidor {
     public static boolean laserGatos() { return b(LASER_GATOS); }
     public static boolean laserMobsMiran() { return b(LASER_MOBS); }
     public static boolean laserDeslumbrar() { return b(LASER_DESLUMBRAR); }
+
+    // ------------------------------------------------------------------ claves sueltas (lo que viene de Nova 3)
+
+    private static String nuevaClave(String clave) {
+        if (clave == null || !clave.matches("[a-z0-9_]+(\\.[a-z0-9_]+)+"))
+            throw new IllegalArgumentException("clave de configuración no válida: " + clave);
+        if (CLAVES.containsKey(clave)) throw new IllegalStateException("la clave " + clave + " ya está definida");
+        return clave;
+    }
+
+    /** Un interruptor. Hay que llamarlo con el constructor en la raíz (sin {@code push} pendiente). */
+    public static void definirBool(ForgeConfigSpec.Builder b, String clave, boolean porDefecto, String comentario) {
+        CLAVES.put(nuevaClave(clave), b.comment(comentario).define(clave, porDefecto));
+    }
+
+    /** Un número entero entre {@code min} y {@code max}; si en el archivo no vale, vuelve al de por defecto. */
+    public static void definirEntero(ForgeConfigSpec.Builder b, String clave, int porDefecto, int min, int max, String comentario) {
+        CLAVES.put(nuevaClave(clave), b.comment(comentario).defineInRange(clave, porDefecto, min, max));
+    }
+
+    /** Un texto en una sola línea (una lista separada por comas, por ejemplo). Quien lo lee decide qué vale. */
+    public static void definirTexto(ForgeConfigSpec.Builder b, String clave, String porDefecto, String comentario) {
+        CLAVES.put(nuevaClave(clave), b.comment(comentario).define(clave, porDefecto,
+                o -> o instanceof String t && t.length() <= MAX_TEXTO && t.indexOf('\n') < 0 && t.indexOf('\r') < 0));
+    }
+
+    /** El valor de ese interruptor (false si no existe). */
+    public static boolean bool(String clave) {
+        return CLAVES.get(clave) instanceof ForgeConfigSpec.BooleanValue v && b(v);
+    }
+
+    /** El valor de ese número (0 si no existe). */
+    public static int entero(String clave) {
+        return CLAVES.get(clave) instanceof ForgeConfigSpec.IntValue v ? i(v) : 0;
+    }
+
+    /** El valor de ese texto ("" si no existe). */
+    @SuppressWarnings("unchecked")
+    public static String texto(String clave) {
+        ForgeConfigSpec.ConfigValue<?> v = CLAVES.get(clave);
+        if (v == null || v instanceof ForgeConfigSpec.BooleanValue || v instanceof ForgeConfigSpec.IntValue) return "";
+        try {
+            Object o = SPEC.isLoaded() ? v.get() : v.getDefault();
+            return o instanceof String t ? t : "";
+        } catch (Exception e) {
+            return v.getDefault() instanceof String t ? t : "";
+        }
+    }
+
+    /** Las claves sueltas que hay, en el orden en que se definieron. */
+    public static java.util.List<String> claves() {
+        return java.util.List.copyOf(CLAVES.keySet());
+    }
 }

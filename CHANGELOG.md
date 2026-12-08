@@ -13,6 +13,11 @@ Ramas del repositorio (cada una compila su propio jar al subir algo):
 
 ## 1.3.2
 
+- **Peluches de personas: tres arreglos (traídos de Nova 3).**
+  - Un peluche que aparece ya cansado (empujado por un pistón, puesto con un comando o copiado con una estructura) ahora descansa solo; antes se quedaba con la voz grave para siempre.
+  - Si lanzas un peluche y cae encima de alguien que no se mueve, da un par de botes y se posa en el suelo; antes se quedaba botando y chillando sobre su cabeza hasta medio minuto.
+  - Llevarlo en la **mano secundaria** también espanta a los fantasmas (antes solo valía en el inventario o en la cabeza).
+- **Configuración del servidor: dos secciones nuevas, `[base.red]` y `[base.datos]`.** Son de la base que usarán el móvil, el panel de admins y las pociones nuevas (lo que viene de Nova 3): `acciones_por_segundo` (40: cuántas acciones por segundo se le atienden a cada jugador en el móvil o el panel; las demás se tiran) y `segundos_entre_escrituras` (5: cada cuánto, como mucho, se guardan en el disco los datos que cambian, además del guardado normal del mundo). Cliente y servidor tienen que llevar los dos esta versión.
 - **Cámaras de vigilancia: rehechas por dentro, como los marcos de SecurityCraft.** Antes la imagen la dibujaba otro jugador que estuviera cerca de la cámara y se mandaba como un vídeo en gris, pequeño y a saltos; si no había nadie cerca (o quien estaba llevaba shaders), salía «sin señal». Ahora:
   - Mientras miras una cámara, el **servidor mantiene cargada su zona** y te la manda, y es **tu ordenador** el que dibuja lo que ve: **a color**, con la calidad de tu juego y fluida.
   - **Ya no hace falta que haya nadie cerca** de la cámara: funciona aunque esté a miles de bloques.

@@ -355,7 +355,7 @@ Configuración en `[rave]` (alcance de la música). Las recetas están en el CHA
 - **Bichopedia:** lo que has encontrado y dónde vive cada criatura.
 - **Vitrina del museo, acuario y terrario:** para exponer la colección.
 - **Detector de metales:** fósiles, mosquito en ámbar, tesoros y cápsulas del tiempo con notas.
-- **Peluches de personas** (pestaña «Peluches»): un bloque por persona que chilla al apretarlo y se cansa, se abraza agachado, se lanza y rebota y se lleva de gorro. Con uno encima no salen fantasmas. También se exponen en la vitrina.
+- **Peluches de personas** (pestaña «Peluches»): un bloque por persona que chilla al apretarlo y se cansa, se abraza agachado, se lanza y rebota y se lleva de gorro. Con uno encima (en el inventario, en la cabeza o en la otra mano) no salen fantasmas. También se exponen en la vitrina.
 - **Marco de fotos:** un bloque de pared que enseña una foto de tu galería del móvil; con el móvil en la mano se van pasando (agachado, hacia atrás) y lo ve todo el mundo.
 
 ## Casa, cocina y movimiento
@@ -425,10 +425,17 @@ gradlew.bat build        # Windows
 
 El `.jar` sale en `build/libs/`. Para probar el cliente: `./gradlew runClient`.
 
+Pruebas automáticas dentro del juego (GameTests, en `src/gametest`, no van en el jar):
+
+```bash
+./gradlew runGameTestServer   # arranca un servidor, pasa todas las pruebas y se cierra (falla si falla alguna)
+```
+
 Notas para quien contribuya:
 
 - Las texturas, modelos y sonidos se generan con scripts de Python. Las canciones con copyright están en `assets/miscelanea_canciones`; por eso el repositorio es privado.
 - Cada `push` a `main` compila en GitHub Actions y publica el `.jar` en Releases como `build-N`.
+- Las ramas `nova-*` (lo que viene de Nova 3, ver `docs/NOVA3-A-MISCELANEA.md`) no publican nada: compilan, pasan las GameTests, arrancan un servidor y abren el juego recorriendo `client/prueba/Pasos`; el `.jar`, las capturas y el registro quedan en la rama `prueba-<rama>`.
 
 ---
 

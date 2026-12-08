@@ -6,7 +6,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.Stats;
-import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -39,26 +38,21 @@ public final class FeriaEventos {
     /** Cada cuántos tics se mira si el jugador lleva su peluche. */
     private static final int CADA = 100;
 
-    /**
-     * Con el peluche encima se duerme tranquilo: no salen fantasmas aunque lleves noches sin dormir. Se comprueba de
-     * vez en cuando, no en cada tic, porque hay que recorrer el inventario.
-     */
+    /** De vez en cuando, no en cada tic, porque hay que recorrer el inventario. */
     @SubscribeEvent
     public static void peluchePorLaNoche(TickEvent.PlayerTickEvent e) {
         if (e.phase != TickEvent.Phase.END || !(e.player instanceof ServerPlayer j)) return;
         if (j.tickCount % CADA != 0) return;
-        if (!llevaPeluche(j)) return;
+        tranquilizar(j);
+    }
+
+    /**
+     * Con el peluche encima se duerme tranquilo: no salen fantasmas aunque lleves noches sin dormir. El juego los
+     * manda según el tiempo que llevas sin descansar, así que basta con dejar ese contador a cero.
+     */
+    public static void tranquilizar(ServerPlayer j) {
+        if (!Peluches.llevaPeluche(j)) return;
         if (j.getStats().getValue(Stats.CUSTOM.get(Stats.TIME_SINCE_REST)) > 0)
             j.getStats().setValue(j, Stats.CUSTOM.get(Stats.TIME_SINCE_REST), 0);
-    }
-
-    private static boolean llevaPeluche(ServerPlayer j) {
-        for (ItemStack st : j.getInventory().items)
-            if (esPeluche(st)) return true;
-        return esPeluche(j.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD));
-    }
-
-    private static boolean esPeluche(ItemStack st) {
-        return !st.isEmpty() && st.getItem() instanceof PeluchePersonaItem;
     }
 }

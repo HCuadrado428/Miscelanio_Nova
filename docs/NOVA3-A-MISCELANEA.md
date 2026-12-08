@@ -1,0 +1,182 @@
+# Llevar lo de Nova 3 a Miscelánea — diseño
+
+## Por qué
+El dueño quiere en Miscelánea (Forge 1.20.1, para otro servidor) lo que se ha hecho en **Nova 3**
+(Fabric 1.20.1, https://github.com/HCuadrado428/Nova-3, rama `main`; copia local en `/home/claude/nova-3`):
+el móvil rehecho, el panel de admins, las pociones nuevas y los peluches del staff. Nova 3 nació rehaciendo
+y mejorando lo de Miscelánea; ahora lo mejorado vuelve aquí.
+
+Respuestas del dueño:
+- **Qué:** móvil entero (sustituye al de Miscelánea), panel de admins, pociones nuevas (sustituyen a las de
+  Miscelánea que se repiten) y peluches del staff.
+- **Datos viejos del móvil:** «no importa» → decisión: se importa **lo fácil** (saldo del banco y, si el formato
+  lo permite sin riesgo, contactos/fotos); lo demás empieza de cero. Nunca se borran los datos viejos: se dejan
+  donde están por si hay que volver.
+- **Cómo:** una rama por sistema y PRs por partes, con CI y capturas.
+
+## Ramas
+Todas salen de `main` (1.3.2) y los PRs van contra `main`, **sin fusionar** hasta que el dueño lo pruebe.
+No se toca `mod_version`. Encadenadas cuando una dependa de otra (ajustado por `nova-base`, ver «Orden» abajo):
+1. `nova-base` — base común (config, red, archivos seguros, datos guardados, GameTests, CI de `nova-*`, prueba en el
+   juego enchufable) + **peluches**. Hecha.
+2. `nova-movil-1` — móvil: base de apps, agenda, chats, banco/cajero (con la importación del saldo), reloj, ajustes,
+   linterna; borra el móvil viejo y saca de él la prueba vieja (ver «La prueba en el juego vieja»).
+3. `nova-movil-2` — cámara/selfie/palo, fotos (con la importación de la galería), vídeos, Minegram, mapa/ubicación,
+   marco de fotos y app Cámaras (vigilancia) enchufada al móvil nuevo.
+4. `nova-movil-3` — llamadas y videollamadas (Simple Voice Chat, que Miscelánea ya usa) y, si el dueño quiere, notas
+   de voz y sonido en los vídeos.
+5. `nova-panel-1` — panel de admins: jugadores, rangos, creativo limitado, vanish, mundo, eventos (piñata, carrera,
+   tesoro). Solo necesita `nova-base`.
+6. `nova-panel-2` — moderación (fotos, vídeos, chats, Minegram), reportes con la app Ayuda y sección Móviles. Necesita
+   `nova-movil-2` (y `nova-movil-3` para las llamadas).
+7. `nova-pociones` — tandas 1 y 3 (con las preguntas de abajo resueltas). Solo necesita `nova-base`.
+
+### Orden
+`nova-base` → `nova-movil-1` → `nova-movil-2` → `nova-movil-3` → `nova-panel-2`. En paralelo, cuando se quiera:
+`nova-panel-1` y `nova-pociones` (no dependen del móvil). El panel se parte en dos porque la mitad (moderar fotos,
+vídeos y chats; reportes con la app Ayuda; ver móviles) no tiene sentido sin el móvil nuevo y la otra mitad sí.
+
+## Cómo se porta (Fabric → Forge 1.20.1, mismos nombres de Mojang)
+- Paquetes: `com.miscelanea.<sistema>` como pide `CLAUDE.md` (el móvil nuevo **sustituye** a `com.miscelanea.movil`;
+  lo viejo que no se use se borra en la rama que lo sustituye).
+- Registro `Registry.register` → `DeferredRegister`; eventos de Fabric → eventos de Forge; red de Fabric →
+  `ModNetwork` (`SimpleChannel`), validando todo en el servidor como en Nova 3; `Config.SERVIDOR` → `ConfigServidor`.
+- Mixins: los de Nova 3 sirven casi tal cual (mismos nombres); se revisan con `mixin-reviewer`; nada de `@Redirect`.
+- Las **pruebas** de Nova 3 (GameTests) se pasan a GameTests de Forge (`@GameTestHolder("miscelanea")`), y la
+  prueba en el juego de Nova 3 (`PruebaCI` + `Pasos`) se adapta a la CI «Probar en el juego» de Miscelánea, con
+  capturas.
+- **Se conserva todo lo que Nova 3 aprendió de sus revisiones** (permisos, topes, privacidad, vanish, registro).
+- Lo de Miscelánea que Nova 3 **no** tiene (p. ej. notas de voz, clips, caras, apps propias, pociones de voz,
+  cualquier cosa que use las canciones) **no se pierde en silencio**: se apunta en la lista de abajo y se
+  conserva enchufado al móvil nuevo como app, o se pregunta al dueño.
+
+## Lista de diferencias
+(Hecha en `nova-base` mirando `com.miscelanea.*` en `main` 1.3.2 y Nova 3 `main` cf01825.) **S** = se sustituye por lo
+de Nova 3; **C** = se conserva (y cómo se enchufa); **P** = hay que preguntar al dueño (pregunta al final).
+
+### Móvil (`com.miscelanea.movil` + `client.movil`, ~21.000 líneas) frente a `com.nova3.movil` y sus apps
+Miscelánea tiene un móvil de una pieza: un canal propio (`miscelanea:movil`, 48 tipos de paquete numerados),
+`MovilServidor` con un `switch` gigante y vistas en `client/movil/Vistas*.java`. Nova 3 es una base con apps
+enchufables (`Apps.registrar`, `MovilRed.alRecibir`, `DatosMovil.app(...)`). Se porta la base y las apps de Nova 3
+encima de `base.Canal`/`base.DatosGuardados`; lo de Miscelánea que Nova 3 no tiene se vuelve app o pieza enchufable.
+
+| Miscelánea | Nova 3 | Qué se hace |
+|---|---|---|
+| Objeto `miscelanea:movil`, color en NBT `Color`, receta de tinte (`MovilTinteReceta`) | igual (`Color`, misma receta) | **S**, pero el objeto **se sigue llamando `miscelanea:movil`** (y `cajero`, `marco_foto`): así los móviles que ya hay en inventarios y cofres siguen valiendo y con su color |
+| Pantalla y vistas propias (`Ui`, `Vista`, `MovilScreen`) | `MovilScreen` + `Vista` por app | **S** |
+| Agenda automática (todos los que tienen perfil) con **número de teléfono** de 3-4 cifras y «llamar a un número» | agenda automática (los que llevan móvil), **sin números** | **S** (sin números) — **P1** |
+| Chats (individuales y de grupo, fotos adjuntas, leídos) | Chats (+ grupos, permisos, privacidad, topes) | **S**; el historial viejo no se importa (el dueño: «no importa») |
+| **Notas de voz** en los chats (`NotasVoz`, Opus, `miscelanea_movil/voz/*.mvz`) | no hay | **C** como tipo de adjunto de los chats nuevos en `nova-movil-3` (necesita Simple Voice Chat) — **P2** |
+| Cámara: filtros, zoom, horizontal, temporizador, flash que deslumbra | cámara + selfie + palo selfie | **S**; los filtros y el flash que deslumbra se mantienen si Nova no los tiene — **P3** |
+| Vídeos cortos (`Clips`, `.mvd`) **con sonido** del micro (SVC) | vídeos (`.vid`) **sin sonido**, validados y recomprimidos en el servidor | **S**; el sonido se añade en `nova-movil-3` si el dueño quiere — **P2** |
+| Galería (`miscelanea_movil/fotos/<uuid>/<id>.jpg`) | fotos con índice (`DatosFotos`), miniaturas, topes de disco | **S**, con **importación** de las fotos viejas (abajo) |
+| **Marco de fotos** (bloque `marco_foto`) | no hay | **C**: el bloque se queda y las fotos nuevas salen del almacén nuevo (`nova-movil-2`); los marcos ya puestos apuntan a una copia propia en `miscelanea_movil/adjuntos/` (lista `marcos` de `miscelanea_movil.dat`), que el marco nuevo tiene que seguir sirviendo |
+| Minegram (`MinegramDatos`, `miscelanea_minegram.dat`, fotos en `miscelanea_movil/minegram/`) | Minegram (moderación, topes, privacidad) | **S**, empieza de cero; lo viejo se queda en el disco |
+| Mapa: puntos y caché del mapa **en el cliente** (`config/miscelanea_movil_mapa/`), ubicación compartida | puntos en el servidor (`DatosMapa`), explorado en el cliente | **S**; los puntos viejos están en el PC de cada uno: no se pueden importar desde el servidor |
+| Llamadas de voz y vídeo (grupo, espera, manos libres, silencio; `MovilVozPlugin` de SVC) | llamadas y videollamadas (fase 8) | **S** en `nova-movil-3` |
+| Banco: saldo, Bizum, historial (`miscelanea_banco.dat`), **OmegaChips** (si está instalado, el saldo va en chips de cobre/hierro/oro/diamante), **enviar objetos** a otro jugador, **fichas de recreativa** en el cajero, `/miscelanea banco ver/dar/quitar` | banco: saldo (tope 999.999.999.999), Bizum con tope diario, historial paginado, escrito al disco en cada tic con cambios, solo **esmeraldas** | **S** con **importación del saldo**; las fichas del cajero y el comando de admin **C** (se enchufan al banco nuevo); OmegaChips **P4**; enviar objetos **P5** |
+| Reloj con alarma; ajustes: fondo, tono, **tono por contacto**, silencio | reloj con alarma; ajustes: fondo | **S**; tonos y silencio: **P6** |
+| Linterna con `minecraft:light` y registro `miscelanea_linterna.dat` | linterna con bloque de luz propio (`LuzBlock`) que se limpia solo | **S**; `nova-movil-1` quita una vez las luces viejas que diga `miscelanea_linterna.dat` (restos de un cierre brusco) |
+| App **Cámaras** (vigilancia, `client/camaras`) | no hay | **C**: app enchufada al móvil nuevo (`Apps.registrar(new AppMovil("camaras", …))`) en `nova-movil-2`; el sistema de cámaras no se toca |
+| **Caras de CPM** en contactos y llamadas (`Caras`, la cabeza del modelo de Customizable Player Models) | cabeza de la piel (y `Cara` en llamadas: giro, casco, cielo) | **P7** |
+| Pose al usarlo (`AnimMovil`, player-animator) y el móvil en la mano (`MovilManoLayer`) | lo suyo | se mira en `nova-movil-1`: se queda lo que mejor se vea en las capturas |
+| Logros (`LogrosMiscelanea.dar(…, "movil_…")`) | no hay | **C**: las apps nuevas siguen dando los mismos logros |
+| App Ayuda (reportes) | sí (con el panel) | entra con `nova-panel-2` |
+
+Lo que usa el móvil viejo desde fuera y hay que recolocar al borrarlo: `client/rave` (`MovilCaptura`, `ClipCliente`,
+`NotasVozCliente` para la pantalla de vídeo y la captura del PC), `client/armasfuego/rifle/RifleCliente`,
+`client/pociones/EcoCliente`, `mixin/GameRendererMixin` (`MovilCaptura`), `rave/RaveRed`, `client/camaras`,
+`ConfigServidor` (`MovilConfig`), `ModBlocks` (`MarcoFotoBlock`), `PruebasComando`.
+
+#### La prueba en el juego vieja
+`client/movil/PruebaCI.java` (7.168 líneas, `-Dmiscelanea.prueba=true`, la de `probar.yml` en `main`) prueba **todo el
+mod**, no solo el móvil (feria, armas, rave, pociones, cámaras…). Al borrar `client/movil`, `nova-movil-1` tiene que
+sacarla de ese paquete (a `client/prueba/PruebaVieja.java`, tal cual) y quitarle solo los pasos del móvil viejo, que
+pasan a `client/prueba/Pasos` con capturas nuevas. Las ramas `nova-*` usan la nueva (`client/prueba/PruebaCI` +
+`Pasos`, `-Dmiscelanea.prueba.nova=true`).
+
+### Datos viejos del móvil: dónde están y qué se importa
+Nunca se borra ni se escribe nada viejo: se lee una vez y se deja una marca en el archivo nuevo.
+
+| Archivo viejo (en la carpeta del mundo) | Formato | Qué se hace |
+|---|---|---|
+| `data/miscelanea_banco.dat` | `cuentas`: lista de `{u: UUID, s: saldo (long), h: [{t, k: tipo, o: UUID, on: nombre, c: cantidad, x: texto}]}` (máx. 50 movimientos) | **Se importa el saldo** (`nova-movil-1`): el banco nuevo va en **otro archivo** (`data/miscelanea_banco_nova.dat`: el viejo tiene `cuentas` como lista y el nuevo como mapa, no pueden convivir en uno). Al abrirlo la primera vez sin la marca `importado`, suma a cada cuenta su saldo viejo (recortado a `[0, tope]`), apunta un movimiento «Traspaso del banco anterior» y deja la marca (`importado: {cuando, cuentas, total}`). El historial viejo no se trae (sigue en su archivo). Si el archivo viejo está roto, no se importa nada y se avisa. Sin riesgo: solo se suma una vez, con GameTests (con marca, sin marca, roto, saldo imposible). **Ojo con P4** (las unidades) |
+| `data/miscelanea_movil.dat` | `perfiles`: `{id, n: nombre, num: número, sil, tono, fondo, alarma, sigFoto, fotos: [{id, t, ms}], llamadas: [...], leido, tonos: [{u, t}]}`; `chats`: `{id, g, n, sec, miembros, msgs: [{s, de, t, x, a, v, vms, onda}]}` | **Contactos: no hay nada que importar**: en los dos móviles la agenda es automática (no hay contactos guardados a mano). Se puede traer el **fondo** y la **alarma** de cada perfil (fácil, `nova-movil-1`). Los números, tonos y registro de llamadas se quedan (P1, P6). Los chats no se importan |
+| `miscelanea_movil/fotos/<uuid>/<id>.jpg` (+ `.mvd` vídeos) | JPEG/PNG sueltos, el índice en `perfiles[].fotos` | **Se importan las fotos** (`nova-movil-2`): por cada foto (no vídeo, `ms == 0`) de cada perfil, se lee el archivo y pasa por el **mismo camino que una foto subida** (validar, recomprimir, miniatura, id nuevo al azar), respetando los topes de disco (lo que no quepa se salta y se apunta en el registro). Marca `importado` en el índice nuevo. Los vídeos `.mvd` no (formato y sonido distintos) |
+| `miscelanea_movil/adjuntos/`, `minegram/`, `voz/`, `data/miscelanea_minegram.dat` | adjuntos de chats, Minegram, notas de voz | no se importan (empiezan de cero); se quedan en el disco |
+| `data/miscelanea_linterna.dat` | luces `minecraft:light` puestas | se usan una vez para quitar luces que se quedaron (arriba) |
+
+### Pociones
+Miscelánea ya tiene casi todas las de la tanda 1 y parte de la 3 (Nova 3 nació rehaciéndolas). Los **ids de efecto
+coinciden** (`miscelanea:gigante` ⇄ `nova3:gigante`…), así que al sustituir el código, quien tenga el efecto o una botella
+lo sigue teniendo. Los **ids de las botellas no**: Miscelánea usa `<id>_largo` (y `long_cupido`/`strong_cupido`,
+`fantasma_largo`), Nova 3 `<id>_larga`/`<id>_fuerte`. `nova-pociones` **mantiene los ids de Miscelánea** para las que ya
+existen (las botellas guardadas siguen valiendo) y usa `_largo`/`_fuerte` en las nuevas; si alguna cambia de nombre,
+`MissingMappingsEvent` la remapea.
+
+| Poción | Miscelánea | Nova 3 | Qué se hace |
+|---|---|---|---|
+| gigante, enano | efecto + botellas de creativo; tamaño con Forge y `compat/TallaPehkui` (Pehkui/CPM) | tanda 1, mixins propios sin Pehkui, nunca te asfixias al encoger, con receta | **S**; hay que comprobar que convive con Pehkui/CPM (P8) |
+| espejismo, ecolocalización, sed de sangre, niebla viviente | efecto + botellas de creativo (`/miscelanea espejismo`) | tanda 1 (las dos primeras y niebla con receta; espejismo y sed solo admins) | **S** |
+| cupido, enemigo | `effect/`, con receta (pétalos; cupido + ojo fermentado) | tanda 1, topes contra jugadores | **S** (las recetas viejas se mantienen si no chocan) |
+| fantasma | `tortura/efectos`, botellas solo de creativo | tanda 3, solo admins | **S** |
+| miedo | `tortura/efectos`: lo dan la granada de miedo, el dardo, el gas y el espantapájaros; poción que sale del destilador del laboratorio | tanda 3, solo admins | **S** el efecto; granada, dardo, gas, espantapájaros y destilador **C** (dan el efecto nuevo) — P9 |
+| mareo | poción con náusea de vanilla (sale del destilador del laboratorio) | efecto propio, con receta | **S** (el destilador da la nueva) |
+| controles cambiados | broma: `pocion_controles` arrojadiza propia (`bromas/`) | tanda 3, poción arrojadiza «corrompiendo el mareo» | **S** el efecto; el objeto broma **C** (lanza el efecto nuevo) |
+| sedante | jeringa (`sedante/`), efecto `sedante` instantáneo + `sedado`, poción del destilador del laboratorio | lento; el fuerte duerme (no cuenta para la noche) | **P10** |
+| estática | sistema enorme (`estatica/`: poderes, Señal, charcos, tentáculos, pantallas, 60 opciones) | chispas y calambre | **C** la de Miscelánea; la de Nova 3 no se trae (o con otro id) — **P11** |
+| rebote, luna, pies de hielo, burbuja, camaleón, huellas, imán, sepia, visión térmica, ciego al color | no hay | nuevas | **se añaden** |
+| helio, tartamudeo, ventilador, borrachera (`voz/`) | sí | tanda 2 (sin hacer en Nova 3) | **C** tal cual |
+| uwu, duende, pantalla al revés (`bromas/`), glitch, mordisco venenoso y desangrado (`dream/`), ubercarga, pringado, sedado | sí | no hay | **C** tal cual |
+
+### Peluches
+Mismos siete (`doug`, `nikki`, `aaron`, `nova`, `yayi`, `cloud`, `kyo`; el de Kaneis ya se quitó en 1.3.2), **modelos,
+texturas, estados y modelos de objeto idénticos** (lo único distinto es `render_type`, que en Forge sí hace falta).
+Nova 3 tenía tres arreglos que Miscelánea no: **traídos en `nova-base`** con sus GameTests:
+1. un peluche que aparece ya cansado (pistón, comando) no descansaba nunca;
+2. lanzado sobre alguien que no se mueve, botaba y chillaba hasta medio minuto;
+3. en la mano secundaria no espantaba a los fantasmas.
+Miscelánea tiene de más los logros (`peluche_abrazo`, `peluche_agotado`, `peluche_lanzado`), la máquina de garra y la
+vitrina: se quedan.
+
+### Admins, rangos y vanish
+Miscelánea **no tiene** panel, rangos ni vanish: solo comandos de op (`/miscelanea banco`, `/miscelanea voz`,
+`/miscelanea espejismo`, `/miscelanea pruebas`, `/miscelanea ranking`) y moderación de Minegram por op (nivel 2).
+El panel de Nova 3 entra entero (`nova-panel-1` y `-2`), sin sustituir nada; los comandos de op se quedan. El creativo
+limitado de los rangos tiene que conocer las pestañas de Miscelánea (9) y su lista de «solo admins» (bromas, glitch,
+estática, armas…) — **P12**.
+
+### La base que deja `nova-base` (`com.miscelanea.base`)
+- `ArchivoSeguro`: copia `.bien` del último arranque sano y `.roto-<fecha>` si no se lee.
+- `DatosGuardados`: `abrir(servidor, "miscelanea_x", DatosX::new)`, con versión, lo desconocido conservado, por tandas
+  (`base.datos.segundos_entre_escrituras`) y sin escribir nunca encima de un archivo roto.
+- `Canal` + `CanalPacket` (dos paquetes al final de `ModNetwork`) y `client.base.CanalCliente`: el patrón de dos
+  sentidos de Nova 3 (`MovilRed`/`PanelRed`) para todos los sistemas: `Canal.crear("movil")`, `puede`, `bloqueado`,
+  `alRecibir`, `enviar`, tope `base.red.acciones_por_segundo`.
+- `Textos.limpiar/seVe/exigir`.
+- `ConfigServidor.definirBool/definirEntero/definirTexto` + `bool/entero/texto`: claves sueltas al estilo de Nova 3
+  (`movil.fotos.max_kb`) en el mismo `miscelanea-server.toml`; cada sistema las define en su `XxxConfig.definir(b)`.
+- GameTests en `src/gametest` (`@GameTestHolder("miscelanea")`, plantilla `miscelanea:vacia`, `./gradlew runGameTestServer`)
+  y prueba en el juego `client/prueba/PruebaCI` + `Pasos`; CI `.github/workflows/nova.yml` (sin Release; jar y capturas
+  en `prueba-<rama>`).
+
+### Preguntas para el dueño
+- **P1.** ¿Se pierden los números de teléfono (en Nova 3 no hay: se llama desde la agenda)? Propuesta: sí.
+- **P2.** ¿Notas de voz en los chats y sonido en los vídeos, como en Miscelánea? Propuesta: sí, en `nova-movil-3`.
+- **P3.** ¿Se mantienen los filtros de la cámara y el flash que deslumbra? Propuesta: sí, si Nova 3 no tiene algo igual.
+- **P4.** ¿El servidor tiene **OmegaChips**? Si sí, el saldo viejo está en chips y el banco nuevo tiene que seguir
+  usando chips (si no, un saldo de 729 chips de diamante pasaría a 729 esmeraldas). Propuesta: el banco nuevo usa el
+  mismo `Dinero` que el viejo (OmegaChips si está, esmeraldas si no).
+- **P5.** ¿Se mantiene «enviar un objeto» desde el banco? Propuesta: sí, como acción del banco nuevo.
+- **P6.** ¿Tonos de llamada (general y por contacto) y modo silencio? Propuesta: el general y el silencio sí (Ajustes),
+  por contacto no.
+- **P7.** ¿Caras de CPM o cabezas de la piel en agenda y llamadas? Propuesta: CPM si está instalado, piel si no.
+- **P8.** Gigante/enano: ¿se sigue usando Pehkui/CPM en el servidor? Si sí, hay que probar que no se pisan.
+- **P9.** Miedo es «solo admins» en Nova 3 y en Miscelánea sale del destilador del laboratorio (y de la granada, el
+  dardo y el gas). ¿Cuál vale? Propuesta: como en Miscelánea (se fabrica); lo demás, de Nova 3.
+- **P10.** Sedante: ¿el de Nova 3 (lento; el fuerte duerme) sustituye a la jeringa/sedado de Miscelánea, o conviven
+  (jeringa = sedado, poción = sedante nuevo)? Propuesta: conviven.
+- **P11.** Estática: ¿se queda la de Miscelánea (con poderes) y no se trae la de Nova 3? Propuesta: sí.
+- **P12.** ¿Qué objetos de Miscelánea no se pueden coger con el creativo limitado de un rango?
+- **P13.** El banco y los datos nuevos van en archivos nuevos (`miscelanea_banco_nova.dat`…) y los viejos se quedan
+  para siempre: ¿se borran a mano pasado un tiempo, o se dejan?
