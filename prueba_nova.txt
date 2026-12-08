@@ -1,0 +1,8 @@
+Prueba en el juego (Miscelánea, ramas nova)
+OK    escenario
+OK    00_escenario
+OK    10_peluches
+OK    11_peluche_gorro
+OK    12_peluche_lanzado
+OK    peluches_fuera
+TODO BIEN
