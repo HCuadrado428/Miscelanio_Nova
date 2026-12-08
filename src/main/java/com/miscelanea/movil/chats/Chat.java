@@ -75,9 +75,17 @@ public final class Chat {
      * @param tope cuántos mensajes se guardan como mucho
      */
     public Mensaje anotar(UUID autor, String nombreAutor, String texto, long cuando, CompoundTag adjunto, int tope) {
+        return anotar(autor, nombreAutor, texto, cuando, adjunto, tope, null);
+    }
+
+    /** Lo mismo, y los que se van por el tope se apuntan en {@code idos} (si no es null). */
+    public Mensaje anotar(UUID autor, String nombreAutor, String texto, long cuando, CompoundTag adjunto, int tope, List<Mensaje> idos) {
         Mensaje m = new Mensaje(siguiente++, autor, nombreAutor, texto, cuando, adjunto, null);
         mensajes.add(m);
-        while (mensajes.size() > Math.max(1, tope)) mensajes.remove(0);
+        while (mensajes.size() > Math.max(1, tope)) {
+            Mensaje ido = mensajes.remove(0);
+            if (idos != null) idos.add(ido);
+        }
         if (miembros.containsKey(autor)) miembros.put(autor, m.n());
         return m;
     }

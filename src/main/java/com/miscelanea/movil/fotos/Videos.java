@@ -181,8 +181,13 @@ public final class Videos {
     static Limpio limpiar(byte[] datos, int maxBytes, VideoArchivo.Limites l) throws Imagenes.NoVale {
         VideoArchivo.Indice ix = VideoArchivo.leer(datos, l);
         int n = ix.n();
-        // el sonido ya está comprobado (forma y duración); se guarda tal cual, y lo que ocupa sale del tope
+        // el sonido ya tiene su forma y no dura más que el vídeo; con Simple Voice Chat en el servidor se descomprime y se
+        // vuelve a comprimir (como los fotogramas), y lo que ocupa sale del tope
         byte[] sonido = ix.sonido(datos);
+        if (sonido != null) {
+            sonido = com.miscelanea.movil.voz.SonidoMvz.limpiar(sonido, l.maxTramas(ix.duracion));
+            if (sonido == null) throw new Imagenes.NoVale(VideoArchivo.SONIDO);
+        }
         int conSonido = sonido == null ? 0 : sonido.length;
         // lo que le toca a cada fotograma del tope
         int presupuesto = Math.max(2048, (maxBytes - VideoArchivo.cabecera(n, sonido != null) - conSonido) / n);

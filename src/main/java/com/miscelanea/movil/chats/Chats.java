@@ -78,6 +78,13 @@ public final class Chats {
      */
     public static BiConsumer<MinecraftServer, Integer> alSalirDeGrupo = (servidor, chat) -> {};
 
+    /**
+     * Lo que se hace con los mensajes que dejan de existir: se van del historial por el tope, o su chat se borra porque
+     * se ha quedado sin nadie. Se llama al momento, ya quitados. Lo usan las notas de voz para borrar su archivo (ya no
+     * las puede oír nadie). Quien lo cambie encadena con lo que hubiera ({@code andThen}).
+     */
+    public static BiConsumer<MinecraftServer, java.util.Collection<Mensaje>> alQuitarMensajes = (servidor, mensajes) -> {};
+
     public static void definir(ForgeConfigSpec.Builder b) {
         ConfigServidor.definirEntero(b, LARGO, 256, 16, LARGO_MAXIMO, "Chats: cuántas letras puede tener un mensaje como mucho.");
         ConfigServidor.definirEntero(b, HISTORIAL, 500, 10, 5000, "Chats: cuántos mensajes se guardan en cada chat. Al pasar de ahí se van borrando los más viejos.");
@@ -378,8 +385,10 @@ public final class Chats {
         String limpio = limpiar(texto);
         if (limpio.isEmpty() && adjunto == null) return null;
         DatosChats d = DatosChats.de(servidor);
-        Mensaje m = c.anotar(autor, nombreAutor, limpio, System.currentTimeMillis(), adjunto, ConfigServidor.entero(HISTORIAL));
+        List<Mensaje> idos = new ArrayList<>();
+        Mensaje m = c.anotar(autor, nombreAutor, limpio, System.currentTimeMillis(), adjunto, ConfigServidor.entero(HISTORIAL), idos);
         d.cambiado();
+        if (!idos.isEmpty()) alQuitarMensajes.accept(servidor, idos);
         for (UUID quien : c.miembros.keySet()) {
             ServerPlayer j = Agenda.conectado(quien);
             // con el móvil retenido no le llega nada: queda guardado y lo recibe al devolvérselo (Movil.sincronizar)
@@ -472,6 +481,7 @@ public final class Chats {
         DatosChats d = DatosChats.de(a.server);
         d.sacar(c, a.getUUID());
         d.cambiado();
+        if (d.chat(c.id) == null) alQuitarMensajes.accept(a.server, new ArrayList<>(c.mensajes));
         decirFuera(a.getUUID(), c.id);
         avisarATodos(c);
         alSalirDeGrupo.accept(a.server, c.id);
@@ -498,6 +508,7 @@ public final class Chats {
         DatosChats d = DatosChats.de(a.server);
         d.sacar(c, quien);
         d.cambiado();
+        if (d.chat(c.id) == null) alQuitarMensajes.accept(a.server, new ArrayList<>(c.mensajes));
         decirFuera(quien, c.id);
         avisarATodos(c);
         alSalirDeGrupo.accept(a.server, c.id);
