@@ -1,10 +1,18 @@
 package com.miscelanea.client.movil;
 
 import com.miscelanea.Miscelanea;
+import com.miscelanea.client.banco.BancoCliente;
+import com.miscelanea.client.movil.apps.AppsBase;
+import com.miscelanea.client.movil.chats.ChatsCliente;
+import com.miscelanea.client.movil.viejo.AnimMovil;
+import com.miscelanea.client.movil.viejo.MovilManoLayer;
+import com.miscelanea.client.movil.viejo.PuenteViejo;
 import com.miscelanea.movil.MovilItem;
 import com.miscelanea.movil.MovilRegistro;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.ItemBlockRenderTypes;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.api.distmarker.Dist;
@@ -15,14 +23,17 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 
-/** Registros de cliente del móvil (bus del mod): tecla, color de la carcasa, capa de la mano y la pose de playerAnimator. */
+/**
+ * Registros de cliente del móvil (bus del mod): la tecla, el color de la carcasa, la capa de la mano, la pose de
+ * playerAnimator y lo que atiende cada app del móvil nuevo (y el puente con el de antes).
+ */
 @Mod.EventBusSubscriber(modid = Miscelanea.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class MovilClienteMod {
     private MovilClienteMod() {}
 
     @SubscribeEvent
     public static void teclas(RegisterKeyMappingsEvent e) {
-        e.register(MovilCliente.ABRIR);
+        e.register(MovilCliente.TECLA);
     }
 
     @SubscribeEvent
@@ -43,5 +54,13 @@ public final class MovilClienteMod {
         // por encima de las de combate (1200) y por debajo de la ocarina (1350): el hueco que dejó el Pip-Boy
         dev.kosmx.playerAnim.minecraftApi.PlayerAnimationFactory.ANIMATION_DATA_FACTORY.registerFactory(
                 new ResourceLocation(Miscelanea.MOD_ID, "movil"), 1300, AnimMovil::new);
+        e.enqueueWork(() -> {
+            MovilCliente.registrar();
+            CarasCliente.registrar();
+            AppsBase.registrar();
+            ChatsCliente.registrar();
+            BancoCliente.registrar();
+            PuenteViejo.registrar();
+        });
     }
 }

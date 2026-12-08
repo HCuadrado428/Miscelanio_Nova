@@ -192,3 +192,47 @@ estática, armas…) — **P12**.
 - **P7 (decisión mía):** caras de CPM cuando el jugador tiene modelo; si no, la cabeza de su piel.
 - **P12 (decisión mía):** el creativo limitado de los rangos no deja ningún objeto de Miscelánea fuera por defecto. El op elige pestañas u objetos sueltos, como en Nova 3.
 - **P13 (decisión mía):** los archivos viejos del móvil se dejan en disco. Cuando todo funcione, se dice en el README cómo borrarlos a mano.
+
+## Lo que deja `nova-movil-1` (para `nova-movil-2` y `nova-movil-3`)
+Hecho: la base de apps de Nova 3 (`movil.Apps`, `movil.red.MovilRed` sobre `base.Canal` «movil», `movil.datos.DatosMovil`
+en `miscelanea_movil_nova.dat`, `client.movil.MovilScreen`/`Vista`/`AppsCliente`/`ui.Ui`), agenda y chats
+(`miscelanea_chats_nova.dat`), banco y cajero (`banco.*`, `miscelanea_banco_nova.dat`, canal «cajero»), reloj, ajustes
+(fondo, tono general y por contacto, silencio) y linterna (`LuzBlock` «luz_linterna»). Caras de CPM rehechas
+(`movil.Caras` + `client.movil.CarasCliente`: se piden una a una, nunca todas al entrar).
+
+**Lo viejo que queda enchufado** (`movil.viejo` y `client.movil.viejo`, se borra al sustituirlo):
+- `AppsViejas` (común) + `PuenteViejo` (cliente): llamadas (2), cámara (6), fotos (7), Minegram (8), mapa (9) y cámaras de
+  vigilancia (30) salen en el inicio nuevo con los ids que usarán al rehacerse; al tocarlas se abre la pantalla vieja
+  (`viejo.MovilScreen(vista)`), y su «inicio» vuelve al móvil nuevo. La rama que rehaga una app quita su línea de los dos.
+- Ficha de contacto (`VistaContacto.registrarBoton`): llamar, videollamada, ubicación y Minegram los pone `PuenteViejo`.
+  Cabecera de los chats entre dos (`VistaChat.registrarBotonPrivado`): llamar. Con una llamada en marcha, el móvil se abre
+  en ella (`MovilCliente.desvio`). La pose de mirar el móvil (`AnimMovil`, `MovilManoLayer`) sigue siendo la vieja,
+  enganchada con `MovilCliente.mientrasAbierto/alCerrar`.
+- El canal viejo (`viejo.MovilRed`, `viejo.MovilServidor`) solo atiende ya fotos, clips, llamadas, Minegram, ubicación,
+  pose y flash. Su `S_SYNC` manda 0 chats y el tono/silencio/fondo/alarma de los Ajustes nuevos (`Ajustes.alCambiar`
+  lo reenvía); `Llamadas.timbre` usa el tono de `Ajustes` (el del contacto si lo tiene). El flash pone la luz con
+  `Linterna.destello` y deslumbra como antes.
+- **Desactivado hasta `nova-movil-3`:** las notas de voz (iban en los chats viejos; `C_VOZ_TROZO` se ignora), la llamada de
+  grupo desde un chat (pedía el id de un chat viejo), «ocultar siempre mi número» (estaba en los Ajustes viejos; el #31#
+  del teclado sigue) y los números de teléfono (el teclado del Teléfono viejo aún llama por número: P1 dice quitarlos al
+  rehacer las llamadas).
+- **Desactivado hasta `nova-movil-2`:** mandar una foto o un vídeo de la galería a un chat (avisa «vuelve en la próxima
+  versión»). Los chats nuevos ya enseñan un adjunto cualquiera como texto («Foto», «Vídeo», «Nota de voz»): las fotos
+  nuevas solo tienen que ponerle `tipo=foto` y dibujarlo en `VistaChat`.
+- Los chats viejos siguen dentro de `miscelanea_movil.dat` (la clase `viejo.MovilDatos` los lee y los vuelve a escribir
+  igual); no se importan.
+- La prueba en el juego vieja está en `client/prueba/PruebaVieja.java` (`-Dmiscelanea.prueba=true`), sin los pasos del
+  inicio y de los Ajustes viejos; sus pasos de cámara, galería y llamadas siguen ahí. Para poder sacarla del paquete, lo
+  de `client.movil.viejo` es todo `public`.
+
+### Arreglos de la revisión de `nova-movil-1` (decisiones)
+- **Canal viejo** (`viejo.MovilServidor.seAtiende`): cada paquete tiene su app (`APP_DE`); no se atiende sin móvil, con el
+  móvil bloqueado o retenido, ni con su app apagada. Se atienden siempre colgar, dejar de compartir la ubicación, dejar la
+  pose y pedir la foto de un marco (los marcos se ven sin móvil). Minegram tiene un solo interruptor (`movil.minegram.activa`).
+- **Configuración vieja** (`movil.ConfigViejaMovil` + `mixin.ServidorConfigViejaMixin` al empezar `MinecraftServer.runServer`,
+  antes de que Forge corrija el archivo): copia `miscelanea-server.toml.movil-viejo`, se trae solo lo que el admin había
+  cambiado (lo que está como venía de fábrica en 1.3.2 se deja con el valor nuevo de fábrica) y marca `.movil-viejo.traido`.
+- **Dinero:** una pieza es dinero salvo que tenga nombre de yunque o esté encantada; otros datos no cambian su valor (no se ha
+  podido ver el jar de OmegaChips: es de código cerrado y no hay red a Modrinth desde la nube).
+- **Grupos:** quien entra lee el historial de antes de entrar (decisión, `DatosChats.meter`).
+- `ConfigServidor.fijar` solo con la marca de pruebas (`forge.enabledGameTestNamespaces` con `miscelanea`).

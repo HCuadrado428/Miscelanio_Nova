@@ -1,9 +1,9 @@
 package com.miscelanea.client.armasfuego.rifle;
 
 import com.miscelanea.movil.MovilRegistro;
-import com.miscelanea.movil.MovilRed;
-import com.miscelanea.client.movil.MovilCliente;
-import com.miscelanea.client.movil.MovilCaptura;
+import com.miscelanea.movil.viejo.MovilRed;
+import com.miscelanea.client.movil.viejo.MovilCliente;
+import com.miscelanea.client.movil.viejo.MovilCaptura;
 import com.miscelanea.Miscelanea;
 import com.miscelanea.armasfuego.rifle.Rifle;
 import com.miscelanea.armasfuego.rifle.RifleAccionPacket;

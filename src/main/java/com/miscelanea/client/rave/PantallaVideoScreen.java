@@ -1,7 +1,7 @@
 package com.miscelanea.client.rave;
 
-import com.miscelanea.client.movil.MovilCliente;
-import com.miscelanea.movil.MovilRed;
+import com.miscelanea.client.movil.viejo.MovilCliente;
+import com.miscelanea.movil.viejo.MovilRed;
 import com.miscelanea.rave.RaveRed;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;

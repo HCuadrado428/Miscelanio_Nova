@@ -11,7 +11,9 @@
     "PillagerArmadoMixin",
     "ChunkMapAccessor",
     "ChunkMapMixin",
-    "TrackedEntityMixin"
+    "TrackedEntityMixin",
+    "ListaJugadoresInvoker",
+    "ServidorConfigViejaMixin"
   ],
   "client": [
     "CameraMixin",

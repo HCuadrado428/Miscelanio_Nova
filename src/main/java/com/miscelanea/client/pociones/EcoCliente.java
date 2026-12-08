@@ -421,7 +421,7 @@ public final class EcoCliente {
         if (cielo || sh.pintado) return;
         // con shaders el pack no hace caso de la niebla (el mundo se veía gris a lo lejos) y pinta las líneas y las siluetas
         // con sus programas (las ondas no salían y las siluetas, rotas): se dibuja todo al acabar el nivel, ya sin el pack
-        if (com.miscelanea.client.movil.MovilCaptura.shaders()) return;
+        if (com.miscelanea.client.movil.viejo.MovilCaptura.shaders()) return;
         boolean fabuloso = Minecraft.useShaderTransparency();
         if (fabuloso != translucidos) return;       // fabuloso: tras los translúcidos; si no, tras la lluvia
         sh.pendiente = false;
@@ -512,7 +512,7 @@ public final class EcoCliente {
         if (!pendiente) return;
         Minecraft mc = Minecraft.getInstance();
         if (!activo() || mc.level == null) return;
-        if (!com.miscelanea.client.movil.MovilCaptura.shaders() && !avisadoRespaldo) {
+        if (!com.miscelanea.client.movil.viejo.MovilCaptura.shaders() && !avisadoRespaldo) {
             avisadoRespaldo = true;
             Miscelanea.LOGGER.warn("[Eco] No ha llegado la etapa de dibujo del nivel (¿otro mod la quita?): la ecolocalización se dibuja al acabar el nivel");
         }
