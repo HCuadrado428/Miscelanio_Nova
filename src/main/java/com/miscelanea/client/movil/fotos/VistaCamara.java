@@ -255,7 +255,11 @@ public class VistaCamara extends Vista {
             GrabadoraCliente.fotograma(movil.enVentana(0, VISOR_Y, W, VISOR_H));
             return false;
         }
-        if (!CamaraCliente.disparando()) return false;
+        if (!CamaraCliente.disparando()) {
+            // con un filtro, el visor enseña una previa pequeña ya filtrada (se lee aquí, sin el móvil encima)
+            PreviaFiltro.fotograma(movil.enVentana(0, VISOR_Y, W, VISOR_H), CamaraCliente.filtro);
+            return false;
+        }
         CamaraCliente.fotogramaDeFoto();
         g.fill(0, 0, g.guiWidth(), g.guiHeight(), 0xFFFFFFFF);
         return true;
@@ -274,6 +278,8 @@ public class VistaCamara extends Vista {
         // las franjas de arriba y abajo; el visor se queda sin pintar
         Ui.rect(g, 0, 0, W, VISOR_Y, NEGRO);
         Ui.rect(g, 0, BARRA_Y, W, H - BARRA_Y, NEGRO);
+        // con un filtro, el visor enseña cómo va a salir (si aún no hay previa, el mundo tal cual)
+        PreviaFiltro.dibujar(g, 0, VISOR_Y, W, VISOR_H, CamaraCliente.filtro);
 
         // el destello, sobre el visor
         if (CamaraCliente.flash > 0) {
@@ -301,6 +307,12 @@ public class VistaCamara extends Vista {
             // el punto rojo late (se apaga un poco cada medio segundo, sin desaparecer)
             Ui.circulo(g, x + 7, VISOR_Y + 10, 3, (net.minecraft.Util.getMillis() / 500) % 2 == 0 ? Ui.ROJO : 0xFF8A2A2A);
             Ui.mini(g, t, x + 13, VISOR_Y + 8, Ui.BLANCO);
+            // con sonido, el micro al lado: se está grabando lo que dices
+            if (GrabadoraCliente.conMicro()) {
+                Ui.redondo(g, x + ancho + 3, VISOR_Y + 5, 11, 11, 5, 0xB0000000);
+                Ui.glifo(g, G_MICRO, x + ancho + 5, VISOR_Y + 7, Ui.ROJO);
+            } else if (CamaraCliente.avisoTics > 0 && "movil.miscelanea.camara.sin_micro".equals(CamaraCliente.aviso))
+                pastilla(g, Ui.cortarMini(I18n.get(CamaraCliente.aviso), W - 24), W / 2, VISOR_Y + 18, 0xFFFFC080);
         } else if (CamaraCliente.avisoTics > 0 && !CamaraCliente.aviso.isEmpty()) {
             String clave = CamaraCliente.aviso;
             String texto = I18n.exists(clave) ? I18n.get(clave) : I18n.get("movil.miscelanea.camara.error");
@@ -374,5 +386,5 @@ public class VistaCamara extends Vista {
     }
 
     /** El glifo de las dos flechas (cambiar de cámara) y el del flash apagado. */
-    private static final int G_GIRAR = 33, G_FLASH_NO = 46;
+    private static final int G_GIRAR = 33, G_FLASH_NO = 46, G_MICRO = 27;
 }

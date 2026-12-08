@@ -211,6 +211,8 @@ public final class CamaraCliente {
         esperaFlash = 0;
         flashVideo(false);
         fotogramasQuedan = 0;
+        // la previa del filtro suelta lo suyo de la tarjeta gráfica
+        PreviaFiltro.liberar();
         if (!aplicado) return;
         aplicado = false;
         Minecraft mc = Minecraft.getInstance();
