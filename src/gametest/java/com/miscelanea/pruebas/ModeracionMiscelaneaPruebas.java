@@ -119,7 +119,12 @@ public class ModeracionMiscelaneaPruebas {
      */
     @GameTest(template = Pruebas.VACIA)
     public static void alCongeladoNoLeMueveNada(GameTestHelper h) {
-        ServerPlayer op = jugador(h, "op_mueve", false), quieto = jugador(h, "quieto_mueve", false);
+        ServerPlayer op = jugador(h, "op_mueve", false);
+        // uno de verdad: al de mentira de Forge no le mueve teleportTo (su conexión no hace nada)
+        ServerPlayer quieto = new PocionesComun.Mortal(h.getLevel(), new GameProfile(UUID.nameUUIDFromBytes("modmisc_quieto_mueve".getBytes()), "quieto_mueve"));
+        Vec3 inicio = Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(1, 2, 1)));
+        quieto.setPos(inicio.x, inicio.y, inicio.z);
+        Agenda.revisar(quieto);
         conOps(h, Set.of(op), List.of(op, quieto), () -> {
             double x = quieto.getX(), y = quieto.getY(), z = quieto.getZ();
             quieto.teleportTo(x + 2.0D, y, z);

@@ -112,6 +112,22 @@ public class ModeracionPruebas {
         return j;
     }
 
+    /**
+     * Un jugador de verdad (no de mentira) con una conexión que no manda nada: el de mentira de Forge no atiende los
+     * paquetes ({@code handleUseItemOn}, {@code handlePickItem}... no hacen nada), así que no sirve para ver lo que se
+     * le tira a un congelado.
+     */
+    private static ServerPlayer real(GameTestHelper h, String nombre) {
+        ServerPlayer j = new PocionesComun.Mortal(h.getLevel(), new GameProfile(UUID.nameUUIDFromBytes(("moderacion_" + nombre).getBytes()), nombre));
+        Vec3 c = Vec3.atBottomCenterOf(h.absolutePos(new BlockPos(1, 2, 1)));
+        j.setPos(c.x, c.y, c.z);
+        j.getInventory().clearContent();
+        j.getEnderChestInventory().clearContent();
+        j.setGameMode(GameType.SURVIVAL);
+        Agenda.revisar(j);
+        return j;
+    }
+
     private record Envio(ServerPlayer aQuien, String seccion, String tipo, FriendlyByteBuf datos) {}
 
     /** Lo que se va mandando durante una prueba. */
@@ -294,7 +310,7 @@ public class ModeracionPruebas {
     /** Un congelado no se mueve, no rompe, no pone, no suelta, no usa comandos que muevan... aunque su cliente lo pida. */
     @GameTest(template = Pruebas.VACIA)
     public static void congeladoDeVerdad(GameTestHelper h) {
-        ServerPlayer op = jugador(h, "op_hielo"), hielo = jugador(h, "hielo");
+        ServerPlayer op = jugador(h, "op_hielo"), hielo = real(h, "hielo");
         montar(h, Set.of(op), List.of(op, hielo), m -> {
             // el control, antes de nada: sin congelar sí pone y rompe (después ya no se puede: al devolverle a su sitio, el
             // juego espera a que su cliente lo confirme y hasta entonces no le deja poner nada)
@@ -1018,7 +1034,7 @@ public class ModeracionPruebas {
      */
     @GameTest(template = Pruebas.VACIA)
     public static void congelarDelTodo(GameTestHelper h) {
-        ServerPlayer op = jugador(h, "op_del_todo"), jinete = jugador(h, "jinete");
+        ServerPlayer op = jugador(h, "op_del_todo"), jinete = real(h, "jinete");
         MinecraftServer s = h.getLevel().getServer();
         montar(h, Set.of(op), List.of(op, jinete), m -> {
             try {
@@ -1163,7 +1179,11 @@ public class ModeracionPruebas {
                 comprobar(!quieto.getTags().contains("prueba_helada"), "un congelado usa /tag por el camino de verdad");
                 Moderar.congelar(op, quieto.getUUID(), false);
                 Moderar.silenciar(op, quieto.getUUID(), 4);
-                comprobar(s.getCommands().performPrefixedCommand(quieto.createCommandSourceStack(), "me saluda") == 0, "un silenciado usa /me por el camino de verdad");
+                // con Forge, un comando cancelado por el evento devuelve 1: se mira el evento de verdad
+                net.minecraftforge.event.CommandEvent me = new net.minecraftforge.event.CommandEvent(
+                        s.getCommands().getDispatcher().parse("me saluda", quieto.createCommandSourceStack()));
+                net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(me);
+                comprobar(me.isCanceled(), "un silenciado usa /me por el camino de verdad");
                 comprobar(s.getCommands().performPrefixedCommand(fuente, "tag @s add prueba_callada") > 0, "un silenciado no puede usar /tag");
             } finally {
                 quieto.getTags().clear();

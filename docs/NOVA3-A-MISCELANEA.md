@@ -332,3 +332,39 @@ Sale de `nova-movil-1` y se fusionan (merge, sin rebase) `nova-panel-1` y `nova-
   ahora también espejismo, camaleón y visión térmica.
 - Gancho de más: el sitio libre al que lleva crecer con la de gigante (`Tamanos.mover`) va dentro de `Competicion.sinContar`.
 - `PanelRed.bloquear` no tiene aún quien lo use (los congelados son de `nova-panel-2`).
+
+## Hecho en `nova-panel-2` (moderación, sección Móvil y reportes)
+Sale de `nova-junta-1` y fusiona (merge) `nova-movil-2`: choques solo de añadir (CHANGELOG, `Pasos.definir`, idiomas y
+mixins), juntados. Se enchufa en `Enchufes` (`Moderacion.registrar()` y luego `Reportes.registrar()`) y en
+`EnchufesCliente` (`ModeracionCliente`, `ReportesCliente`, que registra la app Ayuda). Claves en `PanelConfig`
+(`panel.moderar/moviles/reportes.activa`, `[moderacion]`, `[reportes]`) y la app en `Movil.cargarApps` (`movil.ayuda.activa`).
+Datos en `data/miscelanea_moderacion.dat` y `data/miscelanea_reportes.dat`, los dos sobre `base.DatosGuardados`.
+Capturas: moderación 500–530, reportes 540–562.
+
+**Lo de Nova 3, igual:** buscar, congelar (`CongelarMixin` en `ServerGamePacketListenerImpl`, sin MixinExtras), silenciar,
+inventario de solo lectura (`MenuSoloLectura`), quitar objetos (solo op, `guardar` sin `Inventory.add`), ir y traer,
+historial, lecturas en su propia cola, banco con motivo/tope/nunca a uno mismo, fotos y vídeos (`ver_video`), Minegram,
+quitar el móvil (linterna, ubicación, selfie, subidas, bajadas, vídeos en cola y la grabación del cliente), reportes con
+foto o vídeo, avisos con tope global, foto conservada hasta cerrar, «atender» con confirmación y `/ayuda` + `/reportes`.
+
+**Cambios por ser Forge:** comandos por `CommandEvent`, chat por `ServerChatEvent`, portales por
+`EntityTravelToDimensionEvent` (en vez de `ComandosMixin`, `ServerMessageEvents` y `CongelarJugadorMixin`).
+`Canal.bloqueadoPuedePedir` (lo pone `PanelRed`): a un admin congelado se le atienden solo las acciones `pedir_*`.
+
+**Lo propio de Miscelánea:**
+- `base.FiltroRed`: todos los paquetes del mod que llegan de un cliente (los de `ModNetwork` y de los canales de cada
+  sistema, menos `CanalPacket` y el canal viejo del móvil) pasan por `FiltroRed.filtrar`: a un congelado no se le atiende
+  ninguno (armas, ganchos, ocarina, Llave Espada, Estática, juegos, aparatos...).
+- `CongelarMovimientoMixin` (`ServerPlayer.teleportTo(DDD)`, `teleportTo(ServerLevel,...,FF)`, `teleportRelative`): nada
+  del servidor mueve a un congelado (pista de baile, laberinto, perlas) salvo `Moderacion.moverComoAdmin` (ir, traer).
+  El `/tp` de un admin usa la forma con movimientos relativos y sigue funcionando.
+- Un congelado no se sube a nada (`EntityMountEvent`); al congelarle se le baja con el sitio de bajada de cada atracción
+  y, si queda en el aire, se le deja en el suelo de debajo.
+- Teléfono viejo: `viejo.MovilServidor.puedeLlamar` (ni congelado ni silenciado) y `puedeContestar` (silenciado no);
+  silenciar o quitar el móvil cuelga la llamada (`viejo.Llamadas.colgar`).
+- Notas de voz: un op las escucha desde Móvil → Chats (`oir_nota`, apuntado como lectura una vez cada 10 min;
+  `NotasVoz.mandarSinMirar`, `NotasVozCliente.alternarComo`).
+- Historial de llamadas: `Moviles.historialLlamadas`, que por ahora lee el registro del teléfono viejo
+  (`historialViejo`). **Gancho para `nova-movil-3`:** cambiarlo con una línea por el historial de las llamadas nuevas
+  (mismo formato: `n`, `g`, `t`, `v`, `c`, `d`) y llamar a `Moderacion.apuntarLlamada` al acabar cada llamada (la cola
+  de llamadas del registro ya existe).
