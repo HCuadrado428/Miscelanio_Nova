@@ -179,7 +179,8 @@ public final class Llamadas {
         if (otroId.equals(yo.getUUID()) || otroId.equals(OCULTO) || !puedeLlamar(yo)) return;
         MinecraftServer s = yo.server;
         String nombreOtro = MovilServidor.nombreDe(s, otroId);
-        ServerPlayer otro = s.getPlayerList().getPlayer(otroId);
+        // en vanish se le ve desconectado (salvo quien puede verle)
+        ServerPlayer otro = MovilServidor.alcanzable(yo, otroId);
         if (otro == null || !MovilServidor.tieneMovil(otro)) {
             MovilServidor.aviso(yo, "movil.miscelanea.aviso.no_disponible", nombreOtro);
             com.miscelanea.logros.LogrosMiscelanea.dar(yo, "sin_cobertura");
@@ -214,7 +215,7 @@ public final class Llamadas {
         List<ServerPlayer> invitados = new ArrayList<>();
         for (UUID u : c.miembros) {
             if (u.equals(yo.getUUID()) || invitados.size() >= MAX_GRUPO - 1) continue;
-            ServerPlayer o = s.getPlayerList().getPlayer(u);
+            ServerPlayer o = MovilServidor.alcanzable(yo, u);
             if (o != null && MovilServidor.tieneMovil(o) && admite(u) && MovilVoz.conectado(u) && cobertura(yo, o)) invitados.add(o);
         }
         if (invitados.isEmpty()) {

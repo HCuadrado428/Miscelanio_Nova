@@ -4,6 +4,7 @@
   "package": "com.miscelanea.mixin",
   "compatibilityLevel": "JAVA_17",
   "refmap": "miscelanea.refmap.json",
+  "plugin": "com.miscelanea.mixin.ComprobarMixins",
   "mixins": [
     "LivingEntityAireMixin",
     "LivingEntityGolpeAccessor",
@@ -11,7 +12,20 @@
     "PillagerArmadoMixin",
     "ChunkMapAccessor",
     "ChunkMapMixin",
-    "TrackedEntityMixin"
+    "TrackedEntityMixin",
+    "ComandoListaMixin",
+    "ConexionJugadorMixin",
+    "ConsultaMixin",
+    "FuenteComandosMixin",
+    "JugadorMixin",
+    "JugadorServidorMixin",
+    "ListaJugadoresMixin",
+    "LogrosMixin",
+    "PaqueteListaAccessor",
+    "PerlaMixin",
+    "ServidorMixin",
+    "TeletransporteAzarMixin",
+    "TeletransporteMixin"
   ],
   "client": [
     "CameraMixin",
@@ -35,7 +49,15 @@
     "GameRendererAccessor",
     "LevelRendererAccessor",
     "ClientChunkCacheMixin",
-    "ViewAreaMixin"
+    "ViewAreaMixin",
+    "CreativoPantallaMixin",
+    "CreativoPestanaMixin",
+    "InteraccionesSocialesMixin",
+    "NombreSobreCabezaMixin",
+    "SugerenciasMixin",
+    "mapas.MapaEntidadMixin",
+    "mapas.MapaMundoClienteMixin",
+    "mapas.MapaMundoMixin"
   ],
   "injectors": {
     "defaultRequire": 1
