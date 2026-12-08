@@ -12,7 +12,7 @@ import com.miscelanea.admin.moderar.Moviles;
 import com.miscelanea.admin.reportes.DatosReportes;
 import com.miscelanea.admin.reportes.Reporte;
 import com.miscelanea.admin.reportes.Reportes;
-import com.miscelanea.config.Config;
+import com.miscelanea.ConfigServidor;
 import com.miscelanea.movil.Movil;
 import com.miscelanea.movil.chats.Agenda;
 import com.miscelanea.movil.fotos.DatosFotos;
@@ -597,7 +597,7 @@ public class ReportesPruebas {
         // el tope de cerrados: se van los más viejos, los abiertos nunca
         d.recortar(0);
         comprobar(d.reporte(7) == null && d.reporte(8) != null && d.reporte(40) != null, "el tope de cerrados no recorta bien");
-        comprobar(Config.SERVIDOR.entero(Reportes.CERRADOS_MAX) >= 10, "falta la opción del tope de cerrados");
+        comprobar(ConfigServidor.entero(Reportes.CERRADOS_MAX) >= 10, "falta la opción del tope de cerrados");
         h.succeed();
     }
 
@@ -615,13 +615,13 @@ public class ReportesPruebas {
         MinecraftServer s = h.getLevel().getServer();
         String[] claves = {Moderacion.REGISTRO_MAX, Reportes.ABIERTOS_MAX, Reportes.POR_DIA, Reportes.SEGUNDOS_ENTRE};
         String[] antes = new String[claves.length];
-        for (int i = 0; i < claves.length; i++) antes[i] = String.valueOf(Config.SERVIDOR.entero(claves[i]));
+        for (int i = 0; i < claves.length; i++) antes[i] = String.valueOf(ConfigServidor.entero(claves[i]));
         montar(h, Set.of(op), todos, m -> {
             try {
-                Config.SERVIDOR.fijar(Moderacion.REGISTRO_MAX, "100");
-                Config.SERVIDOR.fijar(Reportes.ABIERTOS_MAX, "50");
-                Config.SERVIDOR.fijar(Reportes.POR_DIA, "1000");
-                Config.SERVIDOR.fijar(Reportes.SEGUNDOS_ENTRE, "0");
+                ConfigDePrueba.fijar(Moderacion.REGISTRO_MAX, "100");
+                ConfigDePrueba.fijar(Reportes.ABIERTOS_MAX, "50");
+                ConfigDePrueba.fijar(Reportes.POR_DIA, "1000");
+                ConfigDePrueba.fijar(Reportes.SEGUNDOS_ENTRE, "0");
                 comprobar(Moderar.silenciar(op, victima.getUUID(), 2), "no se silencia");
                 List<DatosModeracion.Entrada> silencio = apuntadas(h, op, "silenciar");
                 comprobar(silencio.size() == 1, "el silencio no queda apuntado");
@@ -636,7 +636,7 @@ public class ReportesPruebas {
                         "los reportes van a la cola de moderación");
                 comprobar(!DatosModeracion.de(s).pagina(e -> e.n() == n, Long.MAX_VALUE, 1).isEmpty(), "120 reportes han echado el silencio del registro");
             } finally {
-                for (int i = 0; i < claves.length; i++) Config.SERVIDOR.fijar(claves[i], antes[i]);
+                for (int i = 0; i < claves.length; i++) ConfigDePrueba.fijar(claves[i], antes[i]);
             }
         });
         h.succeed();
@@ -795,11 +795,11 @@ public class ReportesPruebas {
         List<ServerPlayer> todos = new ArrayList<>(autores);
         todos.add(op);
         MinecraftServer s = h.getLevel().getServer();
-        String porMinuto = String.valueOf(Config.SERVIDOR.entero(Reportes.AVISOS_MINUTO)), total = String.valueOf(Config.SERVIDOR.entero(Reportes.ABIERTOS_TOTAL));
+        String porMinuto = String.valueOf(ConfigServidor.entero(Reportes.AVISOS_MINUTO)), total = String.valueOf(ConfigServidor.entero(Reportes.ABIERTOS_TOTAL));
         montar(h, Set.of(op), todos, m -> {
             try {
-                comprobar(Config.SERVIDOR.entero(Reportes.AVISOS_MINUTO) == 6 && Config.SERVIDOR.entero(Reportes.ABIERTOS_TOTAL) == 200, "los topes por defecto no son 6 y 200");
-                Config.SERVIDOR.fijar(Reportes.AVISOS_MINUTO, "2");
+                comprobar(ConfigServidor.entero(Reportes.AVISOS_MINUTO) == 6 && ConfigServidor.entero(Reportes.ABIERTOS_TOTAL) == 200, "los topes por defecto no son 6 y 200");
+                ConfigDePrueba.fijar(Reportes.AVISOS_MINUTO, "2");
                 for (int i = 0; i < 4; i++) crear(autores.get(i), Reporte.BUG, "", "fallo " + i, "");
                 comprobar(m.avisos.stream().filter(a -> a.aQuien() == op).count() == 2, "pasan más avisos de los del minuto: " + m.avisos.size());
                 Reportes.repartirAvisos(s);
@@ -813,12 +813,12 @@ public class ReportesPruebas {
                         "el aviso agrupado no dice «2 reportes nuevos»: " + agrupado.getString());
                 // el máximo de abiertos entre todos
                 int abiertos = DatosReportes.de(s).cuantos(r -> !r.cerrado());
-                Config.SERVIDOR.fijar(Reportes.ABIERTOS_TOTAL, String.valueOf(abiertos));
+                ConfigDePrueba.fijar(Reportes.ABIERTOS_TOTAL, String.valueOf(abiertos));
                 crear(autores.get(4), Reporte.BUG, "", "uno de más", "");
                 comprobar((ERR + "lleno").equals(m.resultado(autores.get(4))), "pasa del máximo de abiertos: " + m.resultado(autores.get(4)));
             } finally {
-                Config.SERVIDOR.fijar(Reportes.AVISOS_MINUTO, porMinuto);
-                Config.SERVIDOR.fijar(Reportes.ABIERTOS_TOTAL, total);
+                ConfigDePrueba.fijar(Reportes.AVISOS_MINUTO, porMinuto);
+                ConfigDePrueba.fijar(Reportes.ABIERTOS_TOTAL, total);
             }
         });
         h.succeed();
@@ -866,14 +866,14 @@ public class ReportesPruebas {
         ServerPlayer ana = jugador(h, "ana_desact");
         MinecraftServer s = h.getLevel().getServer();
         String clave = "panel." + Reportes.REPORTES + ".activa";
-        boolean antes = Config.SERVIDOR.bool(clave);
+        boolean antes = ConfigServidor.bool(clave);
         montar(h, Set.of(), List.of(ana), m -> {
             try {
-                Config.SERVIDOR.fijar(clave, "false");
+                ConfigDePrueba.fijar(clave, "false");
                 s.getCommands().performPrefixedCommand(ana.createCommandSourceStack(), "ayuda me he quedado atrapado");
                 comprobar(cuantosDe(h, ana) == 0, "/ayuda crea un reporte con la sección desactivada");
             } finally {
-                Config.SERVIDOR.fijar(clave, String.valueOf(antes));
+                ConfigDePrueba.fijar(clave, String.valueOf(antes));
             }
         });
         h.succeed();

@@ -89,6 +89,7 @@ Un smartphone de verdad dentro del juego. Se abre con **clic derecho** o con su 
 | **Banco** | Saldo, Bizum, enviar objetos e historial (ver abajo) |
 | **Reloj** | Hora del juego y una alarma, que hace sonar el servidor (la oyen también los de al lado; en modo silencio solo vibra) |
 | **Linterna** | Ilumina de verdad con luces invisibles que se quitan solas, y los demás ven el haz. Sigue encendida mientras lleves el móvil encima |
+| **Ayuda** | Pedir ayuda a los admins o reportar a alguien (300 letras, con una foto o un vídeo tuyo si quieres; tu posición va sola). En «Mis reportes», el estado y la respuesta. Sin móvil: `/ayuda <texto>` |
 | **Ajustes** | Fondo de pantalla, tono de llamada (seis, entre ellos el Gran Vals y una bocina de payaso) y modo silencio. El tono de cada contacto se pone en su ficha de la agenda |
 
 El móvil no tiene batería: funciona siempre. Los nombres salen como los ve el juego (si usas Fake Name, con el nombre falso). Las caras de la agenda y los chats son la cabeza de la piel de cada uno o, con Customizable Player Models, la de su modelo (cada juego la sube sola al servidor de vez en cuando, y los demás la ven aunque esté lejos o desconectado). En la pantalla de inicio hay una tarjeta con la hora, el día, la luna y el tiempo que hace. Durante una llamada puedes salir a otras apps; la pastilla verde de arriba te devuelve a la llamada. Si cierras el móvil con una llamada en marcha, al volver a abrirlo se abre directamente en la llamada.
@@ -403,6 +404,9 @@ de opciones del juego; las secciones están en la fila de botones de arriba.
 | **Vanish** | Un interruptor para ti (ver abajo) | Op, o un rango que la dé |
 | **Mundo** | Hora (amanecer, mediodía, atardecer, medianoche) y clima (despejado, lluvia, tormenta) | Op, o un rango que la dé |
 | **Eventos** | Piñata, aviso a todos, cuenta atrás, búsqueda del tesoro y carrera (ver abajo) | Op, o un rango que la dé |
+| **Moderar** | Buscar a un jugador; congelar, silenciar, ver su inventario y su cofre de ender, ir y traer, historial (quitar objetos: solo op) | Op, o un rango que la dé |
+| **Reportes** | Los reportes de la app Ayuda y de `/ayuda`: atender, ir allí, responder y cerrar, reabrir | Op, o un rango que la dé |
+| **Móvil** | Del móvil de un jugador: chats y notas de voz, banco (y ajustar el saldo), fotos y vídeos, Minegram, llamadas, quitarle el móvil, «Lecturas» | Solo op |
 
 - **Rangos:** son del mod (no hace falta LuckPerms). Hasta 32; un jugador tiene como mucho uno. La **etiqueta** del rango
   sale delante del nombre en el chat, en el tabulador y encima de la cabeza, sin tocar los equipos del marcador. Un rango
@@ -447,12 +451,26 @@ de opciones del juego; las secciones están en la fila de botones de arriba.
   atracción, ponerse en la pista de baile o entrar en el laberinto del laboratorio no cuentan), se pone en creativo o entra en
   vanish; en la carrera, también quien cambia de dimensión o muere. El **cofre del tesoro no tiene objeto** y no se puede
   conseguir ni romper en supervivencia. Solo una de las dos a la vez, con 2 minutos de espera entre una y la siguiente.
-- **Dónde se guarda:** `data/miscelanea_rangos.dat` (rangos, quién tiene cuál y quién está en vanish) y
-  `data/miscelanea_competicion.dat` (cofres y recorrido preparados), dentro del mundo. Si el de rangos no se puede leer
+- **Moderar:** **congelar** (no se mueve ni hace nada: ni bloques, ni objetos, ni contenedores, ni nada del mod —armas,
+  ganchos, ocarina, poderes, juegos—; se le baja de las atracciones y tirolinas y no se puede subir a nada; la pista de
+  baile, el laberinto y los portales no le mueven; solo puede hablar por `/msg` o pedir `/ayuda`), **silenciar** 5 min,
+  30 min, 1 h, 1 día o hasta quitarlo (ni chat, ni `/msg` ni `/me`, ni chats del móvil, notas de voz, Minegram, carteles o
+  libros; no llama ni coge llamadas), ver el **inventario** y el **cofre de ender** de solo lectura, **ir** y **traer**, y
+  el **historial**. Nadie castiga a un op ni a sí mismo, y lo que puso un op solo lo quita un op.
+- **Móvil (solo op):** todo lo que se mira de otro (chats, notas de voz, fotos, vídeos, banco, llamadas) queda en
+  «Lecturas», también lo de los op, y el jugador no se entera. **Quitar el móvil** apaga linterna, selfie, ubicación,
+  subidas y grabaciones hasta que se devuelva.
+- **Reportes:** desde la app **Ayuda** del móvil (o con `/ayuda <texto>`) un jugador pide ayuda o reporta a alguien, con
+  una foto o un vídeo. A los admins que pueden verlo les llega un aviso en el chat que abre el panel en ese reporte. El
+  reportado nunca ve el suyo; uno contra un admin, solo los op.
+- **Dónde se guarda:** `data/miscelanea_rangos.dat` (rangos, quién tiene cuál y quién está en vanish),
+  `data/miscelanea_competicion.dat` (cofres y recorrido preparados), `data/miscelanea_moderacion.dat` (castigos y
+  registro) y `data/miscelanea_reportes.dat`, dentro del mundo. Si el de rangos no se puede leer
   al arrancar, queda una copia al lado, no se escribe encima hasta reiniciar y a los op se les avisa al entrar.
 - **Configuración** (`serverconfig/miscelanea-server.toml`): `panel.<sección>.activa`, `creativo.por_rango.activo`,
   `eventos.<evento>.activo`, y en `[eventos]` la duración, los topes y las chuches de la piñata, el máximo de la cuenta
-  atrás, los minutos, la espera, los premios permitidos y sus topes de la búsqueda y la carrera.
+  atrás, los minutos, la espera, los premios permitidos y sus topes de la búsqueda y la carrera; en `[moderacion]` los
+  topes del registro, de las lecturas y del ajuste de saldo, y en `[reportes]` los topes de los reportes.
 
 ## Comandos
 
@@ -467,6 +485,10 @@ Todos empiezan por `/miscelanea`. Menos `ranking`, todos necesitan nivel de oper
 | `heridas poner <jugador> <parte> <tipo> <gravedad>` · `heridas curar <jugador>` | Heridas visibles para rol |
 | `espejismo <jugador> <objetivo>` | Los demás ven al jugador con el aspecto del objetivo (le pone el espejismo 3 minutos si no lo llevaba) |
 | `pocion dar <objetivos> <poción> [segundos] [nivel]` · `pocion quitar <objetivos> [poción]` | Dar o quitar las pociones nuevas (también las de admin); una poción apagada en la configuración no se da |
+
+Y dos sueltos, sin `/miscelanea`: **`/ayuda <texto>`** (cualquiera: manda un reporte a los admins, como la app Ayuda del
+móvil; vale también sin móvil, congelado o silenciado) y **`/reportes [n]`** (quien tenga la sección Reportes del panel:
+abre el panel en ese reporte; es lo que hace el clic en el aviso del chat).
 
 ---
 
