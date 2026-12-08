@@ -218,17 +218,17 @@ public class PocionesArreglosPruebas {
         ana.removeAllEffects();
         TicPociones.tic(ana);
         comprobar(casi(ana.getBbHeight(), 1.8D) && casi(ana.getAttributeValue(Attributes.MOVEMENT_SPEED), velocidad), "al acabar no vuelve a lo normal");
-        // sin sitio encima: se le lleva por aire a uno libre
-        // un bloque a la altura de su cabeza normal más un poco: ×4 no cabe ni a rastras (2,4 de alto)
+        // sin sitio encima: se le lleva por aire a uno libre (un cerdo: al jugador de mentira no se le puede teletransportar)
         h.setBlock(new BlockPos(3, 4, 3), Blocks.STONE);
-        Vec3 antes = ana.position();
-        ana.addEffect(new MobEffectInstance(Pociones.GIGANTE.efecto(), 2000, 2));
-        TicPociones.tic(ana);
-        comprobar(casi(ana.getBbHeight(), 7.2D), "con un bloque encima no crece ×4 en ningún sitio: " + ana.getBbHeight());
-        comprobar(!ana.position().equals(antes), "crece ×4 dentro del bloque sin moverse");
-        comprobar(h.getLevel().noCollision(ana, ana.getBoundingBox().deflate(1.0E-7D)), "le lleva a un sitio donde no cabe ×4");
-        ana.removeAllEffects();
-        TicPociones.tic(ana);
+        Pig p = cerdo(h, 3.5D, 2.0D, 3.5D);
+        p.setNoAi(true);
+        Vec3 antes = p.position();
+        p.addEffect(new MobEffectInstance(Pociones.GIGANTE.efecto(), 2000, 2));
+        TicPociones.tic(p);
+        comprobar(casi(p.getBbHeight(), 3.6D), "con un bloque encima el cerdo no crece ×4 en ningún sitio: " + p.getBbHeight());
+        comprobar(!p.position().equals(antes), "crece ×4 dentro del bloque sin moverse");
+        comprobar(h.getLevel().noCollision(p, p.getBoundingBox().deflate(1.0E-7D)), "le lleva a un sitio donde no cabe ×4");
+        p.discard();
         h.setBlock(new BlockPos(3, 4, 3), Blocks.AIR);
     }
 

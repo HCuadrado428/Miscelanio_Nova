@@ -646,11 +646,11 @@ final class PasosPociones {
         });
         paso("341_enano_x4_tercera", 40, () -> {
             quitarOtros();
-            otro(1, "Normal", 1.2D, 1.2D, 180.0F, 0);
+            otro(1, "Normal", 2.0D, 3.0D, 200.0F, 0);
             enServidor(sp -> {
                 ordenar(sp, "miscelanea pocion quitar @s");
                 ordenar(sp, "miscelanea pocion dar @s enano 600 3");
-                ir(sp, 0.5D, 0.5D, 20.0F, 15.0F);
+                ir(sp, 0.5D, 0.5D, 200.0F, -10.0F);
             });
         });
         sin("enano_x4_comprobar", 2, () -> comprobar("el enano III no mide ×¼: " + mc.player.getBbHeight(), Math.abs(mc.player.getBbHeight() - 0.45F) < 0.01F));

@@ -245,7 +245,8 @@ public final class PantallaCliente {
 
     /** Si quien juega lleva alguna poción que ya se nota en su pantalla (entonces, en primera persona, sin burbujitas propias). */
     public static boolean enPantalla(LivingEntity e) {
-        for (Pocion p : List.of(Pociones.SEPIA, Pociones.CIEGO_AL_COLOR, Pociones.MAREO, Pociones.VISION_TERMICA, Pociones.CONTROLES_CAMBIADOS))
+        for (Pocion p : List.of(Pociones.SEPIA, Pociones.CIEGO_AL_COLOR, Pociones.MAREO, Pociones.VISION_TERMICA, Pociones.CONTROLES_CAMBIADOS,
+                Pociones.SED_DE_SANGRE, Pociones.NIEBLA_VIVIENTE))
             if (e.hasEffect(p.efecto())) return true;
         return false;
     }
