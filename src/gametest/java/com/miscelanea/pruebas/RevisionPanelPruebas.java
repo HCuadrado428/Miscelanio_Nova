@@ -412,7 +412,9 @@ public class RevisionPanelPruebas {
     /** {@code PlayerAdvancements.award}: el logro de quien está en vanish no sale en el chat de los demás. */
     @GameTest(template = Pruebas.VACIA)
     public static void logroEnVanish(GameTestHelper h) {
-        Oyente admin = oyente(h, "admin_logro"), veedor = oyente(h, "veedor_logro"), normal = oyente(h, "normal_logro");
+        // jugadores de verdad: los logros de los de mentira de Forge no se dan
+        Mortal admin = mortal(h, "admin_logro"), normal = mortal(h, "normal_logro");
+        Oyente veedor = oyente(h, "veedor_logro");
         MinecraftServer s = h.getLevel().getServer();
         Advancement logro = s.getAdvancements().getAdvancement(new ResourceLocation("minecraft", "story/mine_stone"));
         comprobar(logro != null, "no está el logro de la piedra");
