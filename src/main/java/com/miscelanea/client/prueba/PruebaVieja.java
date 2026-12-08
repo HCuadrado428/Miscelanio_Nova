@@ -169,64 +169,10 @@ public final class PruebaVieja {
         });
         // el inicio es ya el del móvil nuevo (sus capturas están en la prueba de las ramas nova: client/prueba/Pasos)
         paso("01_inicio", 30, () -> com.miscelanea.client.movil.MovilCliente.abrir(0));
-        sin("01_camara_vieja", 5, () -> MovilCliente.abrir(0, new VistasFotos.Camara()));
-        paso("02_camara", 50, () -> {});
-        for (int f = 1; f < Filtros.N; f++) {
-            int ff = f;
-            paso("03_filtro_" + f, 12, () -> MovilCaptura.filtro = ff);
-        }
-        paso("03_foto_gameboy", 30, () -> {
-            MovilCaptura.filtro = 7;
-            tecla(GLFW.GLFW_KEY_SPACE);
-        });
-        paso("04_zoom", 20, () -> {
-            MovilCaptura.filtro = 0;
-            MovilCaptura.zoom = 2.5F;
-        });
-        paso("05_horizontal", 30, () -> {
-            MovilCaptura.zoom = 1;
-            tecla(GLFW.GLFW_KEY_R);
-        });
-        sin("vuelve_vertical", 20, () -> tecla(GLFW.GLFW_KEY_R));
-        paso("06_foto", 6, () -> tecla(GLFW.GLFW_KEY_SPACE));
-        sin("espera_foto", 40, () -> {});
-        paso("07_temporizador", 25, () -> {
-            tecla(GLFW.GLFW_KEY_T);
-            tecla(GLFW.GLFW_KEY_SPACE);
-        });
-        sin("espera_temporizador", 70, () -> tecla(GLFW.GLFW_KEY_T));   // T dos veces más: 10 s y apagado
-        sin("temporizador_fuera", 5, () -> tecla(GLFW.GLFW_KEY_T));
-        paso("08_flash", 3, () -> {
-            tecla(GLFW.GLFW_KEY_L);
-            tecla(GLFW.GLFW_KEY_SPACE);
-        });
-        sin("espera_flash", 40, () -> {
-            tecla(GLFW.GLFW_KEY_L);
-            tecla(GLFW.GLFW_KEY_L);
-        });
-        paso("09_grabando", 60, () -> {
-            MovilCaptura.filtro = 2;   // sepia: el filtro también va en el vídeo
-            tecla(GLFW.GLFW_KEY_V);
-            tecla(GLFW.GLFW_KEY_SPACE);
-        });
-        sin("para_video", 60, () -> {
-            tecla(GLFW.GLFW_KEY_SPACE);
-            MovilCaptura.filtro = 0;
-        });
-        paso("10_galeria", 40, () -> {
-            movil().atras();
-            abrirVista(new VistasFotos.Galeria(null));
-        });
-        paso("11_visor", 60, () -> {
-            if (MovilCliente.FOTOS.isEmpty()) throw new IllegalStateException("la galería está vacía (no se guardó nada)");
-            MovilCliente.Foto f = MovilCliente.FOTOS.get(0);
-            RESUMEN.add("  galería: " + MovilCliente.FOTOS.size() + " (la última " + (f.ms() > 0 ? "es un vídeo de " + f.ms() + " ms" : "es una foto") + ")");
-            abrirVista(new VistasFotos.Foto(MovilRed.FOTO_PROPIA, f.id(), f.ms()));
-        });
+        // la cámara, la galería, el flash y los filtros son ya los del móvil nuevo (sus capturas, en client/prueba/Pasos)
         paso("12_llamada_grupo", 20, () -> {
-            movil().atras();
             llamadaFalsa(MovilRed.LL_ACTIVA, true, 3, MovilRed.LL_ENTRANTE);
-            abrirVista(new VistasTelefono.Llamada());
+            MovilCliente.abrir(0, new VistasTelefono.Llamada());
         });
         paso("13_llamada", 20, () -> llamadaFalsa(MovilRed.LL_ACTIVA, false, 1, MovilRed.LL_ESPERA));
         paso("14_entrante", 20, () -> llamadaFalsa(MovilRed.LL_ENTRANTE, false, 1, -1));
@@ -1862,20 +1808,20 @@ public final class PruebaVieja {
         });
         // foto con la mira: a la galería del móvil (lo lleva en el inventario)
         sin("rifle_foto_mira", 30, () -> {
-            rifleFotosAntes = MovilCliente.FOTOS.size();
+            rifleFotosAntes = com.miscelanea.client.movil.fotos.FotosCliente.cuantas;
             rifleUsar(true);
         });
         sin("rifle_foto", 30, com.miscelanea.client.armasfuego.rifle.RifleCliente::foto);
         paso("145_foto", 5, () -> {
             RESUMEN.add("  rifle: fotos " + com.miscelanea.client.armasfuego.rifle.RifleCliente.fotosHechas + " (" + com.miscelanea.client.armasfuego.rifle.RifleCliente.ultimaFoto
-                    + "), galería " + rifleFotosAntes + " → " + MovilCliente.FOTOS.size());
+                    + "), galería " + rifleFotosAntes + " → " + com.miscelanea.client.movil.fotos.FotosCliente.cuantas);
             if (com.miscelanea.client.armasfuego.rifle.RifleCliente.fotosHechas == 0) throw new IllegalStateException("no se ha sacado la foto");
-            if (MovilCliente.FOTOS.size() <= rifleFotosAntes) throw new IllegalStateException("la foto no ha llegado a la galería del móvil");
+            if (com.miscelanea.client.movil.fotos.FotosCliente.cuantas <= rifleFotosAntes) throw new IllegalStateException("la foto no ha llegado a la galería del móvil");
         });
         paso("146_foto_galeria", 50, () -> {
             rifleUsar(false);
-            MovilCliente.Foto f = MovilCliente.FOTOS.get(0);
-            MovilCliente.abrir(0, new VistasFotos.Foto(MovilRed.FOTO_PROPIA, f.id(), f.ms()));
+            com.miscelanea.client.movil.MovilCliente.abrir(0);
+            if (mc.screen instanceof com.miscelanea.client.movil.MovilScreen m) m.abrir(new com.miscelanea.client.movil.fotos.VistaGaleria());
         });
         // Silenciador: el sensor de sculk no se entera
         sin("rifle_silenciador", 60, () -> {
@@ -5793,14 +5739,14 @@ public final class PruebaVieja {
                 var p1 = b0.north(3);
                 var p2 = p1.relative(f.getClockWise());
                 poner.accept(p1, com.miscelanea.rave.RaveRegistro.PANTALLA.get().defaultBlockState().setValue(com.miscelanea.rave.PantallaVideoBlock.FACING, f));
-                if (l.getBlockEntity(p1) instanceof com.miscelanea.rave.PantallaVideoBlockEntity v1) v1.poner(java.util.UUID.randomUUID(), 0);
+                if (l.getBlockEntity(p1) instanceof com.miscelanea.rave.PantallaVideoBlockEntity v1) v1.poner(java.util.UUID.randomUUID(), "0000000000000000");
                 poner.accept(p2, com.miscelanea.rave.RaveRegistro.PANTALLA.get().defaultBlockState().setValue(com.miscelanea.rave.PantallaVideoBlock.FACING, f));
                 boolean origen = com.miscelanea.rave.PantallaVideoBlock.origen(l, p1, f).equals(p2);
                 boolean pasa = l.getBlockEntity(p2) instanceof com.miscelanea.rave.PantallaVideoBlockEntity v2 && v2.conVideo()
                         && l.getBlockEntity(p1) instanceof com.miscelanea.rave.PantallaVideoBlockEntity v1b && !v1b.conVideo();
                 l.setBlock(p2, aire, 3);
                 boolean vuelve = l.getBlockEntity(p1) instanceof com.miscelanea.rave.PantallaVideoBlockEntity v1c && v1c.conVideo();
-                if (l.getBlockEntity(p1) instanceof com.miscelanea.rave.PantallaVideoBlockEntity v1d) v1d.poner(null, -1);
+                if (l.getBlockEntity(p1) instanceof com.miscelanea.rave.PantallaVideoBlockEntity v1d) v1d.poner(null, "");
                 PI.put("rave_arr_pantalla", "el nuevo panel es el origen " + origen + ", el vídeo pasa a él " + pasa + ", y vuelve al quitarlo " + vuelve);
                 PI.put("rave_arr_pantalla_ok", origen && pasa && vuelve);
                 // el último suero inyectado a otro deja el tubo vacío en el inventario
@@ -5912,21 +5858,21 @@ public final class PruebaVieja {
                 var o = com.miscelanea.rave.PantallaVideoBlock.origen(l, origen, frente);
                 PI.put("rave_pantalla", o);
                 var sp = srv.getPlayerList().getPlayer(mc.player.getUUID());
-                int video = -1;
-                if (sp != null) for (var f : com.miscelanea.movil.viejo.MovilDatos.de(srv).perfil(sp.getUUID(), null).fotos) if (f.ms() > 0) video = f.id();
+                String video = "";
+                if (sp != null) for (var f : com.miscelanea.movil.fotos.DatosFotos.de(srv).pagina(sp.getUUID(), Long.MAX_VALUE, 200)) if (f.video()) video = f.id;
                 PI.put("rave_video", video);
-                if (video >= 0 && l.getBlockEntity(o) instanceof com.miscelanea.rave.PantallaVideoBlockEntity be) be.poner(sp.getUUID(), video);
+                if (!video.isEmpty() && l.getBlockEntity(o) instanceof com.miscelanea.rave.PantallaVideoBlockEntity be) be.poner(sp.getUUID(), video);
             });
         });
         paso("rave_video_foto", 60, () -> a2VistaA(a2Punto(14, 0.0, 2.6), a2Punto(5.5, 0.0, 2.6)));
         vigila("rave_video_chk", 10, () -> {
             var o = (net.minecraft.core.BlockPos) PI.get("rave_pantalla");
-            int video = (Integer) PI.get("rave_video");
+            String video = (String) PI.get("rave_video");
             var be = mc.level.getBlockEntity(o) instanceof com.miscelanea.rave.PantallaVideoBlockEntity x ? x : null;
             boolean cargado = be != null && com.miscelanea.client.rave.VideosPantalla.cargado(be);
-            RESUMEN.add("  rave pantalla: " + (video < 0 ? "no hay vídeos en la galería del móvil (se ve el aviso)" : "vídeo " + video + ", cargado en el cliente " + cargado));
+            RESUMEN.add("  rave pantalla: " + (video.isEmpty() ? "no hay vídeos en la galería del móvil (se ve el aviso)" : "vídeo " + video + ", cargado en el cliente " + cargado));
             if (be == null) throw new IllegalStateException("no está la pantalla de vídeo");
-            if (video >= 0 && !cargado) throw new IllegalStateException("el vídeo de la pantalla no ha llegado al cliente");
+            if (!video.isEmpty() && !cargado) throw new IllegalStateException("el vídeo de la pantalla no ha llegado al cliente");
         });
         // hito 7: panel de luces (todo a verde y apagar/encender) y caramelos (subidón, visión de colores y bajón)
         sin("rave_panel", 20, () -> {
@@ -7151,16 +7097,16 @@ public final class PruebaVieja {
         // marco de fotos: uno de frente y otro de lado, con una foto de la galería (se ve que la foto queda dentro del marco, bien girada)
         sin("marco_poner", 20, () -> piSrv(sp -> {
             var l = sp.serverLevel();
-            var galeria = com.miscelanea.movil.viejo.Fotos.galeriaDe(sp);
+            var galeria = com.miscelanea.movil.marco.Marcos.galeria(sp);
             var p1 = net.minecraft.core.BlockPos.containing(a2Punto(3, -1.0, 0.3));
             var p2 = net.minecraft.core.BlockPos.containing(a2Punto(3, 1.5, 0.3));
             var estado = com.miscelanea.registry.ModBlocks.MARCO_FOTO.get().defaultBlockState();
-            l.setBlock(p1, estado.setValue(com.miscelanea.movil.viejo.MarcoFotoBlock.FACING, a2Mira.getOpposite()), 3);
-            l.setBlock(p2, estado.setValue(com.miscelanea.movil.viejo.MarcoFotoBlock.FACING, a2Mira.getClockWise()), 3);
+            l.setBlock(p1, estado.setValue(com.miscelanea.movil.marco.MarcoFotoBlock.FACING, a2Mira.getOpposite()), 3);
+            l.setBlock(p2, estado.setValue(com.miscelanea.movil.marco.MarcoFotoBlock.FACING, a2Mira.getClockWise()), 3);
             RESUMEN.add("  marco: galería con " + galeria.size() + " fotos");
             if (!galeria.isEmpty())
                 for (var p : new net.minecraft.core.BlockPos[]{p1, p2})
-                    if (l.getBlockEntity(p) instanceof com.miscelanea.movil.viejo.MarcoFotoBlockEntity be) be.poner(com.miscelanea.movil.viejo.Fotos.copiaParaEnsenar(sp, galeria.get(0)), 0);
+                    if (l.getBlockEntity(p) instanceof com.miscelanea.movil.marco.MarcoFotoBlockEntity be) be.poner(galeria.get(0).id, 0);
         }));
         sin("marco_esperar", 90, () -> {});
         paso("marco_foto_1p", 12, () -> {});

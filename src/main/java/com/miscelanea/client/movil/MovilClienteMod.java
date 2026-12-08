@@ -46,6 +46,8 @@ public final class MovilClienteMod {
         for (String skin : e.getSkins()) {
             LivingEntityRenderer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> r = e.getSkin(skin);
             if (r != null) r.addLayer(new MovilManoLayer(r));
+            // el palo selfie (y el móvil en su punta) de quien se hace un selfie con palo
+            if (r instanceof net.minecraft.client.renderer.entity.player.PlayerRenderer pr) r.addLayer(com.miscelanea.client.movil.fotos.PaloSelfieCliente.capa(pr));
         }
     }
 
@@ -60,6 +62,12 @@ public final class MovilClienteMod {
             AppsBase.registrar();
             ChatsCliente.registrar();
             BancoCliente.registrar();
+            com.miscelanea.client.movil.fotos.FotosCliente.registrar();
+            com.miscelanea.client.movil.minegram.MinegramCliente.registrar();
+            com.miscelanea.client.movil.mapa.MapaCliente.registrar();
+            com.miscelanea.client.movil.voz.NotasVozCliente.registrar();
+            com.miscelanea.client.movil.camaras.VistaCamaras.registrar();
+            com.miscelanea.client.movil.marco.MarcoCliente.registrar();
             PuenteViejo.registrar();
         });
     }

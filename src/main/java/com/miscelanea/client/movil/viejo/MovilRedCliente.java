@@ -21,21 +21,6 @@ public final class MovilRedCliente {
         try {
             switch (tipo) {
                 case MovilRed.S_SYNC -> sync(b);
-                case MovilRed.S_FOTOS -> {
-                    maxFotos = b.readVarInt();
-                    maxBytesFoto = b.readVarInt();
-                    clipsServidor = b.readBoolean();
-                    clipMaxSeg = b.readVarInt();
-                    clipMaxBytes = b.readVarInt();
-                    int n = b.readVarInt();
-                    FOTOS.clear();
-                    for (int i = 0; i < n; i++) FOTOS.add(new Foto(b.readVarInt(), b.readLong(), b.readVarInt()));
-                    fotosCargadas = true;
-                }
-                case MovilRed.S_FOTO -> {
-                    int t = b.readByte(), id = b.readVarInt();
-                    FotoCache.recibir(t, id, b.readByteArray());
-                }
                 case MovilRed.S_LLAMADA -> {
                     int estado = b.readByte(), motivo = b.readByte();
                     boolean video = b.readBoolean(), grupo = b.readBoolean();
@@ -62,29 +47,9 @@ public final class MovilRedCliente {
                     UUID de = b.readUUID();
                     FotoCache.video(de, b.readByteArray());
                 }
-                case MovilRed.S_CLIP -> {
-                    int t = b.readByte(), id = b.readVarInt();
-                    ClipCliente.recibir(t, id, b.readByteArray());
-                }
-                case MovilRed.S_FLASH -> MovilCliente.deslumbrar(b.readFloat());
                 case MovilRed.S_POSE -> poseRemota(b.readVarInt(), b.readByte());
                 case MovilRed.S_AVISO -> aviso(Component.translatable(b.readUtf(), b.readUtf()));
-                case MovilRed.S_VOZ -> {
-                    int id = b.readVarInt();
-                    NotasVozCliente.recibir(id, b.readByteArray());
-                }
-                case MovilRed.S_UBI -> {
-                    UBI_LE.clear();
-                    int n = b.readVarInt();
-                    long ahora = net.minecraft.Util.getMillis();
-                    for (int i = 0; i < n; i++)
-                        UBI_LE.add(new UbiAmigo(b.readUUID(), b.readUtf(), b.readUtf(), b.readDouble(), b.readDouble(), b.readDouble(), b.readFloat(), b.readVarInt(), ahora));
-                    UBI_MIAS.clear();
-                    n = b.readVarInt();
-                    for (int i = 0; i < n; i++) UBI_MIAS.add(new UbiMia(b.readUUID(), b.readUtf(), b.readVarInt(), ahora));
-                }
                 case MovilRed.S_NOTI -> MovilCliente.noti(b.readByte(), b.readUtf(), b.readUtf(), b.readBoolean());
-                case MovilRed.S_MG_FEED, MovilRed.S_MG_POST, MovilRed.S_MG_PERFIL, MovilRed.S_MG_NOTIS -> MinegramCliente.recibir(tipo, b);
                 default -> {
                 }
             }
@@ -120,15 +85,16 @@ public final class MovilRedCliente {
         REGISTRO.clear();
         n = b.readVarInt();
         for (int i = 0; i < n; i++) REGISTRO.add(new Registro(b.readUUID(), b.readUtf(), b.readLong(), b.readByte(), b.readVarInt(), b.readBoolean()));
-        notasVozServidor = b.readBoolean();
-        vozMaxSeg = b.readVarInt();
-        vozMaxBytes = b.readVarInt();
-        minegram = b.readBoolean();
-        MinegramCliente.noVistas = b.readVarInt();
-        ubicacion = b.readBoolean();
-        banco = b.readBoolean();
-        bancoObjetos = b.readBoolean();
-        linternaReal = b.readBoolean();
+        // lo que venía aquí (notas de voz, Minegram, ubicación, banco, linterna) ya es del móvil nuevo
+        b.readBoolean();
+        b.readVarInt();
+        b.readVarInt();
+        b.readBoolean();
+        b.readVarInt();
+        b.readBoolean();
+        b.readBoolean();
+        b.readBoolean();
+        b.readBoolean();
         sincronizado = true;
     }
 }

@@ -38,6 +38,8 @@ public final class MovilRegistro {
                     .noCollission().noOcclusion().noLootTable().instabreak().pushReaction(net.minecraft.world.level.material.PushReaction.DESTROY)
                     .lightLevel(s -> s.getValue(com.miscelanea.movil.linterna.LuzBlock.FUERZA))));
     public static final RegistryObject<Item> MOVIL = ITEMS.register("movil", () -> new MovilItem(new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON)));
+    /** El palo selfie: hace falta llevarlo encima para el selfie con palo de la cámara (receta: pepita de hierro, dos palos y un hilo). */
+    public static final RegistryObject<Item> PALO_SELFIE = ITEMS.register("palo_selfie", com.miscelanea.movil.fotos.PaloSelfie::nuevo);
     public static final RegistryObject<RecipeSerializer<MovilTinteReceta>> TINTE =
             RECETAS.register("movil_tinte", () -> new SimpleCraftingRecipeSerializer<>(MovilTinteReceta::new));
 
@@ -65,7 +67,7 @@ public final class MovilRegistro {
         ITEMS.register(bus);
         SONIDOS.register(bus);
         RECETAS.register(bus);
-        // el canal del móvil de antes, para lo que aún no se ha rehecho (cámara, fotos, Minegram, mapa, llamadas)
+        // el canal del móvil de antes, para lo que aún no se ha rehecho (las llamadas)
         com.miscelanea.movil.viejo.MovilRed.registrar();
         com.miscelanea.movil.viejo.MovilServidor.enganchar();
         Movil.registrar();

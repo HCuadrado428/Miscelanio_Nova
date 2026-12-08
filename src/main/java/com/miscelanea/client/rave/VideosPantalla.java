@@ -1,9 +1,11 @@
 package com.miscelanea.client.rave;
 
 import com.miscelanea.Miscelanea;
-import com.miscelanea.client.movil.viejo.ClipCliente;
+import com.miscelanea.client.movil.fotos.FotosCliente;
 import com.miscelanea.client.movil.viejo.MovilCaptura;
-import com.miscelanea.client.movil.viejo.NotasVozCliente;
+import com.miscelanea.client.movil.voz.AudioCliente;
+import com.miscelanea.movil.fotos.Imagenes;
+import com.miscelanea.movil.fotos.VideoArchivo;
 import com.miscelanea.rave.PantallaVideoBlockEntity;
 import com.miscelanea.rave.RaveRed;
 import com.mojang.blaze3d.platform.NativeImage;
@@ -19,71 +21,104 @@ import net.minecraftforge.fml.common.Mod;
 
 import java.util.HashMap;
 import java.util.Map;
-import java.util.UUID;
 
 /**
- * Los vídeos de las pantallas de vídeo en este cliente: se piden al servidor la primera vez, se guardan y se reproducen en
- * bucle a la vez para todos (la imagen que toca sale de la hora del mundo desde que se puso). El sonido del vídeo suena si
- * estás a menos de 20 bloques, cada vez que vuelve a empezar.
+ * Los vídeos de las pantallas de vídeo en este cliente: son vídeos de la galería del móvil ({@code movil.fotos}). Se piden
+ * al servidor con la posición de la pantalla la primera vez ({@link RaveRed.PedirVideo}; llegan a la caché de vídeos del
+ * móvil, {@link FotosCliente#video}) y se reproducen en bucle a la vez para todos: la imagen que toca sale de la hora del
+ * mundo desde que se puso. El sonido del vídeo suena si estás a menos de 20 bloques, cada vez que vuelve a empezar.
  */
 @Mod.EventBusSubscriber(modid = Miscelanea.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
 public final class VideosPantalla {
     private VideosPantalla() {}
 
-    private record Clave(UUID dueno, int clip) {}
+    /** Un vídeo ya leído: su índice, sus bytes y su sonido (descomprimido, o null). */
+    private static final class Video {
+        final VideoArchivo.Indice ix;
+        final byte[] datos;
+        short[] pcm;
 
-    private static final Map<Clave, ClipCliente.Clip> VIDEOS = new HashMap<>();
-    private static final Map<Clave, Long> PEDIDOS = new HashMap<>();
-    private static final java.util.Set<Clave> FALTAN = new java.util.HashSet<>();
+        Video(VideoArchivo.Indice ix, byte[] datos) {
+            this.ix = ix;
+            this.datos = datos;
+        }
+    }
+
+    private static final Map<String, Video> VIDEOS = new HashMap<>();
+    /** Qué pantalla (origen) enseña cada vídeo, para pedirlo con su posición, y cuándo se pidió. */
+    private static final Map<String, BlockPos> DONDE = new HashMap<>();
+    private static boolean enganchado;
 
     /** La imagen que enseña cada pantalla (por posición del origen). */
     static final class Imagen {
         DynamicTexture tex;
         ResourceLocation rl;
         int mostrada = -1, w, h;
-        Clave de;
+        String de;
         long vuelta = -1;
         /** Cuándo se dibujó por última vez (para soltar la textura de las pantallas que ya no se ven). */
         long usada;
     }
 
     /** Cuándo se usó por última vez cada vídeo (para no guardarlos todos hasta desconectarse). */
-    private static final Map<Clave, Long> USO = new HashMap<>();
+    private static final Map<String, Long> USO = new HashMap<>();
 
     private static final Map<BlockPos, Imagen> IMAGENES = new HashMap<>();
 
-    public static void recibir(UUID dueno, int clip, byte[] datos) {
-        Clave k = new Clave(dueno, clip);
-        PEDIDOS.remove(k);
-        ClipCliente.Clip c = datos.length == 0 ? null : ClipCliente.leer(datos);
-        if (c == null) FALTAN.add(k);
-        else VIDEOS.put(k, c);
+    /** Cuando la caché del móvil quiere un vídeo que enseña una pantalla, se pide con la posición de la pantalla. */
+    private static void enganchar() {
+        if (enganchado) return;
+        enganchado = true;
+        FotosCliente.pedirAparte = FotosCliente.pedirAparte.or((id, tipo) -> {
+            BlockPos p = DONDE.get(id);
+            if (p == null || !tipo.equals(com.miscelanea.movil.fotos.Videos.CLAVE)) return false;
+            RaveRed.CANAL.sendToServer(new RaveRed.PedirVideo(p));
+            return true;
+        });
     }
 
     /** ¿Tiene ya el vídeo esa pantalla? (para las pruebas) */
     public static boolean cargado(PantallaVideoBlockEntity be) {
-        return be.dueno() != null && VIDEOS.containsKey(new Clave(be.dueno(), be.clip()));
+        return be.conVideo() && VIDEOS.containsKey(be.video());
+    }
+
+    private static Video video(String id, BlockPos p) {
+        Video v = VIDEOS.get(id);
+        if (v != null) return v;
+        // primero se apunta dónde está: así la caché del móvil lo pide por la pantalla y no por la galería
+        enganchar();
+        DONDE.put(id, p.immutable());
+        byte[] datos = FotosCliente.video(id);
+        if (datos == null) return null;
+        try {
+            // en el cliente se admite cualquier cosa con forma de vídeo (lo ha validado el servidor)
+            VideoArchivo.Indice ix = VideoArchivo.leer(datos, new VideoArchivo.Limites(4096, Integer.MAX_VALUE, Integer.MAX_VALUE, 1000, Integer.MAX_VALUE, 1,
+                    Integer.MAX_VALUE));
+            v = new Video(ix, datos);
+        } catch (Imagenes.NoVale e) {
+            return null;
+        }
+        VIDEOS.put(id, v);
+        Video hecho = v;
+        byte[] sonido = v.ix.sonido(datos);
+        if (sonido != null) Util.backgroundExecutor().execute(() -> {
+            short[] pcm = AudioCliente.descomprimir(sonido);
+            Minecraft.getInstance().execute(() -> hecho.pcm = pcm);
+        });
+        return v;
     }
 
     /** Textura con la imagen que toca ahora en esa pantalla (origen), o null si no hay vídeo. Devuelve también su tamaño. */
     static Imagen imagen(PantallaVideoBlockEntity be, float pt) {
         BlockPos p = be.getBlockPos();
-        if (be.dueno() == null || be.clip() < 0) {
+        if (!be.conVideo()) {
             soltar(p);
             return null;
         }
-        Clave k = new Clave(be.dueno(), be.clip());
-        ClipCliente.Clip c = VIDEOS.get(k);
-        if (c == null) {
-            Long t = PEDIDOS.get(k);
-            if (!FALTAN.contains(k) && (t == null || Util.getMillis() - t > 10000)) {
-                PEDIDOS.put(k, Util.getMillis());
-                RaveRed.CANAL.sendToServer(new RaveRed.PedirVideo(p));
-            }
-            return null;
-        }
+        String k = be.video();
+        Video c = video(k, p);
+        if (c == null) return null;
         USO.put(k, Util.getMillis());
-        if (c.imagenes.isEmpty()) return null;
         Imagen im = IMAGENES.computeIfAbsent(p.immutable(), q -> new Imagen());
         im.usada = Util.getMillis();
         if (!k.equals(im.de)) {
@@ -92,18 +127,18 @@ public final class VideosPantalla {
             im.vuelta = -1;
         }
         long ms = (long) ((be.getLevel().getGameTime() - be.inicio() + pt) * 50);
-        int dur = Math.max(1, c.ms());
+        int dur = Math.max(1, c.ix.duracion);
         long vuelta = ms / dur;
-        int i = (int) Math.min(c.imagenes.size() - 1, (ms % dur) * c.fps / 1000);
+        int i = c.ix.en(ms % dur);
         // el sonido, cada vez que empieza la vuelta, si estás cerca
         if (vuelta != im.vuelta) {
             im.vuelta = vuelta;
             var pl = Minecraft.getInstance().player;
-            if (c.audio != null && c.audio.length > 0 && pl != null && pl.distanceToSqr(p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5) < 20 * 20)
-                NotasVozCliente.sonarBlob(c.audio);
+            if (c.pcm != null && pl != null && pl.distanceToSqr(p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5) < 20 * 20)
+                AudioCliente.sonar(p.immutable(), c.pcm, (int) (ms % dur));
         }
         if (i != im.mostrada || im.tex == null) {
-            NativeImage img = MovilCaptura.decodificar(c.imagenes.get(i));
+            NativeImage img = MovilCaptura.decodificar(c.ix.fotograma(c.datos, i));
             if (img != null) {
                 if (im.tex != null && im.tex.getPixels() != null && im.tex.getPixels().getWidth() == img.getWidth() && im.tex.getPixels().getHeight() == img.getHeight()) {
                     im.tex.getPixels().copyFrom(img);
@@ -119,8 +154,8 @@ public final class VideosPantalla {
                 }
                 im.tex.upload();
                 org.lwjgl.opengl.GL30.glGenerateMipmap(org.lwjgl.opengl.GL11.GL_TEXTURE_2D);
-                im.w = c.w;
-                im.h = c.h;
+                im.w = c.ix.ancho;
+                im.h = c.ix.alto;
                 im.mostrada = i;
             }
         }
@@ -130,6 +165,7 @@ public final class VideosPantalla {
     private static void soltar(BlockPos p) {
         Imagen im = IMAGENES.remove(p);
         if (im != null && im.rl != null) Minecraft.getInstance().getTextureManager().release(im.rl);
+        AudioCliente.parar(p);
     }
 
     /** Suelta las texturas de las pantallas que llevan un rato sin dibujarse (rotas, lejos, en otro chunk) y los vídeos sin usar. */
@@ -141,11 +177,13 @@ public final class VideosPantalla {
         IMAGENES.entrySet().removeIf(en -> {
             if (ahora - en.getValue().usada < 15_000) return false;
             if (en.getValue().rl != null) Minecraft.getInstance().getTextureManager().release(en.getValue().rl);
+            AudioCliente.parar(en.getKey());
             return true;
         });
         USO.entrySet().removeIf(en -> {
             if (ahora - en.getValue() < 120_000) return false;
             VIDEOS.remove(en.getKey());
+            DONDE.remove(en.getKey());
             return true;
         });
     }
@@ -156,7 +194,6 @@ public final class VideosPantalla {
         IMAGENES.clear();
         VIDEOS.clear();
         USO.clear();
-        PEDIDOS.clear();
-        FALTAN.clear();
+        DONDE.clear();
     }
 }

@@ -37,7 +37,9 @@
     "GameRendererAccessor",
     "LevelRendererAccessor",
     "ClientChunkCacheMixin",
-    "ViewAreaMixin"
+    "ViewAreaMixin",
+    "PoseSelfieMixin",
+    "BarrasJefeAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

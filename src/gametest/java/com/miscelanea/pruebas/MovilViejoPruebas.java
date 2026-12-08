@@ -93,63 +93,50 @@ public class MovilViejoPruebas {
 
     /**
      * El canal viejo atiende con las reglas del nuevo: sin móvil, con el móvil bloqueado o retenido, o con su app
-     * apagada, no se atiende nada; colgar, dejar de compartir, dejar la pose y la foto de un marco, siempre.
+     * apagada, no se atiende nada; colgar y dejar la pose, siempre. Y ya solo atiende las llamadas: la cámara, las fotos,
+     * los vídeos, Minegram, la ubicación, el flash y las notas de voz son del móvil nuevo.
      */
     @GameTest(template = Pruebas.VACIA)
     public static void canalViejoConLasReglasDelNuevo(GameTestHelper h) {
         ServerPlayer j = jugador(h, "canal_ana", true), sin = jugador(h, "canal_beto", false);
         comprobar(llega(pedir(j, MovilRed.C_SYNC, b -> {}), MovilRed.S_SYNC), "con móvil no se atiende el canal viejo");
         comprobar(pedir(sin, MovilRed.C_SYNC, b -> {}).isEmpty(), "sin móvil se atiende el canal viejo");
-        comprobar(llega(pedir(j, MovilRed.C_FOTOS, b -> {}), MovilRed.S_FOTOS), "con la app Fotos encendida no se atiende la galería");
-        MovilDePrueba.conOpcion(Apps.claveActiva("fotos"), false,
-                () -> comprobar(pedir(j, MovilRed.C_FOTOS, b -> {}).isEmpty(), "con la app Fotos apagada se atiende la galería"));
 
         // bloqueado o retenido por un admin: nada
         Predicate<ServerPlayer> bloqueadoAntes = com.miscelanea.movil.red.MovilRed.CANAL.bloqueado, retenidoAntes = com.miscelanea.movil.red.MovilRed.retenido;
         try {
             com.miscelanea.movil.red.MovilRed.bloquear(x -> x == j);
-            comprobar(pedir(j, MovilRed.C_SYNC, b -> {}).isEmpty() && pedir(j, MovilRed.C_FOTOS, b -> {}).isEmpty(), "con el móvil bloqueado se atiende el canal viejo");
+            comprobar(pedir(j, MovilRed.C_SYNC, b -> {}).isEmpty(), "con el móvil bloqueado se atiende el canal viejo");
             com.miscelanea.movil.red.MovilRed.CANAL.bloqueado = bloqueadoAntes;
             com.miscelanea.movil.red.MovilRed.retenido = retenidoAntes.or(x -> x == j);
-            comprobar(pedir(j, MovilRed.C_SYNC, b -> {}).isEmpty() && pedir(j, MovilRed.C_FOTOS, b -> {}).isEmpty(), "con el móvil retenido se atiende el canal viejo");
+            comprobar(pedir(j, MovilRed.C_SYNC, b -> {}).isEmpty(), "con el móvil retenido se atiende el canal viejo");
             // lo que solo para algo se atiende igual
-            comprobar(MovilServidor.seAtiende(j, MovilRed.C_COLGAR, buf(b -> {})) && MovilServidor.seAtiende(j, MovilRed.C_UBI_PARAR, buf(b -> {})),
-                    "con el móvil retenido no se puede colgar");
+            comprobar(MovilServidor.seAtiende(j, MovilRed.C_COLGAR, buf(b -> {})), "con el móvil retenido no se puede colgar");
         } finally {
             com.miscelanea.movil.red.MovilRed.CANAL.bloqueado = bloqueadoAntes;
             com.miscelanea.movil.red.MovilRed.retenido = retenidoAntes;
         }
 
-        // sin móvil: colgar, dejar la pose y la foto de un marco sí; lo demás no
+        // sin móvil: colgar y dejar la pose sí; lo demás no
         comprobar(MovilServidor.seAtiende(sin, MovilRed.C_COLGAR, buf(b -> {})), "sin móvil no se puede colgar");
         comprobar(MovilServidor.seAtiende(sin, MovilRed.C_POSE, buf(b -> b.writeByte(MovilRed.POSE_NADA))), "sin móvil no se puede dejar la pose");
         comprobar(!MovilServidor.seAtiende(sin, MovilRed.C_POSE, buf(b -> b.writeByte(MovilRed.POSE_MIRAR))), "sin móvil se puede poner la pose de mirarlo");
-        comprobar(MovilServidor.seAtiende(sin, MovilRed.C_FOTO_PEDIR, buf(b -> {
-            b.writeByte(MovilRed.FOTO_ADJUNTA);
-            b.writeVarInt(1);
-        })), "sin móvil no se ve la foto de un marco");
-        comprobar(!MovilServidor.seAtiende(sin, MovilRed.C_FOTO_PEDIR, buf(b -> {
-            b.writeByte(MovilRed.FOTO_PROPIA);
-            b.writeVarInt(1);
-        })), "sin móvil se ve la galería");
-        for (int tipo : new int[]{MovilRed.C_LLAMAR, MovilRed.C_CONTESTAR, MovilRed.C_FOTO_SUBIR, MovilRed.C_MG_FEED, MovilRed.C_UBI_COMPARTIR, MovilRed.C_FLASH})
+        for (int tipo : new int[]{MovilRed.C_LLAMAR, MovilRed.C_CONTESTAR})
             comprobar(!MovilServidor.seAtiende(sin, tipo, buf(b -> b.writeByte(0))), "sin móvil se atiende el paquete " + tipo);
 
-        // cada paquete, con su app
-        Object[][] deApp = {{MovilRed.C_LLAMAR, "llamadas"}, {MovilRed.C_CONTESTAR, "llamadas"}, {MovilRed.C_VIDEO, "llamadas"},
-                {MovilRed.C_FOTO_SUBIR, "camara"}, {MovilRed.C_FLASH, "camara"}, {MovilRed.C_CLIP_TROZO, "camara"},
-                {MovilRed.C_FOTOS, "fotos"}, {MovilRed.C_FOTO_BORRAR, "fotos"}, {MovilRed.C_MG_FEED, "minegram"},
-                {MovilRed.C_MG_PUBLICAR, "minegram"}, {MovilRed.C_UBI_COMPARTIR, "mapa"}};
-        for (Object[] par : deApp) {
-            int tipo = (Integer) par[0];
+        // las llamadas, con su app
+        for (int tipo : new int[]{MovilRed.C_LLAMAR, MovilRed.C_CONTESTAR, MovilRed.C_VIDEO}) {
             comprobar(MovilServidor.seAtiende(j, tipo, buf(b -> b.writeByte(0))), "con su app encendida no se atiende el paquete " + tipo);
-            MovilDePrueba.conOpcion(Apps.claveActiva((String) par[1]), false,
-                    () -> comprobar(!MovilServidor.seAtiende(j, tipo, buf(b -> b.writeByte(0))), "con la app " + par[1] + " apagada se atiende el paquete " + tipo));
+            MovilDePrueba.conOpcion(Apps.claveActiva("llamadas"), false,
+                    () -> comprobar(!MovilServidor.seAtiende(j, tipo, buf(b -> b.writeByte(0))), "con las llamadas apagadas se atiende el paquete " + tipo));
         }
-        MovilDePrueba.conOpcion(Apps.claveActiva("minegram"), false, () -> comprobar(!MovilServidor.seAtiende(j, MovilRed.C_FOTO_PEDIR, buf(b -> {
-            b.writeByte(MovilRed.FOTO_MINEGRAM);
-            b.writeVarInt(1);
-        })), "con Minegram apagado se ven sus fotos"));
+        // lo que ya es del móvil nuevo no se atiende por aquí, ni con móvil
+        for (int tipo : new int[]{MovilRed.C_FOTO_SUBIR, MovilRed.C_FOTOS, MovilRed.C_FOTO_PEDIR, MovilRed.C_FOTO_BORRAR, MovilRed.C_FLASH,
+                MovilRed.C_CLIP_TROZO, MovilRed.C_CLIP_PEDIR, MovilRed.C_MG_FEED, MovilRed.C_MG_PUBLICAR, MovilRed.C_UBI_COMPARTIR,
+                MovilRed.C_UBI_PARAR, MovilRed.C_VOZ_TROZO, MovilRed.C_VOZ_PEDIR}) {
+            comprobar(!MovilServidor.seAtiende(j, tipo, buf(b -> b.writeByte(MovilRed.FOTO_ADJUNTA))), "el canal viejo atiende aún el paquete " + tipo);
+            comprobar(pedir(j, tipo, b -> b.writeByte(MovilRed.FOTO_ADJUNTA)).isEmpty(), "el canal viejo contesta aún al paquete " + tipo);
+        }
         comprobar(!MovilServidor.seAtiende(j, 99, buf(b -> {})) && !MovilServidor.seAtiende(j, MovilRed.C_BANCO, buf(b -> {})),
                 "se atiende un paquete que ya no existe");
         h.succeed();
@@ -158,15 +145,8 @@ public class MovilViejoPruebas {
     /** Minegram tiene un solo interruptor, el de las apps: el viejo ({@code [movil.minegram] activada}) ya no existe. */
     @GameTest(template = Pruebas.VACIA)
     public static void minegramConUnSoloInterruptor(GameTestHelper h) {
-        ServerPlayer j = jugador(h, "mg_ana", true);
         comprobar(ConfigServidor.claves().contains(Apps.claveActiva("minegram")), "Minegram no tiene su interruptor movil.minegram.activa");
         comprobar(ConfigServidor.SPEC.getSpec().get("movil.minegram.activada") == null, "sigue existiendo el interruptor viejo de Minegram");
-        // el móvil viejo se entera por el interruptor nuevo (lo manda en su sync)
-        MovilDePrueba.conOpcion(Apps.claveActiva("minegram"), false, () -> {
-            List<MovilRed.Paquete> l = pedir(j, MovilRed.C_SYNC, b -> {});
-            comprobar(!sync(l).minegram, "con Minegram apagado el móvil viejo lo enseña");
-        });
-        comprobar(sync(pedir(j, MovilRed.C_SYNC, b -> {})).minegram, "con Minegram encendido el móvil viejo no lo enseña");
         h.succeed();
     }
 
@@ -174,10 +154,9 @@ public class MovilViejoPruebas {
 
     private static final class Sync {
         final Map<UUID, Boolean> conectados = new LinkedHashMap<>();
-        boolean minegram;
     }
 
-    /** Lee el {@code S_SYNC} del móvil viejo: la lista de perfiles (con si se le ve conectado) y si Minegram está. */
+    /** Lee el {@code S_SYNC} del móvil viejo: la lista de perfiles (con si se le ve conectado). */
     private static Sync sync(List<MovilRed.Paquete> l) {
         MovilRed.Paquete p = null;
         for (MovilRed.Paquete x : l) if (x.tipo == MovilRed.S_SYNC) p = x;
@@ -210,10 +189,6 @@ public class MovilViejoPruebas {
             b.readVarInt();
             b.readBoolean();
         }
-        b.readBoolean();
-        b.readVarInt();
-        b.readVarInt();
-        s.minegram = b.readBoolean();
         return s;
     }
 
@@ -290,6 +265,13 @@ public class MovilViejoPruebas {
             luz_real = false
             nivel = 12
             alcance = 24
+
+            [movil.notas_voz]
+            max_segundos = 45
+
+            [movil.camara]
+            flash_deslumbra = false
+            video_max_bytes = 900000
             """;
 
     /**
@@ -304,7 +286,7 @@ public class MovilViejoPruebas {
                 "no se copia la configuración vieja tal cual");
         comprobar(!ConfigViejaMovil.copiarSiHaceFalta(toml), "se copia dos veces");
         // Forge la corrige al cargarla: las claves viejas desaparecen del archivo
-        Files.writeString(toml, "[movil]\nmax_fotos = 40\n", StandardCharsets.UTF_8);
+        Files.writeString(toml, "[movil]\nvideo_fps_v3 = 10\n", StandardCharsets.UTF_8);
 
         Map<String, Object> puesto = new LinkedHashMap<>();
         List<String> lineas = new ArrayList<>();
@@ -321,9 +303,11 @@ public class MovilViejoPruebas {
             esperado.put(Cajero.PRECIO_FICHA, 15);
             esperado.put(Banco.MAX_BIZUM, 1000000000);
             esperado.put(Linterna.ALCANCE, 24);
+            esperado.put(com.miscelanea.movil.voz.NotasVoz.SEGUNDOS, 45);
+            esperado.put(com.miscelanea.movil.fotos.Flash.DESLUMBRA, false);
             comprobar(puesto.equals(esperado), "no se traen los valores que tocan: " + puesto);
             String todo = String.join("\n", lineas);
-            for (String no : new String[]{"movil.max_chats", "movil.banco.max_concepto", "movil.linterna.luz_real"})
+            for (String no : new String[]{"movil.max_chats", "movil.banco.max_concepto", "movil.linterna.luz_real", "movil.camara.video_max_bytes"})
                 comprobar(todo.contains(no + " = ") && lineas.stream().anyMatch(l -> l.contains(no) && l.contains("NO se trae")), "no se dice que " + no + " no se trae");
             for (String igual : new String[]{"movil_max_dia", "movil_max_operacion", "linterna.nivel", "max_fotos"})
                 comprobar(!todo.contains(igual), "se habla de " + igual + ", que estaba como venía de fábrica");
@@ -338,7 +322,7 @@ public class MovilViejoPruebas {
 
             // una configuración sin nada del móvil de antes no se copia
             Path otra = Files.createTempDirectory("miscelanea-config-nueva").resolve("miscelanea-server.toml");
-            Files.writeString(otra, "[movil]\nmax_fotos = 40\n[movil.banco]\nactiva = true\n", StandardCharsets.UTF_8);
+            Files.writeString(otra, "[movil]\nvideo_fps_v3 = 10\n[movil.banco]\nactiva = true\n", StandardCharsets.UTF_8);
             comprobar(!ConfigViejaMovil.copiarSiHaceFalta(otra) && !Files.exists(ConfigViejaMovil.copia(otra)), "se copia una configuración sin nada viejo");
             comprobar(ConfigViejaMovil.traer(otra, (c, v) -> true).isEmpty(), "sin copia se trae algo");
         } finally {

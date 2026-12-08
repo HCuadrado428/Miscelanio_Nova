@@ -1,6 +1,8 @@
 package com.miscelanea.client.movil.chats;
 
 import com.miscelanea.client.movil.MovilCliente;
+import com.miscelanea.client.movil.fotos.FotosCliente;
+import com.miscelanea.client.movil.fotos.VistaFoto;
 import com.miscelanea.client.movil.Vista;
 import com.miscelanea.client.movil.ui.CampoTexto;
 import com.miscelanea.client.movil.ui.Lista;
@@ -8,6 +10,10 @@ import com.miscelanea.client.movil.ui.Ui;
 import com.miscelanea.movil.chats.Chats;
 import com.miscelanea.movil.chats.Mensaje;
 import com.miscelanea.movil.chats.Resumen;
+import com.miscelanea.client.movil.voz.MicroCliente;
+import com.miscelanea.client.movil.voz.NotasVozCliente;
+import com.miscelanea.movil.fotos.Fotos;
+import com.miscelanea.movil.voz.NotasVoz;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
@@ -27,6 +33,8 @@ public class VistaChat extends Vista {
 
     private static final int ANCHO_TEXTO = 92, HUECO = 4, ALTO_ANTERIORES = 16, CAJA = 16;
     private static final int MIA = 0xFF1F5E43, AJENA = 0xFF222C36, HORA_MIA = 0xFF9AD9BC;
+    /** Lo que mide una foto dentro de su burbuja (de ancho, y de alto como mucho), y el glifo de foto. */
+    private static final int FOTO_ANCHO = 90, FOTO_ALTO = 112, G_FOTO = 17;
 
     /** Un mensaje ya partido en líneas y medido, para no rehacerlo en cada fotograma. */
     private static final class Burbuja {
@@ -34,35 +42,99 @@ public class VistaChat extends Vista {
         final boolean mia, conNombre;
         final List<FormattedCharSequence> lineas;
         final String hora;
-        /** Lo que lleva pegado, dicho con palabras (las fotos y las notas de voz llegan en las ramas siguientes), o null. */
+        /** La foto que lleva (su id), o null; y lo que mide dentro de la burbuja. */
+        final String foto;
+        final int fotoW, fotoH;
+        /** Si la foto es un vídeo, lo que dura (ms). */
+        final int duracion;
+        /** La nota de voz que lleva (su id), o null; lo que dura (ms) y su forma de onda. */
+        final String voz;
+        final int vozMs;
+        final byte[] onda;
+        /** Otro adjunto que esta versión no sabe enseñar, dicho con palabras, o null. */
         final String adjunto;
         final int ancho, alto;
+        /** Dónde se dibujó por última vez (para saber qué se toca). */
+        int x, y = -10000;
 
         Burbuja(Mensaje m, boolean grupo) {
             this.m = m;
             mia = m.autor().equals(ChatsCliente.yo());
             conNombre = grupo && !mia;
-            adjunto = m.tipoAdjunto().isEmpty() ? null : ChatsCliente.adjunto(m.tipoAdjunto());
-            lineas = m.texto().isEmpty() ? List.of() : Ui.fuente().split(Component.literal(m.texto()), ANCHO_TEXTO);
+            foto = m.tipoAdjunto().equals(Fotos.TIPO) ? m.adjunto().getString("id") : null;
+            duracion = foto == null ? 0 : Math.max(0, m.adjunto().getInt("duracion"));
+            if (foto != null) {
+                // la foto ocupa lo ancho de la burbuja; de alto, lo que le toque, sin pasarse
+                int fw = m.adjunto().getInt("ancho"), fh = m.adjunto().getInt("alto");
+                fotoW = FOTO_ANCHO;
+                fotoH = fw <= 0 || fh <= 0 ? FOTO_ANCHO : Math.max(44, Math.min(FOTO_ALTO, Math.round(FOTO_ANCHO * fh / (float) fw)));
+            } else {
+                fotoW = 0;
+                fotoH = 0;
+            }
+            voz = m.tipoAdjunto().equals(NotasVoz.TIPO) ? m.adjunto().getString("id") : null;
+            vozMs = voz == null ? 0 : Math.max(0, m.adjunto().getInt("ms"));
+            onda = voz == null ? new byte[0] : m.adjunto().getByteArray("onda");
+            adjunto = foto == null && voz == null && !m.tipoAdjunto().isEmpty() ? ChatsCliente.adjunto(m.tipoAdjunto()) : null;
+            lineas = (foto != null || voz != null) && m.texto().isEmpty() ? List.of() : Ui.fuente().split(Component.literal(m.texto()), ANCHO_TEXTO);
             hora = Gente.hora(m.cuando());
             int w = Ui.anchoMini(hora);
             for (FormattedCharSequence l : lineas) w = Math.max(w, Ui.fuente().width(l));
             if (conNombre) w = Math.max(w, Math.min(ANCHO_TEXTO, Ui.ancho(m.nombre())));
             if (adjunto != null) w = Math.max(w, Math.min(ANCHO_TEXTO, Ui.ancho(adjunto) + 12));
-            ancho = w + 10;
-            alto = 4 + (conNombre ? 10 : 0) + (adjunto != null ? 10 : 0) + lineas.size() * 9 + 9;
+            if (foto != null) {
+                ancho = fotoW + 6;
+                alto = 3 + (conNombre ? 11 : 0) + fotoH + 2 + lineas.size() * 9 + 9;
+            } else if (voz != null) {
+                ancho = Math.max(w, VOZ_ANCHO) + 10;
+                alto = 4 + (conNombre ? 10 : 0) + VOZ_ALTO + lineas.size() * 9 + 9;
+            } else {
+                ancho = w + 10;
+                alto = 4 + (conNombre ? 10 : 0) + (adjunto != null ? 10 : 0) + lineas.size() * 9 + 9;
+            }
+        }
+
+        /** Si se ha tocado el botón de la nota de voz. */
+        boolean tocaVoz(double mx, double my) {
+            if (voz == null) return false;
+            int vy = y + 4 + (conNombre ? 10 : 0);
+            return Ui.dentro(mx, my, x + 3, vy, ancho - 6, VOZ_ALTO);
+        }
+
+        boolean tocaFoto(double mx, double my) {
+            if (foto == null) return false;
+            int fy = y + 3 + (conNombre ? 11 : 0);
+            return Ui.dentro(mx, my, x + 3, fy, fotoW, fotoH);
         }
 
         void dibujar(GuiGraphics g, int y) {
             int x = mia ? W - 5 - ancho : 5;
+            this.x = x;
+            this.y = y;
             Ui.redondo(g, x, y, ancho, alto, 5, mia ? MIA : AJENA);
-            int ty = y + 4;
+            int ty = y + (foto != null ? 3 : 4);
             if (conNombre) {
-                Ui.texto(g, Ui.cortar(m.nombre(), ANCHO_TEXTO), x + 5, ty, Gente.color(m.nombre()));
-                ty += 10;
+                Ui.texto(g, Ui.cortar(m.nombre(), foto != null ? fotoW - 2 : ANCHO_TEXTO), x + (foto != null ? 4 : 5), ty + (foto != null ? 1 : 0), Gente.color(m.nombre()));
+                ty += foto != null ? 11 : 10;
+            }
+            if (foto != null) {
+                FotosCliente.Imagen im = FotosCliente.imagen(foto, FotosCliente.Forma.MINI);
+                if (im != null) {
+                    im.llenar(g, x + 3, ty, fotoW, fotoH);
+                    if (duracion > 0) com.miscelanea.client.movil.fotos.VideosCliente.insignia(g, x + 3, ty, fotoW, fotoH, duracion);
+                } else {
+                    Ui.rect(g, x + 3, ty, fotoW, fotoH, 0xFF151B21);
+                    if (FotosCliente.noHay(foto)) Ui.centrado(g, I18n.get("movil.miscelanea.fotos.borrada"), x + 3 + fotoW / 2, ty + fotoH / 2 - 4, Ui.TEXTO2);
+                    else Ui.glifo(g, G_FOTO, x + 3 + fotoW / 2 - 4, ty + fotoH / 2 - 4, 0xFF3A4652);
+                }
+                ty += fotoH + 2;
+            }
+            if (voz != null) {
+                dibujarVoz(g, x, ty);
+                ty += VOZ_ALTO;
             }
             if (adjunto != null) {
-                Ui.glifo(g, G_CLIP, x + 5, ty - 1, Ui.TEXTO2);
+                Ui.glifo(g, G_FOTO, x + 5, ty - 1, Ui.TEXTO2);
                 Ui.texto(g, Ui.cortar(adjunto, ANCHO_TEXTO - 12), x + 16, ty, Ui.TEXTO2);
                 ty += 10;
             }
@@ -70,12 +142,45 @@ public class VistaChat extends Vista {
                 g.drawString(Ui.fuente(), l, x + 5, ty, Ui.TEXTO, false);
                 ty += 9;
             }
+            if (voz != null) Ui.mini(g, com.miscelanea.client.movil.fotos.VideosCliente.tiempo(vozMs), x + 5, ty + 1, mia ? HORA_MIA : Ui.TEXTO2);
             Ui.mini(g, hora, x + ancho - 5 - Ui.anchoMini(hora), ty + 1, mia ? HORA_MIA : Ui.TEXTO2);
+        }
+
+        /** La fila de la nota de voz: el botón de oírla y su forma de onda (lo oído, más claro). */
+        void dibujarVoz(GuiGraphics g, int x, int ty) {
+            boolean suena = NotasVozCliente.suena(voz), cargando = NotasVozCliente.cargando(voz), noHay = NotasVozCliente.noHay(voz);
+            int cx = x + 11, cy = ty + VOZ_ALTO / 2 - 1;
+            Ui.circulo(g, cx, cy, 6, noHay ? Ui.LINEA : mia ? 0xFF2E8A62 : Ui.ACENTO);
+            if (cargando) Ui.miniCentrado(g, "...", cx, cy - 2, Ui.BLANCO);
+            else Ui.glifo(g, suena ? G_PAUSA : G_PLAY, cx - 4, cy - 4, noHay ? Ui.TEXTO2 : Ui.BLANCO);
+            float hecho = suena ? NotasVozCliente.progreso(voz) : 0;
+            int x0 = x + 20, n = Math.min(NotasVoz.ONDA, onda.length), sitio = ancho - 6 - 20;
+            for (int i = 0; i < n; i++) {
+                int bx = x0 + i * sitio / Math.max(1, n);
+                int v = onda[i] & 0xFF, h = Math.max(1, v * 10 / 255);
+                boolean oido = suena && i < hecho * n;
+                Ui.rect(g, bx, cy - h / 2, 1, Math.max(1, h), oido ? Ui.BLANCO : mia ? 0xFF7FC4A6 : 0xFF7A8794);
+            }
         }
     }
 
-    /** El glifo de lo que va pegado a un mensaje. */
-    private static final int G_CLIP = 17;
+    /** La fila de una nota de voz: alto y ancho mínimo; y los glifos de oír y parar. */
+    private static final int VOZ_ALTO = 16, VOZ_ANCHO = 96, G_PLAY = 28, G_PAUSA = 29, G_MICRO = 27;
+
+    /**
+     * Dónde están las fotos (y vídeos) de las burbujas que se ven enteras ahora mismo, en coordenadas de la vista
+     * ({@code {x, y, w, h}}): para que la prueba en el juego mire que no salen lisas.
+     */
+    public List<int[]> zonasFotos() {
+        List<int[]> zonas = new ArrayList<>();
+        int abajo = yCaja() - 3;
+        for (Burbuja b : burbujas.values()) {
+            if (b.foto == null || b.y == -10000) continue;
+            int fy = b.y + 3 + (b.conNombre ? 11 : 0);
+            if (fy >= ARRIBA && fy + b.fotoH <= abajo) zonas.add(new int[]{b.x + 3, fy, b.fotoW, b.fotoH});
+        }
+        return zonas;
+    }
 
     /** El número del chat que se está viendo. */
     public final int chat;
@@ -184,6 +289,11 @@ public class VistaChat extends Vista {
     }
 
     @Override
+    public void alCerrar() {
+        NotasVozCliente.terminar(false);
+    }
+
+    @Override
     public void alAbrir() {
         campo.foco = true;
         ChatsCliente.pedirPagina(chat, Long.MAX_VALUE);
@@ -256,16 +366,28 @@ public class VistaChat extends Vista {
             }
             for (Burbuja b : bs) {
                 if (y + b.alto >= ARRIBA && y <= ARRIBA + alto) b.dibujar(g, y);
+                else b.y = -10000;
                 y += b.alto + HUECO;
             }
         });
 
         // abajo: la caja para escribir, o por qué no se puede
         Ui.rect(g, 0, yCaja() - 3, W, 1, Ui.LINEA);
-        if (r.activo()) {
+        if (r.activo() && NotasVozCliente.grabando(chat)) {
+            // grabando una nota: el punto rojo, el tiempo y lo fuerte que llega; tocar la caja la tira, el botón la manda
+            Ui.redondo(g, 4, yCaja(), W - 8 - 20, CAJA, 6, Ui.TARJETA);
+            Ui.circulo(g, 12, yCaja() + CAJA / 2, 3, (net.minecraft.Util.getMillis() / 500) % 2 == 0 ? Ui.ROJO : 0xFF8A2A2A);
+            Ui.texto(g, com.miscelanea.client.movil.fotos.VideosCliente.tiempo((int) MicroCliente.ms()), 19, yCaja() + 4, Ui.TEXTO);
+            int nivel = (int) (MicroCliente.nivel() * 22);
+            Ui.rect(g, 46, yCaja() + CAJA / 2 - 1, 22, 2, Ui.LINEA);
+            Ui.rect(g, 46, yCaja() + CAJA / 2 - 1, nivel, 2, Ui.ACENTO);
+            Ui.mini(g, Ui.cortarMini(I18n.get("movil.miscelanea.chats.voz.tirar"), W - 8 - 20 - 74), 72, yCaja() + 6, Ui.TEXTO2);
+            Ui.boton(g, W - 13, yCaja() + CAJA / 2, 8, Ui.ROJO, Ui.G_ENVIAR, Ui.BLANCO);
+        } else if (r.activo()) {
             campo.dibujar(g, 4, yCaja(), W - 8 - 20, CAJA);
-            Ui.boton(g, W - 13, yCaja() + CAJA / 2, 8, campo.texto().isBlank() ? Ui.LINEA : Ui.ACENTO, Ui.G_ENVIAR,
-                    campo.texto().isBlank() ? Ui.TEXTO2 : Ui.BLANCO);
+            boolean micro = campo.texto().isBlank() && NotasVozCliente.sePuede();
+            Ui.boton(g, W - 13, yCaja() + CAJA / 2, 8, micro ? Ui.ACENTO : campo.texto().isBlank() ? Ui.LINEA : Ui.ACENTO, micro ? G_MICRO : Ui.G_ENVIAR,
+                    micro || !campo.texto().isBlank() ? Ui.BLANCO : Ui.TEXTO2);
         } else {
             Ui.redondo(g, 4, yCaja(), W - 8, CAJA, 6, Ui.TARJETA);
             Ui.centrado(g, Ui.cortar(I18n.get("movil.miscelanea.chats.sin_movil", r.nombre()), W - 18), W / 2, yCaja() + 4, Ui.TEXTO2);
@@ -297,6 +419,18 @@ public class VistaChat extends Vista {
         Resumen r = resumen();
         if (r == null) return false;
         if (lista.dentro(mx, my)) {
+            for (Burbuja b : burbujas.values()) {
+                if (b.tocaVoz(mx, my) && ChatsCliente.conversacion(chat).mensajes.containsKey(b.m.n())) {
+                    Ui.clic();
+                    NotasVozCliente.alternar(chat, b.voz);
+                    return true;
+                }
+                if (!b.tocaFoto(mx, my) || !ChatsCliente.conversacion(chat).mensajes.containsKey(b.m.n())) continue;
+                Ui.clic();
+                int w = b.m.adjunto().getInt("ancho"), h = b.m.adjunto().getInt("alto");
+                movil.abrir(new VistaFoto(b.foto, w, h, b.m.cuando(), false, b.mia ? I18n.get("movil.miscelanea.chats.tu") : b.m.nombre(), b.duracion));
+                return true;
+            }
             if (ChatsCliente.conversacion(chat).hayMas && Ui.dentro(mx, my, W / 2 - 46, lista.origenY() + HUECO, 92, 12)) {
                 Ui.clic();
                 pedirAnteriores();
@@ -304,9 +438,26 @@ public class VistaChat extends Vista {
             return true;
         }
         if (!r.activo()) return false;
+        if (NotasVozCliente.grabando(chat)) {
+            // grabando: el botón la manda y la caja la tira
+            if (Ui.enCirculo(mx, my, W - 13, yCaja() + CAJA / 2, 9)) {
+                Ui.clic();
+                NotasVozCliente.terminar(true);
+                bajar = true;
+                return true;
+            }
+            if (Ui.dentro(mx, my, 0, yCaja() - 2, W - 22, CAJA + 4)) {
+                Ui.clic();
+                NotasVozCliente.terminar(false);
+                return true;
+            }
+            return false;
+        }
         if (Ui.enCirculo(mx, my, W - 13, yCaja() + CAJA / 2, 9)) {
             Ui.clic();
-            enviar();
+            // sin texto, el micro: empieza una nota de voz
+            if (campo.texto().isBlank() && NotasVozCliente.sePuede()) NotasVozCliente.empezar(chat);
+            else enviar();
             campo.foco = true;
             return true;
         }

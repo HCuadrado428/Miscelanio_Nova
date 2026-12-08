@@ -7,7 +7,13 @@ import com.miscelanea.movil.apps.Ajustes;
 import com.miscelanea.movil.apps.Reloj;
 import com.miscelanea.movil.chats.Agenda;
 import com.miscelanea.movil.chats.Chats;
+import com.miscelanea.movil.camaras.AppCamaras;
 import com.miscelanea.movil.datos.DatosMovil;
+import com.miscelanea.movil.fotos.Fotos;
+import com.miscelanea.movil.mapa.Mapa;
+import com.miscelanea.movil.minegram.Minegram;
+import com.miscelanea.movil.red.Subidas;
+import com.miscelanea.movil.voz.NotasVoz;
 import com.miscelanea.movil.linterna.Linterna;
 import com.miscelanea.movil.red.MovilRed;
 import net.minecraft.network.FriendlyByteBuf;
@@ -28,8 +34,8 @@ import java.util.function.Consumer;
  * El móvil (traído de Nova 3): una base con apps enchufables ({@link Apps}) y lo que se manda a cada jugador al
  * entrar. El objeto, su receta de tinte y sus sonidos están en {@link MovilRegistro}.
  *
- * <p>El móvil de antes ({@code movil.viejo}) sigue dando la cámara, las fotos, Minegram, el mapa y las llamadas hasta
- * que lleguen las ramas que las sustituyen: sus apps salen en la pantalla de inicio nueva como apps más.
+ * <p>El móvil de antes ({@code movil.viejo}) sigue dando las llamadas hasta que llegue la rama que las sustituye: su app
+ * sale en la pantalla de inicio nueva como una app más.
  */
 @Mod.EventBusSubscriber(modid = Miscelanea.MOD_ID)
 public final class Movil {
@@ -56,7 +62,8 @@ public final class Movil {
      * llamarlo antes de construir la configuración, para que cada app tenga su interruptor.
      */
     public static void cargarApps() {
-        List.of(Chats.APP, Agenda.APP, Banco.APP, Reloj.APP, Linterna.APP, Ajustes.APP);
+        List.of(Chats.APP, Agenda.APP, Banco.APP, Reloj.APP, Linterna.APP, Ajustes.APP, Fotos.CAMARA, Fotos.APP, Minegram.APP, Mapa.APP,
+                AppCamaras.APP);
         com.miscelanea.movil.viejo.AppsViejas.cargar();
     }
 
@@ -68,6 +75,11 @@ public final class Movil {
         Chats.definir(b);
         Banco.definir(b);
         Cajero.definir(b);
+        Subidas.definir(b);
+        Fotos.definir(b);
+        NotasVoz.definir(b);
+        Minegram.definir(b);
+        Mapa.definir(b);
     }
 
     /** Lo que atiende cada app (lo llama {@link MovilRegistro#registrar}). */
@@ -81,6 +93,11 @@ public final class Movil {
         Chats.registrar();
         Banco.registrar();
         Caras.registrar();
+        Fotos.registrar();
+        NotasVoz.registrar();
+        Minegram.registrar();
+        Mapa.registrar();
+        com.miscelanea.movil.marco.Marcos.registrar();
     }
 
     /** Si el jugador lleva un móvil encima: en el inventario o en la mano secundaria. */
