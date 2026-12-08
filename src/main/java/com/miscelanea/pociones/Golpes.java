@@ -46,6 +46,8 @@ public final class Golpes {
     public static final int ESPERA_PISOTON = 40;
     /** Contra un jugador, lo que se empuja de más (gigante y sed de sangre juntos) tiene este tope. */
     public static final double EMPUJE_MAX_JUGADOR = 0.8D;
+    /** Lo que pega como poco un puñetazo sediento (como en Miscelánea). */
+    public static final float DANO_PUNO = 50.0F;
     /** Lo que suma la sed de sangre al ataque por cada nivel (el modificador del efecto). */
     public static final double ATAQUE_SED = 15.0D;
 

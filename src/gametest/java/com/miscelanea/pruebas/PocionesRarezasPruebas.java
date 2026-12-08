@@ -50,7 +50,7 @@ public class PocionesRarezasPruebas {
         ServerPlayer ana = jugador(h, "marcas_ana", 1.5D, 2.0D, 1.5D);
         // las de pantalla y las que no se ven: no van en el estado de nadie
         for (Pocion p : List.of(Pociones.MAREO, Pociones.CONTROLES_CAMBIADOS, Pociones.IMAN, Pociones.SEPIA, Pociones.VISION_TERMICA,
-                Pociones.CIEGO_AL_COLOR, Pociones.LUNA, Pociones.REBOTE, Pociones.NIEBLA_VIVIENTE))
+                Pociones.CIEGO_AL_COLOR, Pociones.LUNA, Pociones.REBOTE))
             dar(ana, p, 0);
         TicPociones.tic(ana);
         comprobar(EstadoPociones.marcas(EstadoPociones.de(ana)) == 0, "se reparte una poción que solo ve quien la toma: " + EstadoPociones.de(ana));

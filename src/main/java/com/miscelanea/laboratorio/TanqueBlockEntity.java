@@ -191,6 +191,16 @@ public class TanqueBlockEntity extends AparatoBlockEntity implements ConsolaLab 
         }
     }
 
+    /** Lo que le pone el tanque cada segundo a quien está dentro, según el nivel. */
+    public static void efectosDelSegundo(LivingEntity v, int nivel) {
+        v.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 60, 0, false, false, false));
+        v.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 80, 0, false, false, false));
+        if (nivel >= 1) {
+            v.addEffect(new MobEffectInstance(EfectosRegistro.MIEDO.get(), 60, nivel - 1, false, false, true));
+            v.addEffect(new MobEffectInstance(com.miscelanea.pociones.Pociones.FANTASMA.efecto(), 60, 0, false, false, true));
+        }
+    }
+
     private static final SoundEvent[] RUIDOS = {SoundEvents.ZOMBIE_AMBIENT, SoundEvents.WARDEN_HEARTBEAT, SoundEvents.ENDERMAN_STARE,
             SoundEvents.WOODEN_DOOR_OPEN, SoundEvents.CREEPER_PRIMED, SoundEvents.ZOMBIE_STEP, SoundEvents.PHANTOM_AMBIENT};
 
@@ -198,14 +208,7 @@ public class TanqueBlockEntity extends AparatoBlockEntity implements ConsolaLab 
     protected void tickVictima(ServerLevel sl, LivingEntity v) {
         if (!encendido) return;
         tiempo++;
-        if (v.tickCount % 20 == 0) {
-            v.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 60, 0, false, false, false));
-            v.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 80, 0, false, false, false));
-            if (nivel >= 1) {
-                v.addEffect(new MobEffectInstance(EfectosRegistro.MIEDO.get(), 60, nivel - 1, false, false, true));
-                v.addEffect(new MobEffectInstance(com.miscelanea.pociones.Pociones.FANTASMA.efecto(), 60, 0, false, false, true));
-            }
-        }
+        if (v.tickCount % 20 == 0) efectosDelSegundo(v, nivel);
         // ruidos que no están (solo los oye el sujeto)
         if (--proximoRuido <= 0) {
             ruidos++;

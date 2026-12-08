@@ -83,6 +83,55 @@ final class PocionesComun {
         }
     }
 
+    /**
+     * Un jugador que se muere de verdad (el de mentira de Forge no: su {@code die} no hace nada). No es de mentira: una
+     * conexión que no manda nada y sin estadísticas.
+     */
+    static final class Mortal extends ServerPlayer {
+        Mortal(ServerLevel mundo, GameProfile perfil) {
+            super(mundo.getServer(), mundo, perfil);
+            this.connection = new SinRed(mundo.getServer(), this);
+        }
+
+        @Override
+        public void displayClientMessage(net.minecraft.network.chat.Component texto, boolean barra) {
+        }
+
+        @Override
+        public void awardStat(net.minecraft.stats.Stat<?> estadistica, int cuanto) {
+        }
+
+        @Override
+        public void resetStat(net.minecraft.stats.Stat<?> estadistica) {
+        }
+
+        @Override
+        public boolean canHarmPlayer(net.minecraft.world.entity.player.Player otro) {
+            return getServer() != null && getServer().isPvpAllowed();
+        }
+    }
+
+    /** Una conexión que no manda nada. */
+    static final class SinRed extends net.minecraft.server.network.ServerGamePacketListenerImpl {
+        SinRed(MinecraftServer servidor, ServerPlayer jugador) {
+            super(servidor, new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.CLIENTBOUND), jugador);
+        }
+
+        @Override
+        public void send(net.minecraft.network.protocol.Packet<?> paquete) {
+        }
+
+        @Override
+        public void send(net.minecraft.network.protocol.Packet<?> paquete, @javax.annotation.Nullable net.minecraft.network.PacketSendListener oyente) {
+        }
+    }
+
+    static Mortal mortal(GameTestHelper h, String nombre, double x, double y, double z) {
+        Mortal j = new Mortal(h.getLevel(), perfil("m_" + nombre));
+        preparar(h, j, x, y, z);
+        return j;
+    }
+
     static ServerPlayer vulnerable(GameTestHelper h, String nombre, double x, double y, double z) {
         ServerPlayer j = new Vulnerable(h.getLevel(), perfil("v_" + nombre));
         preparar(h, j, x, y, z);

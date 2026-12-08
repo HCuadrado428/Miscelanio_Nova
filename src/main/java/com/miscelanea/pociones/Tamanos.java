@@ -93,6 +93,11 @@ public final class Tamanos {
         return pehkui ? TamanoPehkui.actual(e) : 1.0F;
     }
 
+    /** Pone esa escala de la poción en Pehkui (para corregirla; y en las pruebas). */
+    public static void ponerPehkui(Entity e, float escala) {
+        if (pehkui) TamanoPehkui.fijar(e, escala);
+    }
+
     /** Por dónde va ahora la escala. */
     public static Modo modo() {
         if (forzado != null) return forzado;

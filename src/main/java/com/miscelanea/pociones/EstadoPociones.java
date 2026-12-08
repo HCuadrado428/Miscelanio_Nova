@@ -49,6 +49,11 @@ public final class EstadoPociones {
         }
     }
 
+    /** Si ese estado dice que el tamaño va por Pehkui (lo decide el servidor al arrancar). */
+    public static boolean conPehkui(int estado) {
+        return false;
+    }
+
     public static int pasos(int estado) {
         return (byte) (estado & 0xFF);
     }
