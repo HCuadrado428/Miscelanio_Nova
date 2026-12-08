@@ -771,7 +771,7 @@ public class Admins2Pruebas {
         comprobar(ConfigServidor.texto("eventos.pinata.chuches").equals(Pinata.CHUCHES_BASE), "la configuración no trae la lista");
         comprobar(ConfigDePrueba.fijar("eventos.pinata.chuches", "minecraft:cookie") && ConfigServidor.texto("eventos.pinata.chuches").equals("minecraft:cookie"),
                 "no se puede cambiar una opción de texto");
-        comprobar(!ConfigDePrueba.fijar("eventos.pinata.chuches", "x".repeat(Config.MAX_TEXTO + 1)), "admite un texto larguísimo");
+        comprobar(!ConfigDePrueba.fijar("eventos.pinata.chuches", "x".repeat(ConfigServidor.MAX_TEXTO + 1)), "admite un texto larguísimo");
         ConfigDePrueba.fijar("eventos.pinata.chuches", Pinata.CHUCHES_BASE);
         h.succeed();
     }
@@ -1283,13 +1283,13 @@ public class Admins2Pruebas {
             m.envios.clear();
             comprobar(!PanelRed.despachar(op, Panel.RANGOS, "creativo", buf(b -> b.writeUtf(r.id())))
                     && "panel.miscelanea.creativo.error.datos".equals(respuestaCreativo(m, op, r.id())), "con datos cortados contesta: " + respuestaCreativo(m, op, r.id()));
-            // un paquete demasiado grande: no se llega ni a leer, pero se contesta
+            // un paquete demasiado grande: el canal lo tira sin leerlo (en Miscelánea cabe de sobra lo que manda un panel de verdad)
             m.envios.clear();
-            comprobar(!PanelRed.despachar(op, Panel.RANGOS, "creativo", buf(b -> b.writeBytes(new byte[PanelRed.MAX_BYTES + 1])))
-                    && "panel.miscelanea.creativo.error.grande".equals(respuestaCreativo(m, op, "")), "con un paquete enorme contesta: " + respuestaCreativo(m, op, ""));
+            comprobar(!PanelRed.despachar(op, Panel.RANGOS, "creativo", buf(b -> b.writeBytes(new byte[com.miscelanea.base.Canal.MAX_BYTES + 1]))),
+                    "acepta un paquete enorme");
             // a quien no puede tocar los rangos no se le contesta nada
             m.envios.clear();
-            comprobar(!PanelRed.despachar(curioso, Panel.RANGOS, "creativo", buf(b -> b.writeBytes(new byte[PanelRed.MAX_BYTES + 1])))
+            comprobar(!PanelRed.despachar(curioso, Panel.RANGOS, "creativo", buf(b -> b.writeBytes(new byte[com.miscelanea.base.Canal.MAX_BYTES + 1])))
                     && !PanelRed.despachar(curioso, Panel.RANGOS, "creativo", buf(b -> b.writeUtf(r.id()))) && m.envios.isEmpty(), "contesta a quien no puede usar la sección");
             comprobar(guardado.equals(d.rango(r.id()).creativo()), "un guardado que no vale cambia el límite que había");
         });

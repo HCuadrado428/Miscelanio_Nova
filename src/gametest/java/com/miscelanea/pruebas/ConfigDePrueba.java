@@ -46,8 +46,8 @@ public final class ConfigDePrueba {
                 return false;
             }
         } else valor = texto;
-        ForgeConfigSpec.ValueSpec spec = ConfigServidor.SPEC.getRaw(v.getPath());
-        if (spec == null || !spec.test(valor)) return false;
+        Object raw = ConfigServidor.SPEC.getRaw((java.util.List<String>) v.getPath());
+        if (!(raw instanceof ForgeConfigSpec.ValueSpec spec) || !spec.test(valor)) return false;
         v.set(valor);
         return true;
     }
