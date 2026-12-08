@@ -32,6 +32,18 @@ public final class Peluches {
         return "peluche_" + nombre;
     }
 
+    /** Si eso es un peluche de persona. */
+    public static boolean esPeluche(net.minecraft.world.item.ItemStack st) {
+        return !st.isEmpty() && st.getItem() instanceof PeluchePersonaItem;
+    }
+
+    /** Si el jugador lleva algún peluche encima: en el inventario o en la cabeza. */
+    public static boolean llevaPeluche(net.minecraft.world.entity.player.Player j) {
+        for (net.minecraft.world.item.ItemStack st : j.getInventory().items)
+            if (esPeluche(st)) return true;
+        return esPeluche(j.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD));
+    }
+
     /** Uno al azar, para cuando la máquina de garra suelta un peluche de persona. */
     public static RegistryObject<Item> alAzar(net.minecraft.util.RandomSource r) {
         String n = NOMBRES[r.nextInt(NOMBRES.length)];

@@ -1,0 +1,196 @@
+# Ramas nova-* (lo que viene de Nova 3): compila, pasa las GameTests, arranca un servidor y abre el juego de verdad
+# sin monitor recorriendo los pasos de client/prueba/Pasos. NO publica nada en Releases: el jar, las capturas y el
+# registro quedan en la rama prueba-<rama> (y el jar también como artefacto).
+name: Nova
+
+on:
+  push:
+    branches: ['nova-*']
+  workflow_dispatch:
+
+concurrency:
+  group: nova-${{ github.ref_name }}
+  cancel-in-progress: true
+
+env:
+  MC: 1.20.1
+
+jobs:
+  compilar:
+    name: Compilar
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v3
+      - name: Compilar
+        run: |
+          chmod +x gradlew
+          # la descarga de Gradle a veces falla (504): se reintenta antes de compilar
+          for i in 1 2 3 4 5 6; do ./gradlew --version >/dev/null 2>&1 && break; echo "Gradle no se ha podido descargar (intento $i), reintento en 30 s"; sleep 30; done
+          set -o pipefail
+          ./gradlew build --no-daemon --stacktrace 2>&1 | tee build.log
+      - name: Bajar las dependencias para jugar
+        run: |
+          mkdir -p mods opcionales
+          cp build/libs/miscelanea-*.jar mods/
+          bajar() {  # bajar <slug> <carpeta>: la última versión para Forge 1.20.1 en Modrinth
+            url=$(curl -sf "https://api.modrinth.com/v2/project/$1/version?loaders=%5B%22forge%22%5D&game_versions=%5B%22${MC}%22%5D" \
+                  | jq -r '(([.[] | select(.version_type=="release")] + .)[0].files // []) | ((map(select(.primary))[0] // .[0]).url // "null")' || true)
+            if [ -n "$url" ] && [ "$url" != "null" ]; then curl -sfL -o "$2/$1.jar" "$url" && echo "$1: $url"; else echo "::warning::No encuentro $1 en Modrinth"; fi
+          }
+          bajar geckolib mods
+          bajar playeranimator mods
+          bajar simple-voice-chat opcionales
+          ls -la mods opcionales
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mods
+          path: |
+            mods
+            opcionales
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: registro-compilacion
+          path: build.log
+
+  gametests:
+    name: GameTests
+    needs: compilar
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v3
+      - name: Pasar las GameTests
+        run: |
+          chmod +x gradlew
+          for i in 1 2 3 4 5 6; do ./gradlew --version >/dev/null 2>&1 && break; echo "Gradle no se ha podido descargar (intento $i), reintento en 30 s"; sleep 30; done
+          set -o pipefail
+          ./gradlew runGameTestServer --no-daemon --stacktrace 2>&1 | tee gametests.log
+      - name: Resumen de las GameTests
+        if: always()
+        run: |
+          grep -E 'required tests|tests? (passed|failed)|failed!|GameTestAssert|Exception' gametests.log | grep -v -E 'at (java|net|com\.mojang|cpw|org)\.' | head -80 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: registro-gametests
+          path: gametests.log
+
+  servidor:
+    name: Arrancar un servidor
+    needs: compilar
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      FORGE: 47.3.0
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: actions/download-artifact@v4
+        with:
+          name: mods
+      - name: Instalar Forge (servidor)
+        run: |
+          curl -sfL -o instalador.jar "https://maven.minecraftforge.net/net/minecraftforge/forge/${MC}-${FORGE}/forge-${MC}-${FORGE}-installer.jar"
+          java -jar instalador.jar --installServer srv > instalar.log 2>&1 || (tail -40 instalar.log; exit 1)
+          cd srv
+          echo eula=true > eula.txt
+          printf 'online-mode=false\nlevel-type=minecraft\\:flat\nspawn-npcs=false\nview-distance=4\nsimulation-distance=4\n' > server.properties
+          mkdir -p mods && cp ../mods/*.jar ../opcionales/*.jar mods/ 2>/dev/null || true
+          ls mods
+      - name: Arrancar y parar el servidor
+        run: |
+          cd srv
+          mkfifo entrada
+          (tail -f entrada | timeout 600 ./run.sh nogui > servidor.log 2>&1; echo "salida $?" > salida.txt) &
+          exec 3>entrada
+          for i in $(seq 1 540); do
+            if grep -q 'Done (' servidor.log; then echo "Arrancado en ${i}s"; break; fi
+            if [ -f salida.txt ]; then echo "El servidor se ha parado solo"; break; fi
+            sleep 1
+          done
+          sleep 15
+          echo stop >&3
+          for i in $(seq 1 90); do grep -q 'All dimensions are saved' servidor.log && break; sleep 1; done
+          grep -q 'All dimensions are saved' servidor.log && echo "Parado bien" || echo "::warning::El servidor no terminó de pararse"
+          if grep -E '(ERROR|FATAL).*' servidor.log | grep -i -q 'miscelanea'; then echo "::error::Errores de Miscelánea en el servidor"; grep -E '(ERROR|FATAL)' servidor.log | grep -i miscelanea; exit 1; fi
+          if ! grep -q 'Done (' servidor.log; then echo "::error::El servidor no llegó a arrancar"; tail -80 servidor.log; exit 1; fi
+          if ls crash-reports/*.txt >/dev/null 2>&1; then echo "::error::Hay informe de crash"; cat crash-reports/*.txt | head -120; exit 1; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: servidor
+          path: |
+            srv/servidor.log
+            srv/crash-reports/
+
+  # Abre el juego de verdad sin monitor (Xvfb + gráficos por software) con MC-Runtime-Test, que crea un mundo; dentro,
+  # client/prueba/PruebaCI recorre los pasos de cada sistema sacando capturas (solo con -Dmiscelanea.prueba.nova=true).
+  cliente:
+    name: Probar en el juego
+    needs: compilar
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    env:
+      RAMA: prueba-${{ github.ref_name }}
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: actions/download-artifact@v4
+        with:
+          name: mods
+      - name: Poner los mods
+        run: |
+          mkdir -p run/mods
+          cp mods/*.jar opcionales/*.jar run/mods/ 2>/dev/null || true
+          ls run/mods
+          # en castellano, como se juega, y con una ventana algo mayor para que las capturas se lean bien
+          printf 'lang:es_es\noverrideWidth:1280\noverrideHeight:720\n' > run/options.txt
+      - name: Abrir el juego y recorrer los pasos
+        uses: headlesshq/mc-runtime-test@5.0.0
+        with:
+          mc: ${{ env.MC }}
+          modloader: forge
+          regex: .*forge.*
+          mc-runtime-test: forge
+          java: 17
+          headlessmc-command: --jvm "-Djava.awt.headless=true -Dmiscelanea.prueba.nova=true -Xmx3G"
+      - name: Guardar capturas, registro y jar en la rama de pruebas
+        if: always()
+        run: |
+          mkdir -p /tmp/sal
+          cp -r run/screenshots /tmp/sal/ 2>/dev/null || true
+          cp run/prueba_nova.txt /tmp/sal/ 2>/dev/null || true
+          cp run/logs/latest.log /tmp/sal/ 2>/dev/null || true
+          # el jar del mod, para poder bajarlo con git (los artefactos no siempre se pueden descargar)
+          cp mods/miscelanea-*.jar /tmp/sal/ 2>/dev/null || true
+          cp -r run/crash-reports /tmp/sal/ 2>/dev/null || true
+          echo "${{ github.sha }}" > /tmp/sal/commit.txt
+          cd /tmp/sal && git init -q && git checkout -q -b "$RAMA"
+          git config user.name "github-actions" && git config user.email "github-actions@users.noreply.github.com"
+          git add -A && git commit -qm "Prueba en el juego de ${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" "$RAMA"
+      - name: Resumen
+        if: always()
+        run: |
+          cat run/prueba_nova.txt 2>/dev/null || echo "No hay resumen (la prueba no llegó al final)"
+          ls run/screenshots 2>/dev/null || true
+          grep -n -E 'PruebaCI|miscelanea.*(ERROR|Exception)' run/logs/latest.log 2>/dev/null | head -60 || true
+          grep -q '^TODO BIEN$' run/prueba_nova.txt

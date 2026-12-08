@@ -14,6 +14,19 @@ base {
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 
+// GameTests: van aparte (src/gametest) y no entran en el jar. Ven todo lo del mod y sus dependencias.
+sourceSets {
+    gametest {
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
+}
+configurations {
+    gametestImplementation.extendsFrom implementation
+    gametestCompileOnly.extendsFrom compileOnly
+    gametestRuntimeOnly.extendsFrom runtimeOnly
+}
+
 minecraft {
     mappings channel: mapping_channel, version: mapping_version
     // accesos a clases internas del dibujado (cámaras de vigilancia)
@@ -31,6 +44,7 @@ minecraft {
             mods {
                 "${mod_id}" {
                     source sourceSets.main
+                    source sourceSets.gametest
                 }
             }
         }
@@ -42,6 +56,12 @@ minecraft {
         server {
             property 'forge.enabledGameTestNamespaces', mod_id
             args '--nogui'
+        }
+
+        // ./gradlew runGameTestServer: arranca un servidor, pasa todas las GameTests de src/gametest y se cierra
+        // (sale con tantos errores como pruebas obligatorias fallen)
+        gameTestServer {
+            property 'forge.enabledGameTestNamespaces', mod_id
         }
     }
 }
