@@ -239,3 +239,31 @@ en `miscelanea_movil_nova.dat`, `client.movil.MovilScreen`/`Vista`/`AppsCliente`
   podido ver el jar de OmegaChips: es de código cerrado y no hay red a Modrinth desde la nube).
 - **Grupos:** quien entra lee el historial de antes de entrar (decisión, `DatosChats.meter`).
 - `ConfigServidor.fijar` solo con la marca de pruebas (`forge.enabledGameTestNamespaces` con `miscelanea`).
+
+## Lo que deja `nova-movil-3` (para `nova-panel-2`)
+Hecho: la app Teléfono de Nova 3 (`movil.llamadas.*`: `Llamadas`, `Llamada`, `EstadoLlamada`, `Cara`, `Voz`, `Jpeg`,
+`TopeBytes`; `client.movil.llamadas.*`) con todos los arreglos de su revisión (expulsar del grupo corta, vanish, spam,
+HUD fuera del primer fotograma, canal atascado, fps y tamaño según el presupuesto). La voz va por el plugin de SVC que ya
+había (`movil.voz.MovilVozPlugin`, que ahora consulta `llamadas.Voz`; `MovilVoz` se queda solo con el códec para notas de
+voz, vídeos y la mesa de DJ).
+
+- **Ganchos para la moderación** (`Llamadas`): `puedeUsar` (puede estar en una llamada; el repaso de cada segundo saca a
+  quien deja de poder), `puedeLlamar` (puede EMPEZAR una; si no, `FIN_NO_PUEDES`), `permisoLlamar` (regla por pareja) y
+  `apunte` (quién llamó a quién y cuánto duró). Además `puedeEstar` ya mira `MovilRed.CANAL.bloqueado` y `MovilRed.retenido`.
+- **Se conserva de Miscelánea:** el tono por contacto y el modo silencio de Ajustes (`Llamadas.tonoPara`; suena con
+  `playNotifySound`, solo para quien recibe), la cobertura (`movil.llamadas.sin_limite`/`distancia`/`entre_dimensiones`,
+  de fábrica sin límite, `FIN_SIN_COBERTURA`), el interruptor de las videollamadas (`movil.llamadas.video`, el cliente lo
+  sabe por `llamadas/config`), los logros `llamada`, `videollamada` y `sin_cobertura`, los botones de llamar y
+  videollamada de la ficha de un contacto, el móvil que se abre en la llamada en marcha y las caras de CPM (avatar de la
+  llamada y, en la videollamada delantera de alguien que no está cargado, la cara de su modelo en vez del maniquí).
+- **La pose de mirar el móvil** pasa al canal nuevo: `movil.PoseMovil` (grupo `pose`, a quien ve al jugador) +
+  `client.movil.PoseMovilCliente`, `AnimMovil` y `MovilManoLayer` (fuera de `viejo`).
+- **Borrado:** `movil.viejo` y `client.movil.viejo` enteros (canal `miscelanea:movil`, `MovilServidor`, `AppsViejas`,
+  `PuenteViejo`, `MovilDatos`, las llamadas viejas), `MovilConfig` (sus opciones pasan solas, ver `ConfigViejaMovil`) y
+  `MovilViejoPruebas` (lo que no era del canal viejo sigue en `MovilAntesPruebas`). De `MovilCaptura` solo quedaba en uso
+  `shaders`, `descargar` y `decodificar`: están en `client.base.ImagenesGl`. Las claves de idioma del móvil viejo se dejan.
+- **Datos:** el registro de llamadas viejo (`perfiles[].llamadas`) se trae una vez al historial nuevo
+  (`ImportarHistorial`, marca `general.llamadas.importado` en `miscelanea_movil_nova.dat`); el archivo viejo no se toca.
+- **No se trae (pregunta al dueño):** el número oculto (#31#) y su logro `numero_oculto` (queda sin forma de conseguirse),
+  la llamada en espera (en Nova da «ocupado») y el botón de manos libres (guardar el móvil ya deja la llamada en marcha).
+  Los números y el teclado se fueron con P1.
