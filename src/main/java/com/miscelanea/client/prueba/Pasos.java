@@ -40,6 +40,8 @@ final class Pasos {
         peluches();
         PasosMovil.definir();
         PasosPanel.definir();
+        PasosPociones.definir();
+        PasosJunta.definir();
     }
 
     /** El origen del escenario: el bloque donde está de pie el jugador. */

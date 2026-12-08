@@ -45,7 +45,6 @@ public final class EfectosClienteMod {
         e.registerAboveAll("efectos_miedo_encima", MiedoCliente::hudEncima);
         e.registerAboveAll("efectos_collar", CollarCliente::hud);
         // el icono del fantasma latiendo (solo para quien lo lleva)
-        e.registerAboveAll("efectos_fantasma", FantasmaCliente::hud);
     }
 
     @SubscribeEvent

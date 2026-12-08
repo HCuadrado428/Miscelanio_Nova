@@ -1,7 +1,8 @@
 package com.miscelanea.client.pociones;
 
 import com.miscelanea.Miscelanea;
-import com.miscelanea.pociones.PocionesRegistro;
+import com.miscelanea.pociones.EstadoPociones;
+import com.miscelanea.pociones.Pociones;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -26,24 +27,27 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 /**
- * Niebla viviente (Silent Hill) en el cliente: una niebla espesa y cenicienta que te sigue (empieza a 2 bloques y
- * lo tapa todo a 6), ceniza cayendo, una sirena antiaérea lejana en bucle y grano en la imagen. A los demás
- * jugadores, cuando están a menos de 12 bloques de alguien con niebla, la niebla también se les cierra (sin sirena).
- * Que no veas a los mobs es cosa de la niebla; que ellos no te vean, del servidor.
+ * Niebla viviente (Silent Hill) en el cliente, la de Miscelánea: una niebla espesa gris ceniza que te sigue (empieza a 2
+ * bloques y lo tapa todo a 6), ceniza cayendo, una sirena lejana en bucle y grano en la imagen. A los demás jugadores, a
+ * menos de {@link #CONTAGIO} bloques de alguien con niebla, la niebla también se les cierra (sin sirena), más cuanto más
+ * cerca. Quién contagia lo dice el servidor con la marca del estado (solo un jugador, con PvP y sin vanish); aquí,
+ * además, nunca quien está en vanish para este cliente. Que no veas a los mobs es cosa de la niebla; que ellos no te
+ * vean de lejos, del servidor.
  */
 @Mod.EventBusSubscriber(modid = Miscelanea.MOD_ID, value = Dist.CLIENT)
 public final class NieblaCliente {
+
     private NieblaCliente() {}
 
     private static final ResourceLocation GRANO = new ResourceLocation(Miscelanea.MOD_ID, "textures/pociones/grano.png");
-    private static final float CERCA = 2F, LEJOS = 6F, CONTAGIO = 12F;
-    /** 0..1: cuánto se cierra la niebla (1 = la llevas tú); se suaviza entre ticks. */
+    public static final float CERCA = 2.0F, LEJOS = 6.0F, CONTAGIO = 12.0F;
+    /** 0..1: cuánto se cierra la niebla (1 = la llevas tú); se suaviza entre tics. */
     private static float k, kAntes;
     private static Sirena sirena;
 
     private static final class Sirena extends AbstractTickableSoundInstance {
         Sirena() {
-            super(PocionesRegistro.SIRENA.get(), SoundSource.AMBIENT, RandomSource.create());
+            super(Pociones.SIRENA.get(), SoundSource.AMBIENT, RandomSource.create());
             this.looping = true;
             this.delay = 0;
             this.relative = true;
@@ -53,36 +57,48 @@ public final class NieblaCliente {
 
         @Override
         public void tick() {
-            LocalPlayer p = Minecraft.getInstance().player;
-            if (p == null || !p.hasEffect(PocionesRegistro.NIEBLA_VIVIENTE.get())) stop();
+            if (!propia()) stop();
         }
     }
 
+    /** Si la lleva uno mismo. */
+    public static boolean propia() {
+        LocalPlayer p = Minecraft.getInstance().player;
+        return p != null && p.hasEffect(Pociones.NIEBLA_VIVIENTE.efecto());
+    }
+
+    /** Lo que se cierra la niebla por los de alrededor (0 nada, 1 pegado a uno). */
+    public static float contagio(LocalPlayer p, ClientLevel l) {
+        float c = 0.0F;
+        for (Player o : l.players()) {
+            if (o == p || !EstadoPociones.tiene(o, Pociones.NIEBLA_VIVIENTE) || VistaPociones.ocultaPorVanish.test(o)) continue;
+            float d = o.distanceTo(p);
+            if (d < CONTAGIO) c = Math.max(c, 1.0F - d / CONTAGIO);
+        }
+        return c;
+    }
+
+    /** Cuánto se cierra ahora (para la prueba en el juego). */
+    public static float fuerzaAhora() {
+        return k;
+    }
+
     @SubscribeEvent
-    public static void tick(TickEvent.ClientTickEvent e) {
+    public static void tic(TickEvent.ClientTickEvent e) {
         if (e.phase != TickEvent.Phase.END) return;
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer p = mc.player;
         ClientLevel l = mc.level;
         kAntes = k;
         if (p == null || l == null) {
-            k = 0;
+            k = 0.0F;
             return;
         }
-        boolean propia = p.hasEffect(PocionesRegistro.NIEBLA_VIVIENTE.get());
-        float objetivo = 0;
-        if (propia) objetivo = 1;
-        else {
-            for (Player o : l.players()) {
-                if (o == p || !Estados.niebla(o)) continue;
-                float d = o.distanceTo(p);
-                if (d < CONTAGIO) objetivo = Math.max(objetivo, 1F - d / CONTAGIO);
-            }
-        }
+        boolean propia = propia();
+        float objetivo = propia ? 1.0F : p.isSpectator() ? 0.0F : contagio(p, l);
         if (mc.isPaused()) objetivo = k;
         k += (objetivo - k) * 0.08F;
-        if (k < 0.002F) k = 0;
-        // sirena
+        if (k < 0.002F) k = 0.0F;
         if (propia && (sirena == null || !mc.getSoundManager().isActive(sirena))) {
             sirena = new Sirena();
             mc.getSoundManager().play(sirena);
@@ -90,17 +106,17 @@ public final class NieblaCliente {
         // ceniza cayendo alrededor (más cuanto más cerrada)
         if (k > 0.05F && !mc.isPaused()) {
             RandomSource r = l.getRandom();
-            int n = Math.round(k * 6);
+            int n = Math.round(k * 6.0F);
             for (int i = 0; i < n; i++) {
-                double x = p.getX() + r.nextGaussian() * 5, y = p.getEyeY() + 1 + r.nextDouble() * 4, z = p.getZ() + r.nextGaussian() * 5;
-                l.addParticle(r.nextInt(4) == 0 ? ParticleTypes.WHITE_ASH : ParticleTypes.ASH, x, y, z, 0, -0.02, 0);
+                double x = p.getX() + r.nextGaussian() * 5.0D, y = p.getEyeY() + 1.0D + r.nextDouble() * 4.0D, z = p.getZ() + r.nextGaussian() * 5.0D;
+                l.addParticle(r.nextInt(4) == 0 ? ParticleTypes.WHITE_ASH : ParticleTypes.ASH, x, y, z, 0.0D, -0.02D, 0.0D);
             }
         }
     }
 
     @SubscribeEvent
     public static void salir(ClientPlayerNetworkEvent.LoggingOut e) {
-        k = kAntes = 0;
+        k = kAntes = 0.0F;
         sirena = null;
     }
 
@@ -108,17 +124,16 @@ public final class NieblaCliente {
         return Mth.lerp(pt, kAntes, k);
     }
 
-    // ------------------------------------------------------------------ la niebla
     @SubscribeEvent
     public static void niebla(ViewportEvent.RenderFog e) {
         float f = fuerza((float) e.getPartialTick());
         if (f < 0.004F || e.getType() != FogType.NONE) return;
         float lejos = e.getFarPlaneDistance(), cerca = e.getNearPlaneDistance();
         boolean cielo = e.getMode() == FogRenderer.FogMode.FOG_SKY;
-        // de la distancia normal a 6 bloques (2 para el cielo), con curva: la mitad del camino ya tapa casi todo
-        float ff = f * f * (3 - 2 * f);
+        // de la distancia normal a 6 bloques (2,4 para el cielo), con curva: la mitad del camino ya tapa casi todo
+        float ff = f * f * (3.0F - 2.0F * f);
         float nl = Mth.lerp(ff, lejos, cielo ? LEJOS * 0.4F : LEJOS);
-        float nc = Mth.lerp(ff, Math.min(cerca, nl), cielo ? 0F : CERCA);
+        float nc = Mth.lerp(ff, Math.min(cerca, nl), cielo ? 0.0F : CERCA);
         e.setFarPlaneDistance(Math.min(lejos, nl));
         e.setNearPlaneDistance(Math.min(nc, nl * 0.9F));
         e.setCanceled(true);
@@ -135,24 +150,22 @@ public final class NieblaCliente {
         e.setBlue(Mth.lerp(kc, e.getBlue(), 0.57F));
     }
 
-    // ------------------------------------------------------------------ grano
+    /** El grano de la imagen y una viñeta gris: los bordes se pierden en la niebla. */
     public static void hud(ForgeGui gui, GuiGraphics g, float pt, int w, int h) {
         float f = fuerza(pt);
         if (f < 0.01F) return;
         Minecraft mc = Minecraft.getInstance();
-        if (mc.options.hideGui) return;
-        RandomSource r = RandomSource.create(mc.level == null ? 0 : mc.level.getGameTime() * 7919L + (long) (pt * 1000));
-        int T = 128;
-        int ox = r.nextInt(T), oy = r.nextInt(T);
+        RandomSource r = RandomSource.create(mc.level == null ? 0L : mc.level.getGameTime() * 7919L + (long) (pt * 1000.0F));
+        int t = 128;
+        int ox = r.nextInt(t), oy = r.nextInt(t);
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
-        RenderSystem.setShaderColor(1F, 1F, 1F, 0.22F * f);
-        for (int y = -T; y < h + T; y += T)
-            for (int x = -T; x < w + T; x += T)
-                g.blit(GRANO, x + ox - T, y + oy - T, 0, 0, T, T, T, T);
-        RenderSystem.setShaderColor(1F, 1F, 1F, 1F);
+        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 0.22F * f);
+        for (int y = -t; y < h + t; y += t)
+            for (int x = -t; x < w + t; x += t)
+                g.blit(GRANO, x + ox - t, y + oy - t, 0, 0, t, t, t, t);
+        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
         RenderSystem.disableBlend();
-        // una viñeta gris ceniza: los bordes se pierden en la niebla
         Vineta.dibujar(g, w, h, 0x4A4846, 0.5F * f, 1.05F);
     }
 }

@@ -79,7 +79,7 @@ final class PasosMovil {
     }
 
     /** Abre el móvil desde cero (sin nada encima del inicio) y pone esa vista. */
-    private static void enMovil(Vista v) {
+    static void enMovil(Vista v) {
         Minecraft mc = Minecraft.getInstance();
         if (!(mc.screen instanceof MovilScreen)) MovilCliente.abrir(COLOR);
         movil().inicio();

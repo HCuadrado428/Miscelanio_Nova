@@ -26,7 +26,7 @@ import net.minecraftforge.registries.RegistryObject;
  * llamar a {@link #registrar(IEventBus)} desde el constructor del mod. Todo es solo de creativo (sin recetas).
  * <ul>
  *   <li>Varita uwu: el chat de la víctima sale en "uwu" durante unos minutos (efecto {@link #UWU}).</li>
- *   <li>Poción de controles cambiados: arrojadiza; W↔S y A↔D (efecto {@link #CONTROLES}).</li>
+ *   <li>Poción de controles cambiados: arrojadiza; W↔S y A↔D (el efecto de {@code pociones.Pociones#CONTROLES_CAMBIADOS}).</li>
  *   <li>Cartel de "PATÉAME": se le pega en la espalda; cada golpe que recibe suelta confeti y un "boing".</li>
  *   <li>Duende travieso (en un tarro): le revuelve el inventario cada poco (efecto {@link #DUENDE}).</li>
  *   <li>Espejo del revés: la pantalla de la víctima se pone boca abajo (efecto {@link #REVES}).</li>
@@ -47,8 +47,7 @@ public final class BromasRegistro {
     // ---- efectos
     public static final RegistryObject<MobEffect> UWU = EFFECTS.register("hechizo_uwu",
             () -> new BromaEfecto(MobEffectCategory.NEUTRAL, 0xFF8FD0));
-    public static final RegistryObject<MobEffect> CONTROLES = EFFECTS.register("controles_cambiados",
-            () -> new BromaEfecto(MobEffectCategory.HARMFUL, COLOR_CONTROLES));
+    // (el efecto de controles cambiados es ahora el de com.miscelanea.pociones.Pociones, con el mismo id)
     public static final RegistryObject<MobEffect> DUENDE = EFFECTS.register("duende_travieso",
             () -> new BromaEfecto(MobEffectCategory.HARMFUL, 0x4FB83A));
     public static final RegistryObject<MobEffect> REVES = EFFECTS.register("pantalla_reves",

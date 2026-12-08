@@ -36,9 +36,9 @@ public record Premio(Item objeto, int cantidad, long dinero) {
     }
 
     /**
-     * El banco donde se ingresan los premios en dinero, o null si no hay banco. Esta rama del panel llega antes que el
-     * banco nuevo del móvil ({@code nova-movil-1}): hasta que ese lo enchufe aquí ({@code Premio.banco = ...}), los
-     * premios son solo objetos ({@link #maxDinero()} es 0 y el panel no enseña la casilla del dinero).
+     * El banco donde se ingresan los premios en dinero, o null si no hay banco: el del móvil nuevo, enchufado en
+     * {@code Enchufes}. Sin banco, los premios son solo objetos ({@link #maxDinero()} es 0 y el panel no enseña la
+     * casilla del dinero).
      */
     public static Banco banco;
     /** Cuántos objetos caben en la lista y lo que mide como mucho un id que llega del panel. */

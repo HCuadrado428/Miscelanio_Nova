@@ -102,7 +102,7 @@ public class DestiladorBlockEntity extends BlockEntity {
     private static Potion pocionDe(String tarea) {
         return switch (tarea) {
             case "miedo" -> ModPotions.MIEDO.get();
-            case "mareo" -> ModPotions.MAREO.get();
+            case "mareo" -> com.miscelanea.pociones.Pociones.MAREO.normal();
             case "frio" -> Potions.SLOWNESS;
             case "calor" -> Potions.FIRE_RESISTANCE;
             default -> ModPotions.SEDANTE.get();

@@ -84,7 +84,8 @@ import net.minecraftforge.fml.common.Mod;
  * que añada otro mod. Tampoco una cabeza con dueño: no hace daño, pero no está en la lista blanca.
  *
  * <p><b>Vetos.</b> Aunque el objeto esté en la lista, no pasa si algún veto dice que no ({@link #vetar}): las pociones
- * de admin de Miscelánea ({@link #pocionVetada}) y lo que enchufen otros sistemas. Se mira también lo que va dentro.
+ * de admin ({@code Pociones.vetadaEnCreativo}, enchufado en {@code Enchufes}) y lo que enchufen otros sistemas. Se mira
+ * también lo que va dentro.
  *
  * <p><b>Usar también cuenta.</b> En creativo lo que se coloca o se usa no se gasta, así que con límite no se puede usar
  * ni colocar (sobre un bloque, al aire o sobre una entidad) lo que no pasaría ese examen ({@link #dejarUsar}): un
@@ -126,23 +127,10 @@ public final class Creativo {
 
     /**
      * Lo que no se coge con límite aunque el objeto esté en la lista del rango. Cada sistema enchufa el suyo con
-     * {@link #vetar} (las pociones de Nova 3, cuando lleguen: {@code Creativo.vetar(Pociones::vetadaEnCreativo)}). Se
+     * {@link #vetar} (las pociones de admin: {@code Creativo.vetar(Pociones::vetadaEnCreativo)}, en {@code Enchufes}). Se
      * mira en el objeto y en todo lo que lleva dentro (un cofre, una ballesta cargada, un estuche...).
      */
     private static final List<Predicate<ItemStack>> VETOS = new CopyOnWriteArrayList<>();
-
-    /** Los efectos de las pociones de admin de Miscelánea: las que no tienen receta ni salen de ningún sitio en supervivencia. */
-    public static final Set<String> EFECTOS_DE_ADMIN = Set.of("miscelanea:sed_de_sangre", "miscelanea:fantasma");
-
-    /**
-     * El veto de Miscelánea: lleva (en botella, arrojadiza, persistente, flecha, efecto suelto o estofado) un efecto de
-     * {@link #EFECTOS_DE_ADMIN}. Va por el id del efecto, que no cambia aunque cambie la clase que lo registra.
-     */
-    public static final Predicate<ItemStack> pocionVetada = Creativo::conEfectoDeAdmin;
-
-    static {
-        VETOS.add(pocionVetada);
-    }
 
     /** Añade un veto: lo que cumpla eso no se coge con el creativo limitado de ningún rango. */
     public static void vetar(Predicate<ItemStack> veto) {
@@ -161,26 +149,6 @@ public final class Creativo {
             }
         }
         return false;
-    }
-
-    private static boolean conEfectoDeAdmin(ItemStack pila) {
-        CompoundTag t = pila.getTag();
-        if (t == null) return false;
-        if (t.get("Potion") instanceof StringTag) {
-            for (MobEffectInstance i : PotionUtils.getPotion(t).getEffects())
-                if (deAdmin(i.getEffect())) return true;
-        }
-        for (MobEffectInstance i : PotionUtils.getCustomEffects(t))
-            if (deAdmin(i.getEffect())) return true;
-        if (t.get("Effects") instanceof ListTag l)
-            for (Tag e : l)
-                if (e instanceof CompoundTag c && deAdmin(MobEffect.byId(c.getInt("EffectId")))) return true;
-        return false;
-    }
-
-    private static boolean deAdmin(MobEffect efecto) {
-        ResourceLocation id = efecto == null ? null : BuiltInRegistries.MOB_EFFECT.getKey(efecto);
-        return id != null && EFECTOS_DE_ADMIN.contains(id.toString());
     }
 
     /**

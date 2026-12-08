@@ -15,7 +15,6 @@ import com.miscelanea.armasfuego.pistola.Tambor;
 import com.miscelanea.base.DatosGuardados;
 import com.miscelanea.laser.Laser;
 import com.miscelanea.laser.LaserRegistro;
-import com.miscelanea.movil.MovilServidor;
 import com.miscelanea.ranking.Ranking;
 import com.miscelanea.registry.ModItems;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
@@ -235,7 +234,7 @@ public class RevisionPanelPruebas {
             comprobar(pocion != null && pocion != Potions.EMPTY, "no existe la poción " + id);
             for (Item botella : List.of(Items.POTION, Items.SPLASH_POTION, Items.TIPPED_ARROW))
                 comprobar(!Creativo.permitido(l, PotionUtils.setPotion(new ItemStack(botella), pocion)), "se coge " + id + " en " + botella);
-            comprobar(Creativo.pocionVetada.test(PotionUtils.setPotion(new ItemStack(Items.POTION), pocion)), "el veto de Miscelánea no conoce " + id);
+            comprobar(Creativo.vetado(PotionUtils.setPotion(new ItemStack(Items.POTION), pocion)), "el veto de las pociones no conoce " + id);
             // dentro de un cofre, tampoco
             ItemStack cofre = new ItemStack(Items.CHEST);
             CompoundTag dentro = PotionUtils.setPotion(new ItemStack(Items.POTION), pocion).save(new CompoundTag());
@@ -305,19 +304,31 @@ public class RevisionPanelPruebas {
         h.succeed();
     }
 
-    // ------------------------------------------------------------------ el vanish en el móvil viejo
+    // ------------------------------------------------------------------ el vanish en lo que queda del móvil viejo
 
-    /** Quien no puede ver a un admin en vanish le ve desconectado en el móvil: no le llama ni le manda objetos. */
+    /**
+     * A un admin en vanish no se le puede llamar: las llamadas aún van por el móvil
+     * viejo ({@code movil.viejo.Llamadas.alcanzable}, con los ganchos de la agenda que enchufa {@code Enchufes}).
+     */
     @GameTest(template = Pruebas.VACIA)
     public static void movilVeDesconectadoAlDelVanish(GameTestHelper h) {
         Oyente admin = oyente(h, "admin_movil"), otroAdmin = oyente(h, "otro_admin_movil"), normal = oyente(h, "normal_movil"), amigo = oyente(h, "amigo_movil");
+        for (ServerPlayer j : List.of(admin, otroAdmin, normal, amigo)) {
+            j.getInventory().clearContent();
+            j.getInventory().setItem(0, new ItemStack(com.miscelanea.movil.MovilRegistro.MOVIL.get()));
+            com.miscelanea.movil.chats.Agenda.revisar(j);
+        }
         conectados(h, List.of(admin, otroAdmin, normal, amigo), Set.of(admin, otroAdmin), Set.of(admin), () -> {
-            comprobar(MovilServidor.alcanzable(normal, admin.getUUID()) == null, "en el móvil se ve conectado a quien está en vanish");
-            comprobar(MovilServidor.alcanzable(otroAdmin, admin.getUUID()) == admin, "otro admin no le ve conectado");
-            comprobar(MovilServidor.alcanzable(normal, amigo.getUUID()) == amigo, "no se ve a un conectado normal");
-            comprobar(MovilServidor.alcanzable(admin, normal.getUUID()) == normal, "quien está en vanish no ve a los demás");
-            comprobar(MovilServidor.alcanzable(normal, UUID.randomUUID()) == null, "se ve conectado a quien no está");
+            comprobar(com.miscelanea.movil.viejo.Llamadas.alcanzable(normal, admin.getUUID()) == null, "en el móvil se ve conectado a quien está en vanish");
+            // el móvil viejo trata el vanish como «desconectado» para todos (decisión de nova-movil-1): tampoco le llama otro
+            // admin, aunque en la agenda nueva sí le vea conectado. Las llamadas nuevas (nova-movil-3) traen la regla de Nova 3
+            comprobar(com.miscelanea.movil.viejo.Llamadas.alcanzable(otroAdmin, admin.getUUID()) == null, "otro admin le llama por el móvil viejo");
+            comprobar(com.miscelanea.movil.chats.Agenda.seVeConectado(otroAdmin, admin.getUUID()), "otro admin no le ve conectado en la agenda");
+            comprobar(com.miscelanea.movil.viejo.Llamadas.alcanzable(normal, amigo.getUUID()) == amigo, "no se ve a un conectado normal");
+            comprobar(com.miscelanea.movil.viejo.Llamadas.alcanzable(admin, normal.getUUID()) == normal, "quien está en vanish no ve a los demás");
+            comprobar(com.miscelanea.movil.viejo.Llamadas.alcanzable(normal, UUID.randomUUID()) == null, "se ve conectado a quien no está");
         });
+        for (ServerPlayer j : List.of(admin, otroAdmin, normal, amigo)) j.getInventory().clearContent();
         h.succeed();
     }
 

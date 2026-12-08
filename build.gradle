@@ -100,6 +100,14 @@ repositories {
         }
     }
     maven {
+        // Pehkui (tamaño de las entidades; dependencia opcional): el jar publicado en Modrinth
+        name = 'Modrinth'
+        url = 'https://api.modrinth.com/maven'
+        content {
+            includeGroup('maven.modrinth')
+        }
+    }
+    maven {
         name = 'GeckoLib'
         url = 'https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/'
         content {
@@ -121,6 +129,10 @@ dependencies {
     // API de JEI: solo para compilar el plugin de recetas. Si JEI no está instalado, el plugin no se carga nunca.
     compileOnly fg.deobf("mezz.jei:jei-${minecraft_version}-common-api:${jei_version}")
     compileOnly fg.deobf("mezz.jei:jei-${minecraft_version}-forge-api:${jei_version}")
+    // Pehkui (opcional): gigante y enano usan su escala cuando está instalado (com.miscelanea.pociones.TamanoPehkui). Solo
+    // para compilar; en las pruebas (runGameTestServer, runClient...) también se carga, para probar los dos caminos.
+    compileOnly fg.deobf("maven.modrinth:pehkui:${pehkui_version}")
+    runtimeOnly fg.deobf("maven.modrinth:pehkui:${pehkui_version}")
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
 }
 

@@ -52,8 +52,8 @@ public final class PanelConfig {
         ConfigServidor.definirEntero(b, "eventos.competir.max_objetos", 16, 1, 64,
                 "Búsqueda y carrera: cuántos objetos se pueden dar como mucho a cada puesto");
         ConfigServidor.definirEntero(b, "eventos.competir.max_dinero", 1000, 0, 1_000_000,
-                "Búsqueda y carrera: cuánto dinero del banco se puede dar como mucho a cada puesto (solo un op puede dar dinero; hasta que"
-                        + " llegue el banco nuevo del móvil no se puede dar dinero)");
+                "Búsqueda y carrera: cuánto dinero del banco del móvil se puede dar como mucho a cada puesto (solo un op puede dar"
+                        + " dinero; 0: premios solo en objetos)");
         ConfigServidor.definirEntero(b, "eventos.competir.min_participantes_premio", 3, 1, 100,
                 "Búsqueda y carrera: con menos participantes que estos se juega, pero sin premios (para que no se los den entre dos)");
         ConfigServidor.definirEntero(b, "eventos.competir.max_dinero_dia", 3000, 0, 10_000_000,

@@ -81,8 +81,8 @@ public final class TallaPehkui {
         return hay;
     }
 
-    /** ¿Va en algo del mod hecho para un jugador de tamaño normal? */
-    private static boolean dentro(LivingEntity v) {
+    /** ¿Va en algo del mod hecho para un jugador de tamaño normal? (Mientras, gigante y enano no le cambian el tamaño.) */
+    public static boolean enAparato(LivingEntity v) {
         Entity veh = v.getVehicle();
         if (veh == null) return false;
         if (veh instanceof com.miscelanea.tortura.aparatos.AsientoAparato || veh instanceof com.miscelanea.tortura.castigo.CepoEntity
@@ -96,7 +96,7 @@ public final class TallaPehkui {
         LivingEntity v = e.getEntity();
         if (v.level().isClientSide || v.tickCount % 10 != 3) return;
         boolean guardado = v.getPersistentData().contains(CLAVE);
-        boolean dentro = v.getVehicle() != null && dentro(v);
+        boolean dentro = v.getVehicle() != null && enAparato(v);
         if (!guardado && !dentro) return;
         if (!pehkui()) return;
         try {
