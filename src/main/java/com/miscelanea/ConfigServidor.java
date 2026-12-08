@@ -478,6 +478,7 @@ public final class ConfigServidor {
         com.miscelanea.armasfuego.comun.EquilibrioArmas.definir(b);
         // ---- lo que viene de Nova 3: claves sueltas (secciones [base], y las de cada sistema según lleguen)
         com.miscelanea.base.Base.definirClaves(b);
+        com.miscelanea.pociones.Pociones.definirClaves(b);
 
         SPEC = b.build();
     }
@@ -788,6 +789,17 @@ public final class ConfigServidor {
         } catch (Exception e) {
             return v.getDefault() instanceof String t ? t : "";
         }
+    }
+
+    /**
+     * Cambia el valor de una clave suelta mientras el servidor está en marcha (para las GameTests; no se escribe en el
+     * archivo). Solo vale con el archivo cargado.
+     */
+    @SuppressWarnings("unchecked")
+    public static void fijar(String clave, Object valor) {
+        ForgeConfigSpec.ConfigValue<?> v = CLAVES.get(clave);
+        if (v == null) throw new IllegalArgumentException("no existe la clave " + clave);
+        ((ForgeConfigSpec.ConfigValue<Object>) v).set(valor);
     }
 
     /** Las claves sueltas que hay, en el orden en que se definieron. */

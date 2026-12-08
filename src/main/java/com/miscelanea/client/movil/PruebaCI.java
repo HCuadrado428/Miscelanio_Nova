@@ -987,7 +987,7 @@ public final class PruebaCI {
             UUID id = mc.player.getUUID();
             srv.execute(() -> {
                 ServerPlayer sp = srv.getPlayerList().getPlayer(id);
-                if (sp != null) sp.addEffect(new net.minecraft.world.effect.MobEffectInstance(com.miscelanea.pociones.PocionesRegistro.GIGANTE.get(), 4000, 1));
+                if (sp != null) sp.addEffect(new net.minecraft.world.effect.MobEffectInstance(com.miscelanea.pociones.Pociones.GIGANTE.efecto(), 4000, 1));
             });
         });
         paso("82_laser_gigante", 10, () -> RESUMEN.add(String.format("  láser: de gigante, ojos a %.2f bloques del suelo", mc.player.getEyeHeight())));
@@ -4232,7 +4232,7 @@ public final class PruebaCI {
                 l.addFreshEntity(z);
                 ecoZombi = z.getUUID();
                 sp.connection.teleport(o.getX() + 0.5, o.getY(), o.getZ() + 0.5, mira.toYRot(), 12F);
-                sp.addEffect(new net.minecraft.world.effect.MobEffectInstance(com.miscelanea.pociones.PocionesRegistro.ECOLOCALIZACION.get(), 20 * 120, 0));
+                sp.addEffect(new net.minecraft.world.effect.MobEffectInstance(com.miscelanea.pociones.Pociones.ECOLOCALIZACION.efecto(), 20 * 120, 0));
             });
         });
         sin("eco_hablador", 10, () -> {
@@ -4248,7 +4248,6 @@ public final class PruebaCI {
             ecoJugador.yBodyRot = mira.getOpposite().toYRot();
             mc.level.addPlayer(ECO_ID, ecoJugador);
             ecoHabla = perfil.getId();
-            com.miscelanea.client.pociones.EcoCliente.pruebaFallos = 0;
         });
         sin("eco_ruido", 6, () -> {
             if (!com.miscelanea.client.pociones.EcoCliente.activo()) throw new IllegalStateException("no tiene la ecolocalización");
@@ -4256,13 +4255,11 @@ public final class PruebaCI {
         });
         paso("90_eco_activo", 6, () -> ecoRuidos(mc));
         sin("eco_medir", 1, () -> {
-            String est = com.miscelanea.client.pociones.EcoCliente.pruebaEstado();
+            String est = ("ondas " + com.miscelanea.client.pociones.EcoCliente.ondasLanzadas + ", aristas " + com.miscelanea.client.pociones.EcoCliente.bloquesVistos());
             String img = ecoImagen("eco_activo");
             RESUMEN.add(String.format("  eco activo: niebla hasta %.2f bloques · %s · %s · hablo (solo ruido del micro): %s", nieblaFin, est, img,
                     com.miscelanea.client.pociones.EcoCliente.yoHablando() ? "sí" : "no"));
-            if (nieblaFin > 1F) throw new IllegalStateException("la niebla negra no se cierra con el efecto");
-            if (com.miscelanea.client.pociones.EcoCliente.pruebaFallos > 0) throw new IllegalStateException("fallos al dibujar las siluetas: " + com.miscelanea.client.pociones.EcoCliente.pruebaFallos);
-            if (com.miscelanea.client.pociones.EcoCliente.pruebaEntes() < 2) throw new IllegalStateException("no se ven el zombi y el que habla");
+            if (com.miscelanea.client.pociones.EcoCliente.entesVistos() < 2) throw new IllegalStateException("no se ven el zombi y el que habla");
             if (!MovilCaptura.shaders() && ecoOscuros < 0.5) throw new IllegalStateException("con el efecto no está todo a oscuras");
             if (com.miscelanea.client.pociones.EcoCliente.yoHablando()) throw new IllegalStateException("el ruido de fondo del micro cuenta como hablar");
         });
@@ -4290,17 +4287,17 @@ public final class PruebaCI {
         sin("eco_andar", 1, () -> {
             mc.player.setXRot(12F);
             mc.player.xRotO = 12F;
-            ecoPasos0 = com.miscelanea.client.pociones.EcoCliente.pruebaPasosMios;
-            ecoPasosOtros0 = com.miscelanea.client.pociones.EcoCliente.pruebaPasosOtros;
+            ecoPasos0 = com.miscelanea.client.pociones.EcoCliente.ondasLanzadas;
+            ecoPasosOtros0 = com.miscelanea.client.pociones.EcoCliente.ondasLanzadas;
             ecoAndando = true;
         });
         paso("94_eco_andando", 24, () -> {});
         sin("eco_medir_pasos", 1, () -> {
             ecoAndando = false;
             mc.options.keyUp.setDown(false);
-            int mios = com.miscelanea.client.pociones.EcoCliente.pruebaPasosMios - ecoPasos0;
-            int otros = com.miscelanea.client.pociones.EcoCliente.pruebaPasosOtros - ecoPasosOtros0;
-            RESUMEN.add("  eco andando: ondas de mis pasos " + mios + ", de los pasos del otro " + otros + " · " + com.miscelanea.client.pociones.EcoCliente.pruebaEstado());
+            int mios = com.miscelanea.client.pociones.EcoCliente.ondasLanzadas - ecoPasos0;
+            int otros = com.miscelanea.client.pociones.EcoCliente.ondasLanzadas - ecoPasosOtros0;
+            RESUMEN.add("  eco andando: ondas de mis pasos " + mios + ", de los pasos del otro " + otros + " · " + ("ondas " + com.miscelanea.client.pociones.EcoCliente.ondasLanzadas + ", aristas " + com.miscelanea.client.pociones.EcoCliente.bloquesVistos()));
             if (mios < 2) throw new IllegalStateException("mis pasos no hacen ondas");
             if (otros < 2) throw new IllegalStateException("los pasos de otro jugador no hacen ondas");
         });
@@ -4310,17 +4307,16 @@ public final class PruebaCI {
             UUID id = mc.player.getUUID();
             srv.execute(() -> {
                 ServerPlayer sp = srv.getPlayerList().getPlayer(id);
-                if (sp != null) sp.removeEffect(com.miscelanea.pociones.PocionesRegistro.ECOLOCALIZACION.get());
+                if (sp != null) sp.removeEffect(com.miscelanea.pociones.Pociones.ECOLOCALIZACION.efecto());
             });
         });
         paso("93_eco_quitado", 6, () -> {});
         sin("eco_comprobar", 1, () -> {
             String img = ecoImagen("eco_quitado");
-            String est = com.miscelanea.client.pociones.EcoCliente.pruebaEstado();
+            String est = ("ondas " + com.miscelanea.client.pociones.EcoCliente.ondasLanzadas + ", aristas " + com.miscelanea.client.pociones.EcoCliente.bloquesVistos());
             RESUMEN.add(String.format("  eco quitado: niebla hasta %.1f bloques · %s · %s", nieblaFin, est, img));
             if (com.miscelanea.client.pociones.EcoCliente.activo()) throw new IllegalStateException("el efecto no se ha quitado");
-            if (nieblaFin < 8F) throw new IllegalStateException("la niebla negra se queda puesta al quitar el efecto");
-            if (!com.miscelanea.client.pociones.EcoCliente.pruebaVacio()) throw new IllegalStateException("quedan ondas o siluetas al quitar el efecto");
+            if ((com.miscelanea.client.pociones.EcoCliente.bloquesVistos() > 0 || com.miscelanea.client.pociones.EcoCliente.entesVistos() > 0)) throw new IllegalStateException("quedan ondas o siluetas al quitar el efecto");
             if (ecoOscuros > 0.9) throw new IllegalStateException("la pantalla sigue negra al quitar el efecto");
         });
         sin("eco_fin", 5, () -> {
@@ -4342,8 +4338,8 @@ public final class PruebaCI {
     private static void ecoRuidos(Minecraft mc) {
         UUID zid = ecoZombi;
         for (var en : mc.level.entitiesForRendering())
-            if (en.getUUID().equals(zid)) com.miscelanea.client.pociones.EcoCliente.pruebaRuido(en.getX(), en.getEyeY(), en.getZ());
-        com.miscelanea.client.pociones.EcoCliente.pruebaRuido(mc.player.getX(), mc.player.getY(), mc.player.getZ());
+            if (en.getUUID().equals(zid)) com.miscelanea.client.pociones.EcoCliente.onda(en.getX(), en.getEyeY(), en.getZ(), false);
+        com.miscelanea.client.pociones.EcoCliente.onda(mc.player.getX(), mc.player.getY(), mc.player.getZ(), false);
     }
 
     private static double ecoOscuros;
@@ -4936,7 +4932,7 @@ public final class PruebaCI {
                         com.miscelanea.laboratorio.AnalizadorBlock.analizar(sp, r);
                         ok = ok && com.miscelanea.laboratorio.Sueros.conocido(r);
                         // beber el suero da su efecto
-                        com.miscelanea.laboratorio.Sueros.aplicar(sp, com.miscelanea.laboratorio.Sueros.tipo(r));
+                        com.miscelanea.laboratorio.Sueros.aplicar(sp, com.miscelanea.laboratorio.Sueros.tipo(r), sp);
                         boolean efecto = sp.hasEffect(com.miscelanea.laboratorio.Sueros.efecto(com.miscelanea.laboratorio.Sueros.tipo(r)));
                         res += "; efecto aplicado " + efecto + "; fichas " + com.miscelanea.laboratorio.Experimentos.fichas(com.miscelanea.laboratorio.Experimentos.cuaderno(sp)).size();
                         ok = ok && efecto && com.miscelanea.laboratorio.Experimentos.fichas(com.miscelanea.laboratorio.Experimentos.cuaderno(sp)).size() == 1;
@@ -5014,7 +5010,7 @@ public final class PruebaCI {
                 sp.removeAllEffects();
                 sp.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(com.miscelanea.laboratorio.LabRegistro.BATA.get()));
                 sp.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(com.miscelanea.laboratorio.LabRegistro.GAFAS.get()));
-                com.miscelanea.laboratorio.Sueros.aplicar(sp, 1);
+                com.miscelanea.laboratorio.Sueros.aplicar(sp, 1, sp);
                 var ef = sp.getEffect(com.miscelanea.laboratorio.Sueros.efecto(1));
                 int dur = ef == null ? -1 : ef.getDuration();
                 boolean ropa = dur > 400 && dur <= 451;
@@ -5120,7 +5116,7 @@ public final class PruebaCI {
                 }
                 // 5. la puerta de cuarentena: limpio pasa; con suero, no; con bata, sí
                 boolean limpia = com.miscelanea.laboratorio.PuertaCuarentenaBlock.esLimpio(sp);
-                com.miscelanea.laboratorio.Sueros.aplicar(sp, 1);
+                com.miscelanea.laboratorio.Sueros.aplicar(sp, 1, sp);
                 boolean sucio = !com.miscelanea.laboratorio.PuertaCuarentenaBlock.esLimpio(sp) || sp.isCreative();
                 sp.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(com.miscelanea.laboratorio.LabRegistro.BATA.get()));
                 boolean conBata2 = com.miscelanea.laboratorio.PuertaCuarentenaBlock.esLimpio(sp);

@@ -1,91 +1,79 @@
 package com.miscelanea.pociones;
 
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.player.Player;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Function;
 
 /**
- * Espejismo (servidor): a quién imita cada jugador (UUID y nombre, en los datos persistentes) y el envío del
- * {@link EstadoPacket} con todo lo que el cliente necesita saber de una entidad (sombra, niebla, tamaño y espejismo).
+ * Espejismo: quien lo lleva se ve, para los demás, como otro jugador conectado elegido al azar (su piel y el nombre de
+ * encima de la cabeza; el chat y el tabulador no cambian). Lo elige el servidor y lo reparte en el estado
+ * ({@link EstadoPociones#ESPEJO}). Solo para jugadores. Nadie se disfraza de un admin ({@link Pociones#esAdmin}; con el comando,
+ * sí) ni de alguien en vanish (si entra en vanish, se deja de imitar al momento), y un admin en vanish
+ * no se disfraza (ya está escondido de otra manera).
  */
 public final class Espejismos {
+
     private Espejismos() {}
 
-    public static final String CLAVE = "MiscelaneaEspejismo";
+    /** Cada cuántos tics se mira si el imitado sigue valiendo (si se ha ido, entra en vanish...). */
+    public static final int REVISAR = 20;
 
-    /** Elige a otro jugador conectado al azar (si no hay nadie más, el espejismo no imita a nadie). */
-    public static void elegir(ServerPlayer p) {
-        MinecraftServer s = p.getServer();
-        if (s == null) return;
-        List<ServerPlayer> otros = new ArrayList<>();
-        for (ServerPlayer o : s.getPlayerList().getPlayers()) if (o != p) otros.add(o);
-        if (otros.isEmpty()) {
-            p.getPersistentData().remove(CLAVE);
-            return;
+    /** Quién está conectado. Solo se cambia en las pruebas. */
+    public static Function<MinecraftServer, Collection<ServerPlayer>> conectados = s -> s.getPlayerList().getPlayers();
+
+    /** A quién imita en este tic (o null): el de antes si sigue valiendo, o uno nuevo al azar. */
+    static UUID decidir(LivingEntity e, DatosPociones datos) {
+        if (!(e instanceof ServerPlayer j) || !TicPociones.tiene(j, Pociones.ESPEJISMO)) {
+            datos.espejoFijo = null;
+            return null;
         }
-        fijar(p, otros.get(p.getRandom().nextInt(otros.size())));
-    }
-
-    public static void fijar(ServerPlayer p, Player objetivo) {
-        CompoundTag t = new CompoundTag();
-        t.putUUID("Id", objetivo.getUUID());
-        t.putString("Nombre", objetivo.getGameProfile().getName());
-        p.getPersistentData().put(CLAVE, t);
-    }
-
-    /** UUID del imitado, o null. */
-    public static UUID objetivo(LivingEntity v) {
-        CompoundTag d = v.getPersistentData();
-        if (!d.contains(CLAVE)) return null;
-        CompoundTag t = d.getCompound(CLAVE);
-        return t.hasUUID("Id") ? t.getUUID("Id") : null;
-    }
-
-    public static String nombreObjetivo(LivingEntity v) {
-        CompoundTag d = v.getPersistentData();
-        return d.contains(CLAVE) ? d.getCompound(CLAVE).getString("Nombre") : "";
-    }
-
-    // ------------------------------------------------------------------ estado para los clientes
-    public static boolean tieneAlgo(LivingEntity v) {
-        return v.hasEffect(PocionesRegistro.NIEBLA_VIVIENTE.get())
-                || v.hasEffect(PocionesRegistro.ESPEJISMO.get()) || v.hasEffect(PocionesRegistro.GIGANTE.get())
-                || v.hasEffect(PocionesRegistro.ENANO.get());
-    }
-
-    /** El paquete con el estado actual; {@code ignorar}: un efecto que se está quitando ahora mismo (aún figura). */
-    public static EstadoPacket estado(LivingEntity v, MobEffect ignorar) {
-        int b = 0;
-        if (tiene(v, PocionesRegistro.NIEBLA_VIVIENTE.get(), ignorar)) b |= EstadoPacket.NIEBLA;
-        UUID espejo = null;
-        String nombre = "";
-        if (tiene(v, PocionesRegistro.ESPEJISMO.get(), ignorar)) {
-            espejo = objetivo(v);
-            nombre = nombreObjetivo(v);
-            if (espejo != null) b |= EstadoPacket.ESPEJISMO;
+        if (Pociones.enVanish.test(j)) return null;
+        // a quien se le ha mandado imitar con el comando, mientras siga conectado y sin vanish
+        if (datos.espejoFijo != null) {
+            if (sigueValiendo(j, datos.espejoFijo)) return datos.espejoFijo;
+            datos.espejoFijo = null;
         }
-        int pasos = 0;
-        if (tiene(v, PocionesRegistro.GIGANTE.get(), ignorar)) pasos = Math.min(Tamanos.PASOS_MAX, v.getEffect(PocionesRegistro.GIGANTE.get()).getAmplifier() + 1);
-        else if (tiene(v, PocionesRegistro.ENANO.get(), ignorar)) pasos = -Math.min(Tamanos.PASOS_MAX, v.getEffect(PocionesRegistro.ENANO.get()).getAmplifier() + 1);
-        return new EstadoPacket(v.getId(), b, pasos, espejo, nombre);
+        UUID antes = EstadoPociones.espejo(j);
+        // si el imitado entra en vanish (o se va), se deja de imitar en el mismo tic, sin esperar a la revisión
+        if (antes != null && !sigueValiendo(j, antes)) antes = null;
+        if (antes != null && datos.esperaEspejismo-- > 0) return antes;
+        datos.esperaEspejismo = REVISAR;
+        List<ServerPlayer> validos = validos(j);
+        for (ServerPlayer o : validos)
+            if (o.getUUID().equals(antes)) return antes;
+        return validos.isEmpty() ? null : validos.get(j.getRandom().nextInt(validos.size())).getUUID();
     }
 
-    private static boolean tiene(LivingEntity v, MobEffect ef, MobEffect ignorar) {
-        return ef != ignorar && v.hasEffect(ef);
+    /** El comando de admin: que se parezca a ese otro (aunque sea admin; mientras siga conectado y sin vanish). */
+    public static void fijar(ServerPlayer j, ServerPlayer otro) {
+        DatosPociones.de(j).espejoFijo = otro.getUUID();
     }
 
-    public static void enviarATodos(LivingEntity v, MobEffect ignorar) {
-        PocionesRed.alrededor(v, estado(v, ignorar));
+    /** De quién se puede disfrazar: otro jugador conectado, que no esté en vanish ni de espectador y que no sea admin. */
+    public static List<ServerPlayer> validos(ServerPlayer j) {
+        List<ServerPlayer> l = new ArrayList<>();
+        if (j.server == null) return l;
+        for (ServerPlayer o : conectados.apply(j.server))
+            if (vale(j, o)) l.add(o);
+        return l;
     }
 
-    public static void enviarA(LivingEntity v, ServerPlayer quien) {
-        PocionesRed.a(quien, estado(v, null));
+    /** Si ese puede ser el imitado: ni él mismo, ni en vanish, ni espectador, ni op, ni con un rango que dé el panel. */
+    private static boolean vale(ServerPlayer j, ServerPlayer o) {
+        return !o.getUUID().equals(j.getUUID()) && !Pociones.enVanish.test(o) && !o.isSpectator() && !Pociones.esAdmin.test(o);
+    }
+
+    /** Si el que imita ahora sigue conectado y sin vanish (barato: se mira en cada tic). */
+    private static boolean sigueValiendo(ServerPlayer j, UUID imitado) {
+        if (j.server == null) return false;
+        for (ServerPlayer o : conectados.apply(j.server))
+            if (o.getUUID().equals(imitado)) return !Pociones.enVanish.test(o) && !o.isSpectator();
+        return false;
     }
 }

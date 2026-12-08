@@ -265,12 +265,14 @@ La **poción de estática** (solo de creativo) te convierte en un ser de ruido d
 
 ## Pociones y efectos
 
-Casi todos los efectos tienen poción normal, arrojadiza, persistente y flecha. El **caldero de mezclas** combina varios efectos en un frasco.
+Casi todos los efectos tienen poción normal, arrojadiza, persistente y flecha (y muchas, larga y fuerte). El **caldero de mezclas** combina varios efectos en un frasco. Las marcadas *(admins)* no tienen receta: solo de creativo o con `/miscelanea pocion dar`.
 
-- **Relaciones:** Cupido (atrae a los afectados entre sí) y Enemigo (se hacen daño al acercarse).
-- **Cuerpo:** Gigante, Enano, Helio, Ventilador y Borrachera.
-- **Mente:** Miedo, Espejismo, Tartamudeo y Sed de sangre. El Miedo también llega con la granada de gas (deja una nube de humo verde) y con el dardo, y trae los sustos del Espantapájaros, con su saco de arpillera por cabeza, que también se puede llevar puesto.
-- **Sigilo:** Fantasma *(creativo: eres invisible y solo apareces de golpe, tal cual, por el rabillo del ojo de los demás)*, Ecolocalización (con Simple Voice Chat, los jugadores solo se ven mientras hablan, y tu voz también hace ondas) y Niebla viviente.
+- **Cuerpo:** Gigante (×2, fuerte ×3, nivel III ×4; +25 % de velocidad; pisotón al caer de altura; llega más lejos) y Enano (×½, fuerte ×⅓, nivel III ×¼; +35 % de velocidad; cabe por huecos de un bloque). Nunca te dejan atascado: si no cabes, te llevan a un sitio libre o esperan; dentro de un aparato no cambias de tamaño. Con **Pehkui** instalado, el tamaño va por Pehkui (se elige al arrancar el servidor). También Helio, Ventilador y Borrachera.
+- **Relaciones:** Cupido (los afectados se atraen; agachado te resistes) y Enemigo (se hacen daño al acercarse). Entre jugadores, solo con PvP y con tope.
+- **Movimiento:** Rebote, Luna (poca gravedad), Pies de hielo y Burbuja (flotas; un golpe la revienta sin daño).
+- **Mente:** Miedo, Espejismo *(admins: te ven como otro jugador, con su nombre y su puntuación)*, Tartamudeo, Sed de sangre *(admins: pantalla roja, 50 de daño a puño limpio, con tope contra jugadores)* y Mareo. El Miedo también llega con la granada de gas (deja una nube de humo verde) y con el dardo, y trae los sustos del Espantapájaros, con su saco de arpillera por cabeza, que también se puede llevar puesto.
+- **Sigilo:** Fantasma *(admins: solo te ven de reojo, azulado)*, Camaleón *(admins: quieto, casi invisible)*, Huellas, Ecolocalización (todo negro y ves en ondas lo que suena; agáchate para dar una palmada; con Simple Voice Chat, quien habla también hace ondas) y Niebla viviente (Silent Hill: niebla gris, ceniza, grano y sirena; se contagia a los jugadores a 12 bloques si hay PvP; los monstruos no te ven de lejos). Imán: atrae lo suelto cercano que ves, nunca lo de otro jugador.
+- **Pantalla:** Sepia (la fuerte, en blanco y negro), Ciego al color y Visión térmica *(admins: ves a los seres vivos a través de las paredes)*. Con shaders de Oculus se apagan.
 - **Rol** *(creativo)*:
   - Esencia y Veneno de Dream. El veneno mata al instante, con su propia animación.
   - Anillo de medianoche: mantén clic derecho para ir a The Midnight.
@@ -278,24 +280,34 @@ Casi todos los efectos tienen poción normal, arrojadiza, persistente y flecha. 
   - Muestra de glitch.
   - Estática (ver la sección anterior).
 
+Los efectos molestos que te echa otro jugador solo te afectan con el PvP del servidor encendido. Cada poción tiene su interruptor en la configuración del servidor (`pociones.<nombre>.activa`).
+
 ---
 
-**Se pueden hacer en el soporte para pociones** (sobre una poción rara; la redstone las alarga; la pólvora y el aliento de dragón, como siempre):
+**Se pueden hacer en el soporte para pociones** (sobre una poción rara; la redstone las alarga, el polvo de piedra luminosa las potencia si tienen fuerte; la pólvora y el aliento de dragón, como siempre):
 
 | Ingrediente | Poción |
 | --- | --- |
-| Seta roja | Gigante |
-| Seta marrón (o Gigante + ojo de araña fermentado) | Enano |
+| Seta roja | Gigante (fuerte) |
+| Seta marrón (o Gigante + ojo de araña fermentado) | Enano (fuerte) |
 | Fragmento de eco | Ecolocalización |
 | Tinta de calamar | Niebla viviente |
-| Fragmento de amatista | Espejismo |
+| Pétalos rosas (Cupido) y Cupido + ojo de araña fermentado (Enemigo) | Cupido / Enemigo (fuertes) |
+| Bola de slime | Rebote |
+| Calcita | Luna |
+| Hielo compacto | Pies de hielo (fuerte) |
+| Pepino de mar | Burbuja |
+| Patata venenosa (y Mareo + ojo de araña fermentado: Controles cambiados) | Mareo (fuerte) |
+| Barro | Huellas |
+| Hierro en bruto | Imán (fuerte: más alcance) |
+| Tinte marrón | Sepia (fuerte: blanco y negro) |
+| Tinte gris claro | Ciego al color |
 | Pluma | Helio |
 | Bola de nieve | Ventilador |
 | Trigo | Borrachera |
 | Granos de cacao | Tartamudeo |
-| Pétalos rosas (Cupido) y Cupido + ojo de araña fermentado (Enemigo) | Cupido / Enemigo |
 
-Sed de sangre y Fantasma siguen siendo solo de creativo.
+Espejismo, Sed de sangre, Fantasma, Camaleón y Visión térmica son solo de admins (sin receta).
 
 ## Bromas
 
@@ -319,7 +331,7 @@ En la pestaña **Tortura**: estaciones donde un cautivo hace de sujeto de prueba
 - **Para medir y anotar:** *cuaderno de laboratorio* (lee las fichas), *pulsómetro* (pulso y miedo de quien tocas), *cronómetro* y *portapapeles* (pone "Sujeto N" a cada jugador).
 - **Estaciones** (solo creativo): *centrífuga* (silla en un brazo que gira, con QTE para aguantar), *cámara de temperatura* (cabina de cristal con termostato de -3 a +3), *tanque de privación sensorial* (oscuridad y ruidos que solo oye el sujeto) y *laberinto de la rata* (un laberinto que se construye solo; el sujeto, encogido, tiene que llegar al queso esquivando baldosas con descarga).
 - **Muestras:** al acabar un experimento, con un *tubo de ensayo* en el inventario, sale una muestra (de mareo, de frío, de calor o de miedo).
-- **Mezclas:** en la *mesa de mezclas* dos ingredientes (muestras, queso o sueros) dan un *suero sin etiquetar* con uno de nueve efectos, siempre el mismo para cada pareja. El *analizador* lo identifica y lo apunta en el cuaderno.
+- **Mezclas:** en la *mesa de mezclas* dos ingredientes (muestras, queso o sueros) dan un *suero sin etiquetar* con uno de nueve efectos, siempre el mismo para cada pareja. El *analizador* lo identifica y lo apunta en el cuaderno. Ninguno es de los «solo admins» (el que daba espejismo da ahora mareo); inyectado a otro jugador, un suero molesto solo le afecta con PvP.
 - **Con receta en supervivencia:** el instrumental (cuaderno, pulsómetro, cronómetro, portapapeles, tubo de ensayo, escáner de anomalías), la ropa (gafas, bata y pantalón) y lo de decorar y equipar el laboratorio: cristal de observación, cartel de biopeligro, taquilla, microscopio, probetas, frigorífico de muestras, puerta de cuarentena y alarma. Las estaciones y las máquinas de sueros son de creativo.
 - **Destilador térmico:** convierte el suavis seco (de The Midnight, cocinado) en sedante clase M con fuego debajo; con una botella de cristal se saca la Poción de sedante.
 
@@ -379,7 +391,8 @@ Todos empiezan por `/miscelanea`. Menos `ranking`, todos necesitan nivel de oper
 | `banco <jugador> ver` · `dar <n>` · `quitar <n>` | Ver o cambiar el saldo del banco |
 | `voz <jugadores> poner <voz>` · `quitar <voz>` · `limpiar` | Voces con efecto fijas (por ejemplo, con estática), sin necesidad de poción |
 | `heridas poner <jugador> <parte> <tipo> <gravedad>` · `heridas curar <jugador>` | Heridas visibles para rol |
-| `espejismo <jugador> <objetivo>` | El jugador ve a otro con el aspecto del objetivo |
+| `espejismo <jugador> <objetivo>` | Los demás ven al jugador con el aspecto del objetivo (le pone el espejismo 3 minutos si no lo llevaba) |
+| `pocion dar <objetivos> <poción> [segundos] [nivel]` · `pocion quitar <objetivos> [poción]` | Dar o quitar las pociones nuevas (también las de admin); una poción apagada en la configuración no se da |
 
 ---
 
@@ -409,7 +422,7 @@ Además:
 
 - El daño de las armas y de la estática atraviesa en parte la armadura y la Protección, para que siga contando contra equipo muy fuerte.
 - Los jefes (dragón, wither y la etiqueta `forge:bosses`) reciben menos efectos; se ajusta en la configuración.
-- Con **Pehkui** (el mod de tamaños que usa Customizable Player Models), quien entra en un aparato de la sala de juegos, una cápsula del laboratorio, el cepo, la jaula o una atracción de la feria pasa a talla normal mientras está dentro y recupera la suya al salir. Se ajusta en la configuración (`[pehkui]`: `ajustar_talla`, `ajustar_en_feria` y `talla`).
+- Con **Pehkui** (el mod de tamaños que usa Customizable Player Models), quien entra en un aparato de la sala de juegos, una cápsula del laboratorio, el cepo, la jaula o una atracción de la feria pasa a talla normal mientras está dentro y recupera la suya al salir. Mientras está dentro, gigante y enano no le cambian el tamaño. Se ajusta en la configuración (`[pehkui]`: `ajustar_talla`, `ajustar_en_feria` y `talla`).
 - Los contactos y el Bizum se guardan por el identificador interno de cada jugador (UUID), así que cambiarse el nombre (Fakename) no los rompe.
 
 ---

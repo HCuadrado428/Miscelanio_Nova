@@ -41,7 +41,7 @@ public class Miscelanea {
         com.miscelanea.tortura.TorturaRegistro.registrar(modBus);
         com.miscelanea.tortura.aparatos.AparatosRegistro.registrar(modBus);
         com.miscelanea.tortura.efectos.EfectosRegistro.registrar(modBus);
-        com.miscelanea.pociones.PocionesRegistro.registrar(modBus);
+        com.miscelanea.pociones.Pociones.registrar(modBus);
         com.miscelanea.voz.VozRegistro.registrar(modBus);
         com.miscelanea.tortura.saw.SawRegistro.registrar(modBus);
         com.miscelanea.dream.DreamRegistro.registrar(modBus);
@@ -356,16 +356,12 @@ public class Miscelanea {
         }
         // ---- Pociones y efectos (cada poción con sus variantes: normal, arrojadiza, persistente y flecha)
         if (event.getTabKey() == ModTabs.POCIONES.getKey()) {
-            for (var p : new net.minecraft.world.item.alchemy.Potion[]{ModPotions.CUPIDO.get(), ModPotions.LONG_CUPIDO.get(), ModPotions.STRONG_CUPIDO.get(),
-                    ModPotions.ENEMIGO.get(), ModPotions.LONG_ENEMIGO.get(), ModPotions.STRONG_ENEMIGO.get(), ModPotions.SEDANTE.get(),
-                    ModPotions.MIEDO.get(), ModPotions.MAREO.get()})
+            for (var p : new net.minecraft.world.item.alchemy.Potion[]{ModPotions.SEDANTE.get(), ModPotions.MIEDO.get()})
                 for (var st : pociones(p)) event.accept(st);
-            // pociones de fantasma (sin receta)
-            for (var st : com.miscelanea.tortura.efectos.EfectosRegistro.pocionesFantasma()) event.accept(st);
-            for (var p : new net.minecraft.world.item.alchemy.Potion[]{com.miscelanea.tortura.efectos.EfectosRegistro.POCION_FANTASMA.get(),
-                    com.miscelanea.tortura.efectos.EfectosRegistro.POCION_FANTASMA_LARGA.get()})
-                event.accept(net.minecraft.world.item.alchemy.PotionUtils.setPotion(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.TIPPED_ARROW), p));
-            for (var st : com.miscelanea.pociones.PocionesRegistro.pociones()) event.accept(st);
+            // las que vienen de Nova 3 (com.miscelanea.pociones): normal, larga y fuerte, cada una en sus cuatro formas
+            for (var p : com.miscelanea.pociones.Pociones.todas())
+                for (var b : new net.minecraft.world.item.alchemy.Potion[]{p.normal(), p.larga(), p.fuerte()})
+                    if (b != null) for (var st : pociones(b)) event.accept(st);
             for (var p : com.miscelanea.voz.VozRegistro.FRASCOS_CREATIVO) event.accept(com.miscelanea.voz.VozRegistro.frasco(p));
             event.accept(com.miscelanea.voz.VozRegistro.arrojadiza(com.miscelanea.voz.VozRegistro.POCION_TARTAMUDEO));
             event.accept(com.miscelanea.voz.VozRegistro.arrojadiza(com.miscelanea.voz.VozRegistro.POCION_TARTAMUDEO_LARGA));
