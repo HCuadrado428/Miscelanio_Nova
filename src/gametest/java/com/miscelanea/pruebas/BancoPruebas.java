@@ -513,7 +513,7 @@ public class BancoPruebas {
         }
         List<ItemStack> botin = Block.getDrops(estado, h.getLevel(), pos, null);
         comprobar(botin.size() == 1 && botin.get(0).is(MovilRegistro.CAJERO_ITEM.get()), "al romperlo no se recupera el cajero: " + botin);
-        comprobar(h.getLevel().getRecipeManager().byKey(Nova3.id("cajero")).isPresent(), "el cajero no tiene receta");
+        comprobar(h.getLevel().getRecipeManager().byKey(new net.minecraft.resources.ResourceLocation(Miscelanea.MOD_ID, "cajero")).isPresent(), "el cajero no tiene receta");
         comprobar(saldo(j) == 321, "romper o usar el cajero toca el saldo");
         conSaldo(j, 0);
         h.succeed();
