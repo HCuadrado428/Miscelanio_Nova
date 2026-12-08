@@ -472,7 +472,7 @@ public class BancoPruebas {
             comprobar(retirar(j, pos, 5).resultado() == Resultado.LEJOS, "funciona con los cajeros apagados");
             comprobar(capturarCajero(() -> usar(h, j)).isEmpty(), "se abre la pantalla con los cajeros apagados");
         } finally {
-            ConfigServidor.fijar("banco.cajero.activo", true);
+            ConfigServidor.fijar("banco.cajero.activo", null);
         }
 
         // rompen el cajero mientras lo tenía abierto
@@ -670,7 +670,7 @@ public class BancoPruebas {
             long antes = saldo(a);
             comprobar(!MovilRed.despachar(a, "banco", "bizum", bizumBuf(b.getUUID(), 1, "")) && saldo(a) == antes, "con la app apagada se hace un Bizum");
         } finally {
-            ConfigServidor.fijar("movil.banco.activa", true);
+            ConfigServidor.fijar("movil.banco.activa", null);
         }
         conSaldo(a, 0);
         conSaldo(b, 0);
@@ -683,7 +683,6 @@ public class BancoPruebas {
         ServerPlayer a = jugador(h, "tope_ana", true), b = jugador(h, "tope_beto", true);
         conSaldo(a, 1000);
         LongSupplier antes = Banco.hoy;
-        int maxAntes = ConfigServidor.entero(Banco.MAX_BIZUM), diaAntes = ConfigServidor.entero(Banco.MAX_DIA);
         comprobar(ConfigServidor.fijar(Banco.MAX_BIZUM, 80) && ConfigServidor.fijar(Banco.MAX_DIA, 100), "no se pueden cambiar los topes");
         Banco.hoy = () -> 20000L;
         try {
@@ -702,8 +701,8 @@ public class BancoPruebas {
             comprobar(bizum(a, b.getUUID(), 80, "") == Resultado.HECHO && saldo(a) == 820 && saldo(b) == 180, "al día siguiente no deja enviar");
         } finally {
             Banco.hoy = antes;
-            ConfigServidor.fijar(Banco.MAX_BIZUM, maxAntes);
-            ConfigServidor.fijar(Banco.MAX_DIA, diaAntes);
+            ConfigServidor.fijar(Banco.MAX_BIZUM, null);
+            ConfigServidor.fijar(Banco.MAX_DIA, null);
         }
         conSaldo(a, 0);
         conSaldo(b, 0);
@@ -835,7 +834,7 @@ public class BancoPruebas {
             // y el historial de otro no se puede pedir: la acción no lleva de quién, siempre es el propio
             comprobar(Banco.historial(servidor(h), id("hist_nadie"), Long.MAX_VALUE, 10).isEmpty(), "quien no tiene cuenta tiene historial");
         } finally {
-            ConfigServidor.fijar(Banco.HISTORIAL, 200);
+            ConfigServidor.fijar(Banco.HISTORIAL, null);
         }
         conSaldo(j, 0);
         h.succeed();

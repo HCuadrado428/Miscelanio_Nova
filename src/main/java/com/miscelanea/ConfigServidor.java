@@ -770,11 +770,13 @@ public final class ConfigServidor {
 
     /** El valor de ese interruptor (false si no existe). */
     public static boolean bool(String clave) {
+        if (FIJADAS.get(clave) instanceof Boolean f) return f;
         return CLAVES.get(clave) instanceof ForgeConfigSpec.BooleanValue v && b(v);
     }
 
     /** El valor de ese número (0 si no existe). */
     public static int entero(String clave) {
+        if (FIJADAS.get(clave) instanceof Integer f) return f;
         return CLAVES.get(clave) instanceof ForgeConfigSpec.IntValue v ? i(v) : 0;
     }
 
@@ -783,6 +785,7 @@ public final class ConfigServidor {
     public static String texto(String clave) {
         ForgeConfigSpec.ConfigValue<?> v = CLAVES.get(clave);
         if (v == null || v instanceof ForgeConfigSpec.BooleanValue || v instanceof ForgeConfigSpec.IntValue) return "";
+        if (FIJADAS.get(clave) instanceof String f) return f;
         try {
             Object o = SPEC.isLoaded() ? v.get() : v.getDefault();
             return o instanceof String t ? t : "";
@@ -796,18 +799,25 @@ public final class ConfigServidor {
         return java.util.List.copyOf(CLAVES.keySet());
     }
 
+    /** Valores puestos a mano por {@link #fijar} (solo pruebas): mandan sobre el archivo y no se escriben en él. */
+    private static final java.util.Map<String, Object> FIJADAS = new java.util.concurrent.ConcurrentHashMap<>();
+
     /**
-     * Cambia el valor de una clave suelta mientras dura el servidor, sin escribir el archivo (para las pruebas).
+     * Cambia el valor de una clave suelta en memoria, sin tocar el archivo (para las pruebas). Con {@code null} vuelve
+     * a mandar el archivo.
      *
-     * @return si se ha cambiado: no, si la clave no existe, la configuración no está cargada o el valor no vale
+     * @return si se ha cambiado: no, si la clave no existe o el valor no vale
      */
-    @SuppressWarnings("unchecked")
     public static boolean fijar(String clave, Object valor) {
-        ForgeConfigSpec.ConfigValue<Object> v = (ForgeConfigSpec.ConfigValue<Object>) CLAVES.get(clave);
-        if (v == null || valor == null || !SPEC.isLoaded()) return false;
+        ForgeConfigSpec.ConfigValue<?> v = CLAVES.get(clave);
+        if (v == null) return false;
+        if (valor == null) {
+            FIJADAS.remove(clave);
+            return true;
+        }
         Object regla = SPEC.getSpec().get(v.getPath());
         if (!(regla instanceof ForgeConfigSpec.ValueSpec vs) || !vs.test(valor)) return false;
-        v.set(valor);
+        FIJADAS.put(clave, valor);
         return true;
     }
 }

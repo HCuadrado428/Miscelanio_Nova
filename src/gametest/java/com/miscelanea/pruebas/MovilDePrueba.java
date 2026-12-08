@@ -42,23 +42,21 @@ public final class MovilDePrueba {
 
     /** Cambia una opción de la configuración mientras dura algo, y la deja como estaba. */
     public static void conOpcion(String clave, int valor, Runnable que) {
-        int antes = ConfigServidor.entero(clave);
         comprobar(ConfigServidor.fijar(clave, valor), "la opción " + clave + " no existe o no admite " + valor);
         try {
             que.run();
         } finally {
-            ConfigServidor.fijar(clave, antes);
+            ConfigServidor.fijar(clave, null);
         }
     }
 
     /** Lo mismo con un interruptor. */
     public static void conOpcion(String clave, boolean valor, Runnable que) {
-        boolean antes = ConfigServidor.bool(clave);
         comprobar(ConfigServidor.fijar(clave, valor), "la opción " + clave + " no existe");
         try {
             que.run();
         } finally {
-            ConfigServidor.fijar(clave, antes);
+            ConfigServidor.fijar(clave, null);
         }
     }
 }

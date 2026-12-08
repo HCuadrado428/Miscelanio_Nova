@@ -326,10 +326,12 @@ public final class Banco {
         pila.shrink(cantidad);
         if (pila.isEmpty()) inv.items.set(casilla, ItemStack.EMPTY);
         inv.setChanged();
+        // add() vacía la pila que recibe: lo que se apunta se saca antes
+        String nombreObjeto = Chats.limpiar(envio.getHoverName().getString());
+        net.minecraft.resources.ResourceLocation idObjeto = ForgeRegistries.ITEMS.getKey(envio.getItem());
         receptor.getInventory().add(envio);
         receptor.getInventory().setChanged();
 
-        String nombreObjeto = Chats.limpiar(envio.getHoverName().getString());
         if (nombreObjeto.length() > MAX_NOMBRE_OBJETO) nombreObjeto = nombreObjeto.substring(0, MAX_NOMBRE_OBJETO);
         String que = cantidad + "x " + nombreObjeto;
         DatosBanco d = DatosBanco.de(s);
@@ -339,7 +341,7 @@ public final class Banco {
         Movimiento recibido = d.anotar(destino, Movimiento.OBJETO_RECIBIDO, de.getUUID(), nombreDe, 0, que, tope());
         destino.sinVer = Math.min(999, destino.sinVer + 1);
         d.cambiado();
-        apuntar("Objeto de " + nombreDe + " a " + nombreA + ": " + ForgeRegistries.ITEMS.getKey(envio.getItem()) + " x" + cantidad
+        apuntar("Objeto de " + nombreDe + " a " + nombreA + ": " + idObjeto + " x" + cantidad
                 + " («" + nombreObjeto + "»)");
         enviarEstado(de);
         enviarEstado(receptor);
