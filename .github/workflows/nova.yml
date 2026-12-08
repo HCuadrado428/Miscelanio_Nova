@@ -163,6 +163,8 @@ jobs:
           ls run/mods
           # en castellano, como se juega, y con una ventana algo mayor para que las capturas se lean bien
           printf 'lang:es_es\noverrideWidth:1280\noverrideHeight:720\n' > run/options.txt
+      - name: Actualizar la lista de paquetes (la de la imagen puede estar vieja y dar 404 al instalar mesa)
+        run: sudo apt-get update -qq || true
       - name: Abrir el juego y recorrer los pasos
         uses: headlesshq/mc-runtime-test@5.0.0
         with:
@@ -171,6 +173,8 @@ jobs:
           regex: .*forge.*
           mc-runtime-test: forge
           java: 17
+          # los recursos de verdad (idiomas, sonidos): las capturas salen en castellano
+          dummy-assets: false
           headlessmc-command: --jvm "-Djava.awt.headless=true -Dmiscelanea.prueba.nova=true -Xmx3G"
       - name: Guardar capturas, registro y jar en la rama de pruebas
         if: always()
