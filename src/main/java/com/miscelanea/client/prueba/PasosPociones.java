@@ -78,7 +78,8 @@ final class PasosPociones {
     private static int ondasAntes;
 
     private static void ordenar(ServerPlayer sp, String orden) {
-        sp.server.getCommands().performPrefixedCommand(sp.createCommandSourceStack().withPermission(4), orden);
+        // sin la respuesta en el chat (taparía las capturas)
+        sp.server.getCommands().performPrefixedCommand(sp.createCommandSourceStack().withPermission(4).withSuppressedOutput(), orden);
     }
 
     /** Lleva al jugador a un sitio del escenario (relativo al origen), mirando hacia ahí. */
@@ -615,11 +616,16 @@ final class PasosPociones {
         iconos("324_iconos_3", "camaleon", "huellas", "iman", "sepia", "vision_termica", "ciego_al_color");
         paso("325_botellas", 20, () -> enServidor(sp -> {
             ordenar(sp, "miscelanea pocion quitar @s");
+            // la fila de arriba solo a la izquierda: el ratón está en el centro y su recuadro taparía las demás
+            int[] huecos = new int[27];
+            int n = 0;
+            for (int k = 18; k < 36; k++) huecos[n++] = k;
+            for (int k = 9; k < 13; k++) huecos[n++] = k;
             int i = 0;
             for (Pocion p : Pociones.todas()) {
-                if (i >= 27) break;
+                if (i >= n) break;
                 Item tipo = i % 3 == 0 ? Items.POTION : i % 3 == 1 ? Items.SPLASH_POTION : Items.LINGERING_POTION;
-                sp.getInventory().setItem(9 + i, PotionUtils.setPotion(new ItemStack(tipo), p.normal()));
+                sp.getInventory().setItem(huecos[i], PotionUtils.setPotion(new ItemStack(tipo), p.normal()));
                 i++;
             }
             sp.getInventory().setItem(0, PotionUtils.setPotion(new ItemStack(Items.TIPPED_ARROW, 16), Pociones.CUPIDO.normal()));
@@ -666,6 +672,7 @@ final class PasosPociones {
     /** El inventario con esos efectos puestos (sus iconos y sus nombres). */
     private static void iconos(String captura, String... pociones) {
         paso(captura, 20, () -> {
+            Minecraft.getInstance().gui.getChat().clearMessages(false);
             enServidor(sp -> {
                 ordenar(sp, "miscelanea pocion quitar @s");
                 for (String p : pociones) ordenar(sp, "miscelanea pocion dar @s " + p + " 300");

@@ -75,6 +75,12 @@ final class PocionesComun {
         public boolean isInvulnerableTo(DamageSource fuente) {
             return false;
         }
+
+        /** El jugador de mentira de Forge no deja que otro jugador le haga daño: este, como uno de verdad (según el PvP). */
+        @Override
+        public boolean canHarmPlayer(net.minecraft.world.entity.player.Player otro) {
+            return getServer() != null && getServer().isPvpAllowed();
+        }
     }
 
     static ServerPlayer vulnerable(GameTestHelper h, String nombre, double x, double y, double z) {

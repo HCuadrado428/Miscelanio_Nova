@@ -192,3 +192,27 @@ estática, armas…) — **P12**.
 - **P7 (decisión mía):** caras de CPM cuando el jugador tiene modelo; si no, la cabeza de su piel.
 - **P12 (decisión mía):** el creativo limitado de los rangos no deja ningún objeto de Miscelánea fuera por defecto. El op elige pestañas u objetos sueltos, como en Nova 3.
 - **P13 (decisión mía):** los archivos viejos del móvil se dejan en disco. Cuando todo funcione, se dice en el README cómo borrarlos a mano.
+
+## Hecho en `nova-pociones`
+- Paquetes `com.miscelanea.pociones` (común) y `com.miscelanea.client.pociones` (cliente). Lo que tiene evento de
+  Forge va por eventos (`PocionesEventos`); el resto, por mixins sin MixinExtras (Miscelánea no lo lleva: `@Inject`,
+  `@ModifyArg`, `@ModifyVariable` y dos `@Redirect` en llamadas únicas: `Inventory.dropAll` y `PostChain.<init>`).
+- **Ids:** se conservan los de Miscelánea (efectos y botellas `_largo`, `long_`/`strong_` de cupido y enemigo,
+  `fantasma`, `fantasma_largo`, `mareo`); las botellas nuevas, `_largo`/`_fuerte`. No hace falta `MissingMappingsEvent`.
+- **Borrado** lo que se sustituye: `effect/` (cupido y enemigo), el viejo `pociones/` y `client/pociones/` (estado por
+  paquete, niebla con sirena, reventón con sangre, viñeta), el fantasma de `tortura/efectos` (efecto, paquete y cliente),
+  el efecto de controles de `bromas` (la broma sigue y lanza el nuevo), la poción de mareo con náusea de `ModPotions`
+  (el destilador da la nueva) y los sonidos `pociones_berserk`, `pociones_reventar` y `pociones_sirena`. El ojo de la
+  ecolocalización vieja con Simple Voice Chat se conserva (`EcoCliente.habla/hablaYo/hablando/yoHablando`: lo usan el
+  plugin de voz y las llamadas del móvil viejo).
+- **Pehkui** (`maven.modrinth:pehkui:3.8.2+1.20.1-forge`, `compileOnly` + `runtimeOnly` solo para las pruebas): con él,
+  una escala propia `miscelanea:pocion` que multiplica `pehkui:width` y `pehkui:height`; sin él, los mixins de Nova 3.
+  `Tamanos.modo()`; nunca los dos (GameTest `nuncaLasDosEscalasALaVez`). Las GameTests de tamaño se pasan en los dos
+  modos (las `...Propio` fuerzan los mixins). La prueba en el juego va sin Pehkui (no se ha tocado `nova.yml`).
+- **Ganchos para `nova-panel-1`** (hasta entonces: nadie en vanish; admin = op 2):
+  - `Pociones.enVanish` y `Pociones.esAdmin` (servidor): vanish no cuenta para cupido, enemigo ni pisotón, ni se
+    disfraza ni nadie se disfraza de él; nadie se disfraza de un admin.
+  - `Pociones.vetadaEnCreativo(ItemStack)`: el creativo limitado de los rangos tiene que llamarla. Veta las botellas,
+    arrojadizas, persistentes y flechas de las «solo admins», los efectos sueltos y el estofado sospechoso con esos efectos.
+  - `VistaPociones.veVanish` y `VistaPociones.ocultaPorVanish` (cliente): quien ve el vanish ve los nombres del fantasma
+    y el camaleón; la térmica y las huellas no revelan a quien está en vanish.
