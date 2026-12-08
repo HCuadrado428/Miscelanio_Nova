@@ -782,7 +782,7 @@ public final class PruebaVieja {
                 for (var fr : e.getStackTrace().getFrames()) {
                     if (fr.getMethod() == null || fr.getMethod().getType() == null) continue;
                     String clase = fr.getMethod().getType().getName();
-                    if (!clase.startsWith("com.miscelanea.") || clase.contains("PruebaCI") || clase.contains("$$Lambda")) continue;
+                    if (!clase.startsWith("com.miscelanea.") || clase.contains("PruebaVieja") || clase.contains("$$Lambda")) continue;
                     String n = clase.substring(clase.lastIndexOf('.') + 1) + "." + fr.getMethod().getName();
                     if (vistos.add(n)) m.merge(n, 1, Integer::sum);
                 }
@@ -1548,7 +1548,7 @@ public final class PruebaVieja {
     }
 
     private static Runnable piTiro() {
-        return PruebaCI::piDisparar;
+        return PruebaVieja::piDisparar;
     }
 
     // ------------------------------------------------------------------ rifle de catalejo (pasos 140-159)
@@ -1959,7 +1959,7 @@ public final class PruebaVieja {
         });
         // saltar debajo de la cuerda: se agarra. La bajada dura unos 2 s y con shaders cada paso tarda varios segundos
         // (4 fotogramas a 2-4 fps), así que se vigila en cada tick si va colgado y la captura se saca en cuanto lo está
-        sin("rifle_bajo", 6, PruebaCI::rifleBajoCuerda);
+        sin("rifle_bajo", 6, PruebaVieja::rifleBajoCuerda);
         sin("rifle_salta", 12, () -> {
             rifleComprobar();
             rifleColgadoVisto = false;
@@ -2942,7 +2942,7 @@ public final class PruebaVieja {
             a2Mano(r);
             piApuntar(a2Punto(8, -6, 1.5));
         });
-        sin("a2_pintura_tiro", 10, PruebaCI::rifleClic);
+        sin("a2_pintura_tiro", 10, PruebaVieja::rifleClic);
         paso("256_pintura", 4, () -> {});
         sin("a2_pintura_ver", 2, () -> piSrv(sp -> {
             int n = 0;
