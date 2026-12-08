@@ -289,9 +289,10 @@ public class Ranking extends SavedData {
         if (pos == 0) return;
         r.enviar(p.server, cat);
         if (pos == 1) com.miscelanea.logros.LogrosMiscelanea.dar(p, "record");
+        // el récord se anuncia a todos, salvo a quien no puede ver a quien lo ha hecho (está en vanish)
         if (pos == 1)
-            p.server.getPlayerList().broadcastSystemMessage(Component.translatable("msg.miscelanea.arcade.record_mundial", p.getDisplayName(),
-                    nombre(cat), puntos).withStyle(ChatFormatting.GOLD), false);
+            com.miscelanea.admin.Vanish.aTodosLosQueOyen(p.server, Component.translatable("msg.miscelanea.arcade.record_mundial", p.getDisplayName(),
+                    nombre(cat), puntos).withStyle(ChatFormatting.GOLD), p);
         else if (pos <= TOP)
             p.displayClientMessage(Component.translatable("msg.miscelanea.arcade.top", pos).withStyle(ChatFormatting.YELLOW), true);
     }

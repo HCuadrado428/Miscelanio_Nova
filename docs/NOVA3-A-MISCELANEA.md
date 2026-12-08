@@ -146,6 +146,27 @@ El panel de Nova 3 entra entero (`nova-panel-1` y `-2`), sin sustituir nada; los
 limitado de los rangos tiene que conocer las pestañas de Miscelánea (9) y su lista de «solo admins» (bromas, glitch,
 estática, armas…) — **P12**.
 
+**Hecho en `nova-panel-1`** y pendiente para otras ramas:
+- **Premios en dinero de la búsqueda y la carrera:** el panel llega antes que el banco nuevo, así que por ahora los
+  premios son solo objetos. `nova-movil-1` lo enchufa con una línea al registrar el banco:
+  `Premio.banco = (j, cuanto, concepto, autor) -> Banco.mover(j.server, j.getUUID(), cuanto, concepto, autor);`
+  (con eso el panel ya ofrece la casilla del dinero; los topes están en `eventos.competir.*`).
+- **Vanish en el móvil:** la regla de los chats está en `Vanish.dejaAbrirChat`; la agenda y los chats nuevos la tienen
+  que usar (y portar sus GameTests de `AdminPruebas` de Nova 3, que aquí no se traen sin el móvil).
+- **Bloquear acciones del panel** (congelados, para `nova-panel-2`): `PanelRed.bloquear(...)`.
+- **Vanish en el móvil viejo (arreglo mínimo):** `MovilServidor.alcanzable(quien, id)` hace que quien no puede ver a un
+  admin en vanish le vea desconectado en la agenda y no pueda llamarle ni mandarle objetos (`Llamadas`, `Banco.objeto`).
+  `nova-movil-1` sustituye ese móvil: la regla pasa a la agenda, las llamadas y el banco nuevos (y sus GameTests a
+  `RevisionPanelPruebas.movilVeDesconectadoAlDelVanish`).
+- **Creativo limitado y pociones:** `Creativo` tiene una lista de vetos enchufable. El de Miscelánea
+  (`Creativo.pocionVetada`) va por id de efecto (`miscelanea:sed_de_sangre`, `miscelanea:fantasma`), así que sigue valiendo
+  cuando `nova-pociones` sustituya las clases; al juntar las dos ramas basta una línea al registrar las pociones:
+  `Creativo.vetar(Pociones::vetadaEnCreativo);`. Las claves propias de los objetos (su estado, su color) se enchufan con
+  `Creativo.permitirClave(...)`; las de Miscelánea están en `admin/CreativoMiscelanea`.
+- **Moverse sin que cuente como teletransporte** para la búsqueda y la carrera: `Competicion.sinContar(entidad, () -> ...)`
+  alrededor del `teleportTo` (lo usan la tirolina, el gancho del rifle, los asientos de la feria, la pista de baile y el
+  laberinto). El anillo de Medianoche y la ocarina sí cuentan: son teletransportes de verdad.
+
 ### La base que deja `nova-base` (`com.miscelanea.base`)
 - `ArchivoSeguro`: copia `.bien` del último arranque sano y `.roto-<fecha>` si no se lee.
 - `DatosGuardados`: `abrir(servidor, "miscelanea_x", DatosX::new)`, con versión, lo desconocido conservado, por tandas

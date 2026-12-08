@@ -479,6 +479,7 @@ public final class ConfigServidor {
         // ---- lo que viene de Nova 3: claves sueltas (secciones [base], y las de cada sistema según lleguen)
         com.miscelanea.base.Base.definirClaves(b);
         com.miscelanea.movil.Movil.definirClaves(b);
+        com.miscelanea.admin.PanelConfig.definir(b);
 
         SPEC = b.build();
     }

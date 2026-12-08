@@ -150,7 +150,8 @@ public class Polea extends Entity {
         // se suelta delante del poste de llegada, sobre el suelo
         Vec3 dir = haciaPoste(enB);
         Vec3 fin = aterrizaje(enB);
-        jinete.teleportTo(fin.x, fin.y, fin.z);
+        // bajar de la tirolina no es un teletransporte (para la búsqueda y la carrera)
+        com.miscelanea.admin.eventos.carrera.Competicion.sinContar(jinete, () -> jinete.teleportTo(fin.x, fin.y, fin.z));
         jinete.setDeltaMovement(dir.x * v * 0.5, v > 0 ? 0.25 : 0, dir.z * v * 0.5);
         jinete.hurtMarked = true;
         jinete.fallDistance = 0;

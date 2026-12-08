@@ -151,7 +151,9 @@ public class GanchoTirolina extends Polea {
         soltando = true;
         jinete.stopRiding();
         soltando = false;
-        jinete.teleportTo(fin.x, Math.max(fin.y, bp.getY()), fin.z);
+        // bajar de la tirolina no es un teletransporte (para la búsqueda y la carrera)
+        double y = Math.max(fin.y, bp.getY());
+        com.miscelanea.admin.eventos.carrera.Competicion.sinContar(jinete, () -> jinete.teleportTo(fin.x, y, fin.z));
         jinete.setDeltaMovement(h.scale(Math.abs(v) * 0.6).add(0, 0.1, 0));
         jinete.hurtMarked = true;
         jinete.fallDistance = 0;
