@@ -27,8 +27,8 @@ import org.joml.Vector3f;
  *   <li><b>Gigante:</b> empuja el triple, cae «menos» a su escala y, al caer de altura (3 bloques por su escala, no al
  *       saltar), da un pisotón (daño en área sin romper bloques, con tope contra jugadores y con espera).</li>
  *   <li><b>Enano:</b> recibe ×1,5 de daño.</li>
- *   <li><b>Sed de sangre:</b> a puño limpio pega muy fuerte (atributo del efecto) y empuja muchísimo; con algo en la mano
- *       no pega. Contra jugadores, con tope de daño y de empujón; una criatura sedienta, con tope en lo que pega de más. Quien muere así revienta en una nube (sin sangre).</li>
+ *   <li><b>Sed de sangre:</b> a puño limpio pega como poco {@link #DANO_PUNO} (como en Miscelánea) y empuja muchísimo; con
+ *       algo en la mano no pega. Contra jugadores, con tope de daño y de empujón; una criatura sedienta, con tope en lo que pega de más. Quien muere así revienta en una nube (sin sangre).</li>
  *   <li><b>Rebote:</b> sin daño de caída (salvo agachado, que no rebota). <b>Luna:</b> la caída cuenta un cuarto.</li>
  *   <li><b>Burbuja:</b> un golpe la revienta y no hace daño; hasta tocar el suelo, la caída tampoco.</li>
  *   <li><b>Niebla viviente:</b> los monstruos no te fijan como objetivo de lejos.</li>
@@ -91,19 +91,35 @@ public final class Golpes {
         return false;
     }
 
+    /** Al empezar el daño (prioridad alta): el puño sediento pega como poco {@link #DANO_PUNO}; el enano recibe ×1,5. */
     public static float dano(LivingEntity v, DamageSource fuente, float cantidad) {
         if (v.level().isClientSide) return cantidad;
-        if (v instanceof Player && punoSediento(fuente)) cantidad = Math.min(cantidad, ConfigServidor.entero(Pociones.TOPE_SED));
-        // una criatura sedienta contra un jugador: lo que pega de más por la sed, con el mismo tope (su golpe de siempre,
-        // contado como en difícil, no se toca)
-        if (v instanceof Player && mordiscoSediento(fuente) && fuente.getEntity() instanceof LivingEntity a
-                && a.getAttributes().hasAttribute(Attributes.ATTACK_DAMAGE)) {
+        if (punoSediento(fuente)) cantidad = Math.max(cantidad, DANO_PUNO);
+        if (EstadoPociones.pasos(EstadoPociones.de(v)) < 0) cantidad *= 1.5F;
+        return cantidad;
+    }
+
+    /** Mientras pisa el gigante (el daño del pisotón sale de aquí y se reconoce así). */
+    private static boolean pisando;
+
+    /**
+     * Los topes contra jugadores, al final de todo (prioridad la más baja: lo que sumen otros mods después de las pociones
+     * tampoco se los salta): el puño sediento, el golpe de una criatura sedienta (lo que pega de más por la sed), el
+     * enemigo y el pisotón.
+     */
+    public static float tope(LivingEntity v, DamageSource fuente, float cantidad) {
+        if (v.level().isClientSide || !(v instanceof Player)) return cantidad;
+        if (pisando) return Math.min(cantidad, ConfigServidor.entero(Pociones.TOPE_PISOTON));
+        if (fuente.is(com.miscelanea.registry.ModDamageTypes.ENEMIGO)) return Math.min(cantidad, ConfigServidor.entero(Pociones.TOPE_ENEMIGO));
+        if (punoSediento(fuente)) return Math.min(cantidad, ConfigServidor.entero(Pociones.TOPE_SED));
+        // una criatura sedienta: su golpe de siempre (contado como en difícil y, si es enano, ×1,5) no se toca
+        if (mordiscoSediento(fuente) && fuente.getEntity() instanceof LivingEntity a && a.getAttributes().hasAttribute(Attributes.ATTACK_DAMAGE)) {
             MobEffectInstance sed = a.getEffect(Pociones.SED_DE_SANGRE.efecto());
             double extra = sed == null ? 0.0D : ATAQUE_SED * (sed.getAmplifier() + 1);
-            double base = Math.max(0.0D, a.getAttributeValue(Attributes.ATTACK_DAMAGE) - extra);
-            cantidad = Math.min(cantidad, (float) (base * 1.5D) + ConfigServidor.entero(Pociones.TOPE_SED));
+            double base = Math.max(0.0D, a.getAttributeValue(Attributes.ATTACK_DAMAGE) - extra) * 1.5D;
+            if (EstadoPociones.pasos(EstadoPociones.de(v)) < 0) base *= 1.5D;
+            return Math.min(cantidad, (float) base + ConfigServidor.entero(Pociones.TOPE_SED));
         }
-        if (EstadoPociones.pasos(EstadoPociones.de(v)) < 0) cantidad *= 1.5F;
         return cantidad;
     }
 
@@ -163,7 +179,14 @@ public final class Golpes {
         for (LivingEntity t : TicPociones.Cercanos.buscar.buscar(v, radio)) {
             if (t == v || !t.isAlive() || t.isSpectator() || t.distanceToSqr(c) > radio * radio || !TicPociones.cuenta(t)) continue;
             float d = t instanceof Player ? Math.min(dano, ConfigServidor.entero(Pociones.TOPE_PISOTON)) : dano;
-            if (d > 0.0F) t.hurt(fuente, d);
+            if (d > 0.0F) {
+                pisando = true;
+                try {
+                    t.hurt(fuente, d);
+                } finally {
+                    pisando = false;
+                }
+            }
             Vec3 dir = t.position().subtract(c);
             dir = new Vec3(dir.x, 0.0D, dir.z);
             dir = dir.lengthSqr() < 1.0E-4D ? new Vec3(0.0D, 0.0D, 1.0D) : dir.normalize();

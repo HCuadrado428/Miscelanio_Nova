@@ -38,7 +38,7 @@ import java.util.Map;
  * (los sonidos solo los oye él). Cada nivel añade lo suyo:
  * <ul>
  *   <li>0 suave: oscuridad y ruidos falsos de vez en cuando;</li>
- *   <li>1 intenso: además, el miedo y las alucinaciones (el efecto de fantasma);</li>
+ *   <li>1 intenso: además, el miedo y el mareo (desorientado; antes era el fantasma, que ahora es solo de admins);</li>
  *   <li>2 extremo: ruidos seguidos, miedo fuerte y, si no aguanta, se vuelve loco y se hace daño.</li>
  * </ul>
  * Manejo (el panel de detrás): clic derecho = arrancar y parar; agachado = cambiar el nivel (el extremo pide pulsar dos
@@ -197,7 +197,7 @@ public class TanqueBlockEntity extends AparatoBlockEntity implements ConsolaLab 
         v.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 80, 0, false, false, false));
         if (nivel >= 1) {
             v.addEffect(new MobEffectInstance(EfectosRegistro.MIEDO.get(), 60, nivel - 1, false, false, true));
-            v.addEffect(new MobEffectInstance(com.miscelanea.pociones.Pociones.FANTASMA.efecto(), 60, 0, false, false, true));
+            v.addEffect(new MobEffectInstance(com.miscelanea.pociones.Pociones.MAREO.efecto(), 60, 0, false, false, true));
         }
     }
 

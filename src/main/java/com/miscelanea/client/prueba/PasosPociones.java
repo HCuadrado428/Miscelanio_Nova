@@ -35,6 +35,9 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BrewingStandBlockEntity;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.scores.Objective;
+import net.minecraft.world.scores.Scoreboard;
+import net.minecraft.world.scores.criteria.ObjectiveCriteria;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.TickEvent;
 import org.joml.Matrix4f;
@@ -165,8 +168,9 @@ final class PasosPociones {
                 ir(sp, 0.5D, 0.5D, 0.0F, 10.0F);
             });
         });
-        sin("pociones_modo", 1, () -> comprobar("en la prueba en el juego no hay Pehkui: el tamaño tiene que ir por el camino propio",
-                Tamanos.modo() == Tamanos.Modo.PROPIO));
+        // la prueba va dos veces: sin Pehkui (el camino propio) y con Pehkui en el cliente (su escala)
+        sin("pociones_modo", 1, () -> comprobar("el tamaño no va por " + (Tamanos.hayPehkui() ? "Pehkui" : "el camino propio") + ": " + Tamanos.modo(),
+                Tamanos.modo() == (Tamanos.hayPehkui() ? Tamanos.Modo.PEHKUI : Tamanos.Modo.PROPIO)));
         tamanos(mc);
         espejismo(mc);
         eco(mc);
@@ -176,6 +180,7 @@ final class PasosPociones {
         iman(mc);
         termica(mc);
         pantalla(mc);
+        recuperado(mc);
         iconosYSoporte(mc);
     }
 
@@ -305,11 +310,28 @@ final class PasosPociones {
             otro(2, "Cris", 1.7D, 3.5D, 180.0F, 0);
             beto.getEntityData().set(EstadoPociones.ESPEJO, Optional.of(mc.player.getUUID()));
             marcar(beto, Pociones.ESPEJISMO);
+            // una puntuación debajo del nombre (solo en este cliente): Beto tiene que enseñar la mía (7), no la suya (99)
+            Scoreboard sb = mc.level.getScoreboard();
+            Objective ob = sb.getObjective("prueba_pociones");
+            if (ob == null) ob = sb.addObjective("prueba_pociones", ObjectiveCriteria.DUMMY, net.minecraft.network.chat.Component.literal("puntos"),
+                    ObjectiveCriteria.RenderType.INTEGER);
+            sb.setDisplayObjective(2, ob);
+            sb.getOrCreatePlayerScore(mc.player.getScoreboardName(), ob).setScore(7);
+            sb.getOrCreatePlayerScore("Beto", ob).setScore(99);
+            sb.getOrCreatePlayerScore("Cris", ob).setScore(42);
         });
         sin("espejismo_comprobar", 2, () -> {
             RemotePlayer beto = de(1);
             comprobar("el espejismo no se aplica", beto != null && EspejismoCliente.imitado(beto) != null
                     && beto.getSkinTextureLocation().equals(mc.player.getSkinTextureLocation()));
+            comprobar("la puntuación de debajo del nombre delata al del espejismo",
+                    mc.player.getScoreboardName().equals(EspejismoCliente.nombrePuntuacion(beto, "Beto")));
+            Scoreboard sb = mc.level.getScoreboard();
+            Objective ob = sb.getObjective("prueba_pociones");
+            if (ob != null) {
+                sb.setDisplayObjective(2, null);
+                sb.removeObjective(ob);
+            }
             mc.options.hideGui = true;
         });
     }
@@ -416,8 +438,10 @@ final class PasosPociones {
         });
         // girando la cabeza ~48°: el fantasma cae en el borde izquierdo de la pantalla
         paso("312_fantasma_de_reojo", 20, () -> enServidor(sp -> ir(sp, 0.5D, 0.5D, 48.0F, 8.0F)));
-        sin("fantasma_de_reojo_comprobar", 2, () ->
-                comprobar("al fantasma no se le ve de reojo", VistaPociones.alfa(de(0), 1.0F) == 1.0F));
+        sin("fantasma_de_reojo_comprobar", 2, () -> {
+            comprobar("al fantasma no se le ve de reojo", VistaPociones.alfa(de(0), 1.0F) == 1.0F);
+            comprobar("el fantasma no lleva su tinte azulado", VistaPociones.tinteFantasma(de(0)));
+        });
     }
 
     // ---------------------------------------------------------------- camaleón y huellas
@@ -599,6 +623,81 @@ final class PasosPociones {
         }));
         sin(captura + "_comprobar", 2, () -> comprobar("el shader " + shader + " no se carga: " + PantallaCliente.fallos(),
                 PantallaCliente.cargado(shader)));
+    }
+
+    // ---------------------------------------------------------------- lo que se recupera de Miscelánea (340 a 349)
+
+    private static void recuperado(Minecraft mc) {
+        // gigante ×4 (el nivel III) en tercera persona, con una normal al lado
+        paso("340_gigante_x4_tercera", 50, () -> {
+            quitarOtros();
+            mc.options.hideGui = true;
+            mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
+            otro(1, "Normal", 2.5D, 2.0D, 180.0F, 0);
+            enServidor(sp -> {
+                ordenar(sp, "miscelanea pocion quitar @s");
+                ordenar(sp, "miscelanea pocion dar @s gigante 600 3");
+                ir(sp, 0.5D, 0.5D, 20.0F, 5.0F);
+            });
+        });
+        sin("gigante_x4_comprobar", 2, () -> {
+            comprobar("el gigante III no mide ×4: " + mc.player.getBbHeight(), Math.abs(mc.player.getBbHeight() - 7.2F) < 0.01F);
+            comprobar("el gigante ×4 no llega más lejos: " + mc.player.getBlockReach(), mc.player.getBlockReach() > 8.0D);
+        });
+        paso("341_enano_x4_tercera", 40, () -> {
+            quitarOtros();
+            otro(1, "Normal", 1.2D, 1.2D, 180.0F, 0);
+            enServidor(sp -> {
+                ordenar(sp, "miscelanea pocion quitar @s");
+                ordenar(sp, "miscelanea pocion dar @s enano 600 3");
+                ir(sp, 0.5D, 0.5D, 20.0F, 15.0F);
+            });
+        });
+        sin("enano_x4_comprobar", 2, () -> comprobar("el enano III no mide ×¼: " + mc.player.getBbHeight(), Math.abs(mc.player.getBbHeight() - 0.45F) < 0.01F));
+        // niebla viviente: la propia (niebla gris, ceniza, grano) y la contagiada por otro a pocos bloques
+        paso("342_niebla_propia", 70, () -> {
+            quitarOtros();
+            mc.options.hideGui = false;
+            mc.gui.getChat().clearMessages(false);
+            mc.options.setCameraType(CameraType.FIRST_PERSON);
+            otro(1, "Cris", 1.5D, 4.0D, 180.0F, 0);
+            enServidor(sp -> {
+                ordenar(sp, "miscelanea pocion quitar @s");
+                ordenar(sp, "miscelanea pocion dar @s niebla_viviente 120");
+                ir(sp, 0.5D, 0.5D, 0.0F, 5.0F);
+            });
+        });
+        sin("niebla_propia_comprobar", 2, () -> comprobar("la niebla no se cierra: " + com.miscelanea.client.pociones.NieblaCliente.fuerzaAhora(),
+                com.miscelanea.client.pociones.NieblaCliente.fuerzaAhora() > 0.8F));
+        sin("niebla_quitar", 80, () -> enServidor(sp -> ordenar(sp, "miscelanea pocion quitar @s")));
+        paso("343_niebla_contagiada", 70, () -> {
+            comprobar("al quitarla la niebla no se abre: " + com.miscelanea.client.pociones.NieblaCliente.fuerzaAhora(),
+                    com.miscelanea.client.pociones.NieblaCliente.fuerzaAhora() < 0.1F);
+            marcar(de(1), Pociones.NIEBLA_VIVIENTE);
+        });
+        sin("niebla_contagiada_comprobar", 2, () -> {
+            float f = com.miscelanea.client.pociones.NieblaCliente.fuerzaAhora();
+            comprobar("la niebla de otro a 3,5 bloques no se contagia: " + f, f > 0.4F && f < 0.95F);
+            // en vanish (para este cliente) no contagia: le delataría
+            VistaPociones.ocultaPorVanish = e -> e.getId() == ID + 1;
+        });
+        sin("niebla_vanish", 80, () -> {});
+        sin("niebla_vanish_comprobar", 2, () -> {
+            float f = com.miscelanea.client.pociones.NieblaCliente.fuerzaAhora();
+            VistaPociones.ocultaPorVanish = e -> false;
+            comprobar("la niebla de alguien en vanish se contagia: " + f, f < 0.1F);
+            quitarOtros();
+        });
+        // sed de sangre: la viñeta roja que late
+        paso("344_sed_de_sangre", 30, () -> enServidor(sp -> {
+            ordenar(sp, "miscelanea pocion dar @s sed_de_sangre 60");
+            ir(sp, 0.5D, 0.5D, 0.0F, 5.0F);
+        }));
+        sin("sed_comprobar", 2, () -> {
+            comprobar("la sed de sangre no tiñe la pantalla", com.miscelanea.client.pociones.SangreCliente.activa());
+            mc.options.hideGui = true;
+            enServidor(sp -> ordenar(sp, "miscelanea pocion quitar @s"));
+        });
     }
 
     // ---------------------------------------------------------------- iconos, botellas y soporte

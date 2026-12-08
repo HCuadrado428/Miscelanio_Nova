@@ -2993,5 +2993,23 @@
       }
     ],
     "subtitle": "subtitles.miscelanea.pociones_pompa"
+  },
+  "pociones_berserk": {
+    "sounds": [
+      {
+        "name": "miscelanea:pociones_berserk",
+        "volume": 0.9
+      }
+    ],
+    "subtitle": "subtitles.miscelanea.pociones_berserk"
+  },
+  "pociones_sirena": {
+    "sounds": [
+      {
+        "name": "miscelanea:pociones_sirena",
+        "volume": 0.7
+      }
+    ],
+    "subtitle": "subtitles.miscelanea.pociones_sirena"
   }
 }

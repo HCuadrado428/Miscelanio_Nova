@@ -35,7 +35,7 @@ import java.util.function.Predicate;
  * estado); aquí solo se decide cómo se ve.
  * <ul>
  *   <li><b>Fantasma</b>: solo de reojo. Si cae en el borde de la pantalla de quien mira (entre el {@link #REOJO_DENTRO}
- *       y el {@link #REOJO_FUERA} de la distancia al borde) se ve tal cual; mirado de frente, nada (ni modelo, ni lo que
+ *       y el {@link #REOJO_FUERA} de la distancia al borde) se ve, con su tinte azulado ({@link #TINTE_FANTASMA}); mirado de frente, nada (ni modelo, ni lo que
  *       lleva, ni sombra, ni nombre, ni burbujitas, ni llamas). Se mira en cada fotograma con la proyección de verdad.</li>
  *   <li><b>Camaleón</b>: quieto, casi transparente ({@link #CAMALEON_MIN}); al moverse se ve más (y de cerca, algo
  *       más). Sube deprisa y vuelve a bajar despacio. Por debajo de {@link #CON_CAPAS} no se le ven la armadura, lo
@@ -71,6 +71,14 @@ public final class VistaPociones {
             m00 = Math.abs(p.m00());
             m11 = Math.abs(p.m11());
         }
+    }
+
+    /** El tinte del fantasma cuando se le ve (rojo, verde, azul): azulado y pálido, como en Miscelánea. */
+    public static final float[] TINTE_FANTASMA = {0.72F, 0.86F, 1.0F};
+
+    /** Si esa criatura se dibuja con el tinte del fantasma (la lleva y se la ve; también uno mismo en tercera persona). */
+    public static boolean tinteFantasma(Entity e) {
+        return e instanceof LivingEntity v && EstadoPociones.tiene(v, Pociones.FANTASMA);
     }
 
     /** Al que no se ve no se le dibuja nada (tampoco el nombre). */

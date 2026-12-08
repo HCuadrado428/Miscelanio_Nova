@@ -196,7 +196,8 @@ estática, armas…) — **P12**.
 ## Hecho en `nova-pociones`
 - Paquetes `com.miscelanea.pociones` (común) y `com.miscelanea.client.pociones` (cliente). Lo que tiene evento de
   Forge va por eventos (`PocionesEventos`); el resto, por mixins sin MixinExtras (Miscelánea no lo lleva: `@Inject`,
-  `@ModifyArg`, `@ModifyVariable` y dos `@Redirect` en llamadas únicas: `Inventory.dropAll` y `PostChain.<init>`).
+  `@ModifyArg` y `@ModifyVariable`; ningún `@Redirect` nuevo: lo que suelta un jugador al morir se marca con
+  `LivingDropsEvent` a `LOWEST` y la cadena de shaders rota se cierra con un `@Inject` en el `catch` de `PostChain.load`).
 - **Ids:** se conservan los de Miscelánea (efectos y botellas `_largo`, `long_`/`strong_` de cupido y enemigo,
   `fantasma`, `fantasma_largo`, `mareo`); las botellas nuevas, `_largo`/`_fuerte`. No hace falta `MissingMappingsEvent`.
 - **Borrado** lo que se sustituye: `effect/` (cupido y enemigo), el viejo `pociones/` y `client/pociones/` (estado por
@@ -207,8 +208,19 @@ estática, armas…) — **P12**.
   plugin de voz y las llamadas del móvil viejo).
 - **Pehkui** (`maven.modrinth:pehkui:3.8.2+1.20.1-forge`, `compileOnly` + `runtimeOnly` solo para las pruebas): con él,
   una escala propia `miscelanea:pocion` que multiplica `pehkui:width` y `pehkui:height`; sin él, los mixins de Nova 3.
-  `Tamanos.modo()`; nunca los dos (GameTest `nuncaLasDosEscalasALaVez`). Las GameTests de tamaño se pasan en los dos
-  modos (las `...Propio` fuerzan los mixins). La prueba en el juego va sin Pehkui (no se ha tocado `nova.yml`).
+  `Tamanos.modo()`; nunca los dos (GameTest `nuncaLasDosEscalasALaVez`). El modo **se fija al arrancar el servidor**
+  (`ServerAboutToStartEvent`; cambiar `usar_pehkui` en marcha no hace nada hasta reiniciar) y va en el estado de cada
+  criatura con tamaño (bit 30 de `ESTADO`): el cliente usa ese y no el suyo. La escala de Pehkui se vuelve a poner al
+  clonar, al entrar y al cambiar de dimensión, y se corrige cada segundo. Las GameTests de tamaño se pasan en los dos
+  modos (las `...Propio` fuerzan los mixins) y la prueba en el juego va dos veces (`nova.yml`: sin Pehkui en
+  `prueba-<rama>` y con Pehkui en el cliente en `prueba-<rama>-pehkui`).
+- **Revisión** (arreglos y lo que el dueño quiere conservar de Miscelánea): alcance = el de siempre + lo que suben los
+  ojos (el servidor de Forge 47 valida con `canReach(pos, 1.5)` y `canReach(criatura, 3.0)` desde los ojos), con
+  tope 10/8; gigante hasta ×4 (nivel III) con +25 %/+35 % de velocidad; niebla viviente de Miscelánea (dañina, sirena,
+  ceniza, grano, contagio a 12 bloques solo con PvP y sin vanish); sed de sangre con viñeta roja, golpe de música y 50 a
+  puño (topes contra jugadores a `LOWEST`); fantasma con tinte azulado; espejismo también en la puntuación de debajo del
+  nombre; el laboratorio sin pociones de admin (suero 3 y tanque: mareo); dentro de un aparato no cambia el tamaño; se
+  limpian una vez las claves viejas de `getPersistentData`.
 - **Ganchos para `nova-panel-1`** (hasta entonces: nadie en vanish; admin = op 2):
   - `Pociones.enVanish` y `Pociones.esAdmin` (servidor): vanish no cuenta para cupido, enemigo ni pisotón, ni se
     disfraza ni nadie se disfraza de él; nadie se disfraza de un admin.

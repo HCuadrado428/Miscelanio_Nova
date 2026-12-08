@@ -18,7 +18,6 @@
     "JugadorPocionesMixin",
     "BloqueReboteMixin",
     "ConexionPocionesMixin",
-    "InventarioPocionesMixin",
     "ObjetoSueltoMixin"
   ],
   "client": [
@@ -51,7 +50,8 @@
     "TermicaMixin",
     "TermicaColorMixin",
     "PantallaPocionesMixin",
-    "PostChainCargaMixin"
+    "PostChainCargaMixin",
+    "EspejismoPuntuacionMixin"
   ],
   "injectors": {
     "defaultRequire": 1

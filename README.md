@@ -267,11 +267,11 @@ La **poción de estática** (solo de creativo) te convierte en un ser de ruido d
 
 Casi todos los efectos tienen poción normal, arrojadiza, persistente y flecha (y muchas, larga y fuerte). El **caldero de mezclas** combina varios efectos en un frasco. Las marcadas *(admins)* no tienen receta: solo de creativo o con `/miscelanea pocion dar`.
 
-- **Cuerpo:** Gigante (×2, fuerte ×3; pisotón al caer de altura) y Enano (×½, fuerte ×⅓; cabe por huecos de un bloque). Nunca te dejan atascado: si no cabes, te llevan a un sitio libre o esperan. Con **Pehkui** instalado, el tamaño va por Pehkui. También Helio, Ventilador y Borrachera.
+- **Cuerpo:** Gigante (×2, fuerte ×3, nivel III ×4; +25 % de velocidad; pisotón al caer de altura; llega más lejos) y Enano (×½, fuerte ×⅓, nivel III ×¼; +35 % de velocidad; cabe por huecos de un bloque). Nunca te dejan atascado: si no cabes, te llevan a un sitio libre o esperan; dentro de un aparato no cambias de tamaño. Con **Pehkui** instalado, el tamaño va por Pehkui (se elige al arrancar el servidor). También Helio, Ventilador y Borrachera.
 - **Relaciones:** Cupido (los afectados se atraen; agachado te resistes) y Enemigo (se hacen daño al acercarse). Entre jugadores, solo con PvP y con tope.
 - **Movimiento:** Rebote, Luna (poca gravedad), Pies de hielo y Burbuja (flotas; un golpe la revienta sin daño).
-- **Mente:** Miedo, Espejismo *(admins: te ven como otro jugador)*, Tartamudeo, Sed de sangre *(admins: a puño limpio)* y Mareo. El Miedo también llega con la granada de gas (deja una nube de humo verde) y con el dardo, y trae los sustos del Espantapájaros, con su saco de arpillera por cabeza, que también se puede llevar puesto.
-- **Sigilo:** Fantasma *(admins: solo te ven de reojo)*, Camaleón *(admins: quieto, casi invisible)*, Huellas, Ecolocalización (todo negro y ves en ondas lo que suena; agáchate para dar una palmada; con Simple Voice Chat, quien habla también hace ondas) y Niebla viviente (los monstruos no te ven de lejos). Imán: atrae lo suelto cercano que ves, nunca lo de otro jugador.
+- **Mente:** Miedo, Espejismo *(admins: te ven como otro jugador, con su nombre y su puntuación)*, Tartamudeo, Sed de sangre *(admins: pantalla roja, 50 de daño a puño limpio, con tope contra jugadores)* y Mareo. El Miedo también llega con la granada de gas (deja una nube de humo verde) y con el dardo, y trae los sustos del Espantapájaros, con su saco de arpillera por cabeza, que también se puede llevar puesto.
+- **Sigilo:** Fantasma *(admins: solo te ven de reojo, azulado)*, Camaleón *(admins: quieto, casi invisible)*, Huellas, Ecolocalización (todo negro y ves en ondas lo que suena; agáchate para dar una palmada; con Simple Voice Chat, quien habla también hace ondas) y Niebla viviente (Silent Hill: niebla gris, ceniza, grano y sirena; se contagia a los jugadores a 12 bloques si hay PvP; los monstruos no te ven de lejos). Imán: atrae lo suelto cercano que ves, nunca lo de otro jugador.
 - **Pantalla:** Sepia (la fuerte, en blanco y negro), Ciego al color y Visión térmica *(admins: ves a los seres vivos a través de las paredes)*. Con shaders de Oculus se apagan.
 - **Rol** *(creativo)*:
   - Esencia y Veneno de Dream. El veneno mata al instante, con su propia animación.
@@ -331,7 +331,7 @@ En la pestaña **Tortura**: estaciones donde un cautivo hace de sujeto de prueba
 - **Para medir y anotar:** *cuaderno de laboratorio* (lee las fichas), *pulsómetro* (pulso y miedo de quien tocas), *cronómetro* y *portapapeles* (pone "Sujeto N" a cada jugador).
 - **Estaciones** (solo creativo): *centrífuga* (silla en un brazo que gira, con QTE para aguantar), *cámara de temperatura* (cabina de cristal con termostato de -3 a +3), *tanque de privación sensorial* (oscuridad y ruidos que solo oye el sujeto) y *laberinto de la rata* (un laberinto que se construye solo; el sujeto, encogido, tiene que llegar al queso esquivando baldosas con descarga).
 - **Muestras:** al acabar un experimento, con un *tubo de ensayo* en el inventario, sale una muestra (de mareo, de frío, de calor o de miedo).
-- **Mezclas:** en la *mesa de mezclas* dos ingredientes (muestras, queso o sueros) dan un *suero sin etiquetar* con uno de nueve efectos, siempre el mismo para cada pareja. El *analizador* lo identifica y lo apunta en el cuaderno.
+- **Mezclas:** en la *mesa de mezclas* dos ingredientes (muestras, queso o sueros) dan un *suero sin etiquetar* con uno de nueve efectos, siempre el mismo para cada pareja. El *analizador* lo identifica y lo apunta en el cuaderno. Ninguno es de los «solo admins» (el que daba espejismo da ahora mareo); inyectado a otro jugador, un suero molesto solo le afecta con PvP.
 - **Con receta en supervivencia:** el instrumental (cuaderno, pulsómetro, cronómetro, portapapeles, tubo de ensayo, escáner de anomalías), la ropa (gafas, bata y pantalón) y lo de decorar y equipar el laboratorio: cristal de observación, cartel de biopeligro, taquilla, microscopio, probetas, frigorífico de muestras, puerta de cuarentena y alarma. Las estaciones y las máquinas de sueros son de creativo.
 - **Destilador térmico:** convierte el suavis seco (de The Midnight, cocinado) en sedante clase M con fuego debajo; con una botella de cristal se saca la Poción de sedante.
 
@@ -422,7 +422,7 @@ Además:
 
 - El daño de las armas y de la estática atraviesa en parte la armadura y la Protección, para que siga contando contra equipo muy fuerte.
 - Los jefes (dragón, wither y la etiqueta `forge:bosses`) reciben menos efectos; se ajusta en la configuración.
-- Con **Pehkui** (el mod de tamaños que usa Customizable Player Models), quien entra en un aparato de la sala de juegos, una cápsula del laboratorio, el cepo, la jaula o una atracción de la feria pasa a talla normal mientras está dentro y recupera la suya al salir. Se ajusta en la configuración (`[pehkui]`: `ajustar_talla`, `ajustar_en_feria` y `talla`).
+- Con **Pehkui** (el mod de tamaños que usa Customizable Player Models), quien entra en un aparato de la sala de juegos, una cápsula del laboratorio, el cepo, la jaula o una atracción de la feria pasa a talla normal mientras está dentro y recupera la suya al salir. Mientras está dentro, gigante y enano no le cambian el tamaño. Se ajusta en la configuración (`[pehkui]`: `ajustar_talla`, `ajustar_en_feria` y `talla`).
 - Los contactos y el Bizum se guardan por el identificador interno de cada jugador (UUID), así que cambiarse el nombre (Fakename) no los rompe.
 
 ---

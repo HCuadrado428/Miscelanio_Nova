@@ -29,10 +29,12 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.DoubleSupplier;
 
 /**
- * Gigante y enano. 1.20.1 no tiene atributo de escala: el tamaño es el que dice el estado sincronizado
- * ({@link EstadoPociones}). De él salen, siempre, el paso y el alcance (atributos de Forge, con el tope que acepta el
- * servidor), el salto, el daño, el empujón y el pisotón; y la caja de choque, los ojos, la cámara y el dibujo por uno de
- * dos caminos, <b>nunca los dos a la vez</b> ({@link #modo()}):
+ * Gigante y enano (×2, ×3 y ×4; ×½, ×⅓ y ×¼). 1.20.1 no tiene atributo de escala: el tamaño es el que dice el estado
+ * sincronizado ({@link EstadoPociones}). De él salen, siempre, el paso, la velocidad (+25 % el gigante, +35 % el enano)
+ * y el alcance (atributos de Forge: el de siempre más lo que suben o bajan los ojos, con tope), el salto, el daño, el
+ * empujón y el pisotón; y la caja de choque, los ojos, la cámara y el dibujo por uno de dos caminos, <b>nunca los dos a
+ * la vez</b> ({@link #modo()}, que se fija al arrancar el servidor y va en el estado de cada criatura con tamaño, para
+ * que el cliente use el del servidor y no el suyo):
  * <ul>
  *   <li>{@link Modo#PEHKUI}: si Pehkui está instalado (y {@link #USAR_PEHKUI} encendido), con una escala propia de Pehkui
  *       ({@code miscelanea:pocion}) que multiplica su ancho y su alto ({@link TamanoPehkui}). Así convive con lo que
@@ -52,8 +54,8 @@ public final class Tamanos {
 
     private Tamanos() {}
 
-    /** Hasta dónde llega el tamaño en pasos: ×3 y ×⅓. */
-    public static final int MAX_PASOS = 2;
+    /** Hasta dónde llega el tamaño en pasos: ×4 y ×¼ (el nivel III; las botellas llegan a ×3). */
+    public static final int MAX_PASOS = 3;
     /** Hasta cuántos bloques (en horizontal) se busca un sitio donde quepa. Solo se cambia en las pruebas. */
     public static int radioSitio = 3;
     /** Cada cuántos tics se vuelve a buscar sitio si no lo hubo (mirar si cabe donde está sí es en cada tic). */
@@ -70,6 +72,23 @@ public final class Tamanos {
     private static boolean pehkui;
     /** Solo en las pruebas: el modo que se fuerza (null: el que toque). */
     private static Modo forzado;
+    /** El modo de este servidor: se fija al arrancar (cambiar la clave en caliente no hace nada hasta reiniciar). */
+    private static volatile Modo fijado;
+
+    /** Al arrancar el servidor (con su configuración ya leída): se fija el modo. */
+    public static void fijarModo() {
+        fijado = calcular();
+        com.miscelanea.Miscelanea.LOGGER.info("[miscelanea] Gigante y enano: tamaño por {}", fijado == Modo.PEHKUI ? "Pehkui" : "el mod");
+    }
+
+    /** Al parar el servidor: el siguiente lo vuelve a elegir. */
+    public static void soltarModo() {
+        fijado = null;
+    }
+
+    private static Modo calcular() {
+        return pehkui && com.miscelanea.ConfigServidor.bool(USAR_PEHKUI) ? Modo.PEHKUI : Modo.PROPIO;
+    }
 
     /** Al arrancar (en los dos lados): si Pehkui está, se apunta la escala propia en él. */
     static void elegirModo() {
@@ -93,15 +112,19 @@ public final class Tamanos {
         return pehkui ? TamanoPehkui.actual(e) : 1.0F;
     }
 
-    /** Pone esa escala de la poción en Pehkui (para corregirla; y en las pruebas). */
+    /** Pone esa escala de la poción en Pehkui, sin mirar el estado (solo para las pruebas: lo normal es {@link #corregir}). */
     public static void ponerPehkui(Entity e, float escala) {
         if (pehkui) TamanoPehkui.fijar(e, escala);
     }
 
-    /** Por dónde va ahora la escala. */
+    /**
+     * Por dónde va la escala en este servidor (la que se fijó al arrancar). El cliente no la mira: lee el modo del estado
+     * de cada criatura ({@link EstadoPociones#conPehkui}).
+     */
     public static Modo modo() {
         if (forzado != null) return forzado;
-        return pehkui && com.miscelanea.ConfigServidor.bool(USAR_PEHKUI) ? Modo.PEHKUI : Modo.PROPIO;
+        Modo m = fijado;
+        return m != null ? m : calcular();
     }
 
     /** Solo para las pruebas: fuerza un modo (null para volver al normal). El de Pehkui solo si está. */
@@ -110,66 +133,107 @@ public final class Tamanos {
         forzado = m;
     }
 
-    /** La escala que aplican los mixins propios (caja, ojos, dibujo...): la de verdad sin Pehkui, y 1 con él. */
+    /**
+     * La escala que aplican los mixins propios (caja, ojos, dibujo...): la de verdad si el estado no dice Pehkui, y 1 si
+     * lo dice. En los dos lados sale del estado que pone el servidor: el cliente nunca elige su modo.
+     */
     public static float escalaPropia(LivingEntity e) {
-        return modo() == Modo.PROPIO ? escala(e) : 1.0F;
+        int estado = EstadoPociones.de(e);
+        return EstadoPociones.conPehkui(estado) ? 1.0F : escala(EstadoPociones.pasos(estado));
+    }
+
+    /** La escala que tiene que tener en Pehkui según su estado: la suya si va por Pehkui y 1 si no. */
+    public static float escalaPehkuiDebida(LivingEntity e) {
+        int estado = EstadoPociones.de(e);
+        return EstadoPociones.conPehkui(estado) ? escala(EstadoPociones.pasos(estado)) : 1.0F;
     }
 
     /**
-     * Cuando cambia el estado sincronizado (en los dos lados, desde el mixin de {@code onSyncedDataUpdated}): la caja
-     * nueva en el modo propio, la escala de Pehkui en el otro (solo el servidor; Pehkui la manda a los clientes) y, en
-     * los dos, el paso y el alcance.
+     * Cuando cambia el estado sincronizado (en los dos lados, desde el mixin de {@code onSyncedDataUpdated}): el paso, la
+     * velocidad y el alcance; la escala de Pehkui que toque (la suya, o 1 si va por los mixins: nunca las dos); y la caja.
+     * En el cliente también se pone la de Pehkui (la misma que mandará el servidor), para que no espere al paquete.
      */
     public static void estadoCambiado(LivingEntity e) {
         int pasos = EstadoPociones.pasos(EstadoPociones.de(e));
         atributos(e, pasos);
-        if (modo() == Modo.PEHKUI) {
-            if (!e.level().isClientSide) TamanoPehkui.fijar(e, escala(pasos));
-        } else e.refreshDimensions();
+        if (pehkui) TamanoPehkui.fijar(e, escalaPehkuiDebida(e));
+        e.refreshDimensions();
+    }
+
+    /**
+     * Si la escala de Pehkui no es la que dice su estado, se pone la buena. Pehkui copia todas sus escalas al clonar a un
+     * jugador vivo (volver del End) y otras cosas la pueden tocar: se llama al clonar, al entrar, al cambiar de dimensión
+     * y cada segundo (solo el servidor).
+     */
+    public static void corregir(LivingEntity e) {
+        if (!pehkui) return;
+        float debida = escalaPehkuiDebida(e);
+        if (TamanoPehkui.actual(e) != debida) TamanoPehkui.fijar(e, debida);
     }
 
     // ------------------------------------------------------------------ paso y alcance (atributos de Forge)
 
     private static final java.util.UUID PASO = java.util.UUID.fromString("6d408eb2-5f71-4293-ce3f-4a5b6c7d8e9f"),
             ALCANCE_BLOQUES = java.util.UUID.fromString("4b2e6c90-3d5f-4071-ac1d-2e3f4a5b6c7d"),
-            ALCANCE_ENTIDADES = java.util.UUID.fromString("5c3f7da1-4e60-4182-bd2e-3f4a5b6c7d8e");
+            ALCANCE_ENTIDADES = java.util.UUID.fromString("5c3f7da1-4e60-4182-bd2e-3f4a5b6c7d8e"),
+            VELOCIDAD = java.util.UUID.fromString("2f0c4a7e-1b3d-4e5f-8a9b-0c1d2e3f4a5b");
     /**
-     * Lo más lejos que llega un gigante: para criaturas, 6 (lo de un jugador en creativo); para bloques, 5 (con más, el
-     * cliente pondría o rompería bloques lejos que luego tendría que deshacer).
+     * Lo más lejos que llega un gigante. El servidor de Forge 47.3 acepta poner y romper bloques hasta el atributo + 1,5 de
+     * los ojos al centro del bloque ({@code canReach(pos, 1.5)}) y pegar o usar criaturas hasta el atributo + 3 de los
+     * ojos a su caja ({@code canReach(criatura, 3.0)}): como el atributo es el mismo en los dos lados, lo que el
+     * cliente deja hacer lo acepta el servidor. El tope es para que un gigante ×4 no llegue a medio mundo.
      */
-    public static final double MAX_ALCANCE_ENTIDADES = 6.0D, MAX_ALCANCE_BLOQUES = 5.0D;
+    public static final double MAX_ALCANCE_ENTIDADES = 8.0D, MAX_ALCANCE_BLOQUES = 10.0D;
+    /** Lo más corto que se queda el alcance de un enano. */
+    public static final double MIN_ALCANCE = 1.0D;
+    /** Lo que corre de más el gigante y el enano (como en Miscelánea). */
+    public static final double VELOCIDAD_GIGANTE = 0.25D, VELOCIDAD_ENANO = 0.35D;
 
-    /** El paso (lo que se sube sin saltar) y el alcance, a escala (transitorios: no se guardan). */
+    /**
+     * El paso (lo que se sube sin saltar), la velocidad y el alcance (transitorios: no se guardan). El alcance es el de
+     * siempre más lo que le suben (o bajan) los ojos: así llega, desde sus ojos, a lo mismo que llegaría a su escala.
+     */
     static void atributos(LivingEntity e, int pasos) {
         float s = escala(pasos);
-        modificador(e, net.minecraftforge.common.ForgeMod.STEP_HEIGHT_ADDITION.get(), PASO, e.maxUpStep() * (s - 1.0F), pasos != 0);
-        modificador(e, net.minecraftforge.common.ForgeMod.BLOCK_REACH.get(), ALCANCE_BLOQUES, s, MAX_ALCANCE_BLOQUES, pasos != 0);
-        modificador(e, net.minecraftforge.common.ForgeMod.ENTITY_REACH.get(), ALCANCE_ENTIDADES, s, MAX_ALCANCE_ENTIDADES, pasos != 0);
+        boolean activo = pasos != 0;
+        modificador(e, net.minecraftforge.common.ForgeMod.STEP_HEIGHT_ADDITION.get(), PASO, e.maxUpStep() * (s - 1.0F), activo,
+                net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADDITION);
+        modificador(e, net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED, VELOCIDAD,
+                pasos > 0 ? VELOCIDAD_GIGANTE : VELOCIDAD_ENANO, activo, net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.MULTIPLY_TOTAL);
+        double ojos = ojosNormales(e) * (s - 1.0F);
+        alcance(e, net.minecraftforge.common.ForgeMod.BLOCK_REACH.get(), ALCANCE_BLOQUES, ojos, MAX_ALCANCE_BLOQUES, activo);
+        alcance(e, net.minecraftforge.common.ForgeMod.ENTITY_REACH.get(), ALCANCE_ENTIDADES, ojos, MAX_ALCANCE_ENTIDADES, activo);
     }
 
-    /** El alcance a escala: lo de siempre por la escala, y si crece, como mucho hasta el tope (o lo de siempre si ya pasa). */
-    private static void modificador(LivingEntity e, net.minecraft.world.entity.ai.attributes.Attribute a, java.util.UUID id, float s,
-                                    double max, boolean activo) {
+    /** La altura de los ojos de esa criatura de pie y sin escalar (la de un jugador es fija). */
+    public static double ojosNormales(LivingEntity e) {
+        if (e instanceof Player) return 1.62D;
+        return e.getType().getDimensions().height * 0.85D;
+    }
+
+    /** El alcance: lo de siempre más lo que suben los ojos, como mucho el tope (o lo de siempre si ya pasa) y como poco {@link #MIN_ALCANCE}. */
+    private static void alcance(LivingEntity e, net.minecraft.world.entity.ai.attributes.Attribute a, java.util.UUID id, double ojos,
+                                double max, boolean activo) {
         net.minecraft.world.entity.ai.attributes.AttributeInstance i = e.getAttribute(a);
         if (i == null) return;
-        double base = i.getBaseValue(), quiere = s > 1.0F ? Math.min(base * s, Math.max(base, max)) : base * s;
-        modificador(e, a, id, quiere - base, activo);
+        double base = i.getBaseValue(), quiere = base + ojos;
+        quiere = ojos > 0.0D ? Math.min(quiere, Math.max(base, max)) : Math.max(quiere, Math.min(base, MIN_ALCANCE));
+        modificador(e, a, id, quiere - base, activo, net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADDITION);
     }
 
     private static void modificador(LivingEntity e, net.minecraft.world.entity.ai.attributes.Attribute a, java.util.UUID id, double cuanto,
-                                    boolean activo) {
+                                    boolean activo, net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation op) {
         net.minecraft.world.entity.ai.attributes.AttributeInstance i = e.getAttribute(a);
         if (i == null) return;
         net.minecraft.world.entity.ai.attributes.AttributeModifier m = i.getModifier(id);
         if (activo && cuanto != 0.0D) {
-            if (m != null && m.getAmount() == cuanto) return;
+            if (m != null && m.getAmount() == cuanto && m.getOperation() == op) return;
             if (m != null) i.removeModifier(id);
-            i.addTransientModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(id, "miscelanea_tamano", cuanto,
-                    net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADDITION));
+            i.addTransientModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(id, "miscelanea_tamano", cuanto, op));
         } else if (m != null) i.removeModifier(id);
     }
 
-    /** La escala de esos pasos: 1, ×2, ×3, ×½, ×⅓. */
+    /** La escala de esos pasos: 1, ×2, ×3, ×4, ×½, ×⅓, ×¼. */
     public static float escala(int pasos) {
         if (pasos > 0) return 1 + pasos;
         if (pasos < 0) return 1.0F / (1 - pasos);
@@ -200,6 +264,8 @@ public final class Tamanos {
     static int decidir(LivingEntity e, ServerLevel nivel, int actuales) {
         int quiere = deseados(e);
         if (quiere == actuales) return actuales;
+        // dentro de un aparato (jaula, cepo, cápsulas, atracciones...) no cambia: el aparato le ajusta la talla al entrar
+        if (com.miscelanea.compat.TallaPehkui.enAparato(e)) return actuales;
         float ahora = escala(actuales), luego = escala(quiere);
         if (luego > ahora && !cabe(e, ahora, luego, e.position())) {
             // buscar sitio cuesta: si no lo hubo, no se vuelve a buscar hasta dentro de un rato

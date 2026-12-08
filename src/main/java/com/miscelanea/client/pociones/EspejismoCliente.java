@@ -36,6 +36,15 @@ public final class EspejismoCliente {
         return c == null ? null : c.getPlayerInfo(otro);
     }
 
+    /**
+     * Con qué nombre se busca la puntuación de debajo del nombre ({@code EspejismoPuntuacionMixin}): la del imitado si
+     * imita a alguien (si no, la puntuación le delataría); si no, la suya.
+     */
+    public static String nombrePuntuacion(AbstractClientPlayer j, String suyo) {
+        PlayerInfo otro = imitado(j);
+        return otro == null ? suyo : otro.getProfile().getName();
+    }
+
     /** El nombre que se le ve encima de la cabeza: el del imitado, sin etiqueta de rango (no se copia el rango). */
     @SubscribeEvent
     public static void nombre(RenderNameTagEvent e) {

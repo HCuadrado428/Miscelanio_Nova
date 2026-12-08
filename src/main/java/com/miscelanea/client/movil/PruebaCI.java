@@ -4932,7 +4932,7 @@ public final class PruebaCI {
                         com.miscelanea.laboratorio.AnalizadorBlock.analizar(sp, r);
                         ok = ok && com.miscelanea.laboratorio.Sueros.conocido(r);
                         // beber el suero da su efecto
-                        com.miscelanea.laboratorio.Sueros.aplicar(sp, com.miscelanea.laboratorio.Sueros.tipo(r));
+                        com.miscelanea.laboratorio.Sueros.aplicar(sp, com.miscelanea.laboratorio.Sueros.tipo(r), sp);
                         boolean efecto = sp.hasEffect(com.miscelanea.laboratorio.Sueros.efecto(com.miscelanea.laboratorio.Sueros.tipo(r)));
                         res += "; efecto aplicado " + efecto + "; fichas " + com.miscelanea.laboratorio.Experimentos.fichas(com.miscelanea.laboratorio.Experimentos.cuaderno(sp)).size();
                         ok = ok && efecto && com.miscelanea.laboratorio.Experimentos.fichas(com.miscelanea.laboratorio.Experimentos.cuaderno(sp)).size() == 1;
@@ -5010,7 +5010,7 @@ public final class PruebaCI {
                 sp.removeAllEffects();
                 sp.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(com.miscelanea.laboratorio.LabRegistro.BATA.get()));
                 sp.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(com.miscelanea.laboratorio.LabRegistro.GAFAS.get()));
-                com.miscelanea.laboratorio.Sueros.aplicar(sp, 1);
+                com.miscelanea.laboratorio.Sueros.aplicar(sp, 1, sp);
                 var ef = sp.getEffect(com.miscelanea.laboratorio.Sueros.efecto(1));
                 int dur = ef == null ? -1 : ef.getDuration();
                 boolean ropa = dur > 400 && dur <= 451;
@@ -5116,7 +5116,7 @@ public final class PruebaCI {
                 }
                 // 5. la puerta de cuarentena: limpio pasa; con suero, no; con bata, sí
                 boolean limpia = com.miscelanea.laboratorio.PuertaCuarentenaBlock.esLimpio(sp);
-                com.miscelanea.laboratorio.Sueros.aplicar(sp, 1);
+                com.miscelanea.laboratorio.Sueros.aplicar(sp, 1, sp);
                 boolean sucio = !com.miscelanea.laboratorio.PuertaCuarentenaBlock.esLimpio(sp) || sp.isCreative();
                 sp.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(com.miscelanea.laboratorio.LabRegistro.BATA.get()));
                 boolean conBata2 = com.miscelanea.laboratorio.PuertaCuarentenaBlock.esLimpio(sp);

@@ -69,8 +69,8 @@ public final class Pociones {
     private static Map<MobEffect, Pocion> porEfecto;
     /** Los ids ({@code miscelanea:espejismo}) de las botellas solo para admins. */
     private static final Set<String> DE_ADMIN = new HashSet<>();
-    /** Las marcas que caben en el estado que se reparte (los 8 bits bajos son el tamaño). */
-    public static final int MAX_MARCAS = 23;
+    /** Las marcas que caben en el estado que se reparte (los 8 bits bajos son el tamaño y el 30, el modo). */
+    public static final int MAX_MARCAS = 22;
     private static int marcas;
 
     public static final int SEGUNDO = 20, MINUTO = 60 * SEGUNDO;
@@ -86,8 +86,12 @@ public final class Pociones {
             .dura(90 * SEGUNDO, 4 * MINUTO).receta(() -> Potions.AWKWARD, () -> Items.ECHO_SHARD));
     public static final Pocion SED_DE_SANGRE = registrar(new Pocion("sed_de_sangre", MobEffectCategory.BENEFICIAL, 0xB0121B)
             .dura(30 * SEGUNDO, 90 * SEGUNDO).soloAdmin());
-    public static final Pocion NIEBLA_VIVIENTE = registrar(new Pocion("niebla_viviente", MobEffectCategory.BENEFICIAL, 0x9E9A93)
-            .receta(() -> Potions.AWKWARD, () -> Items.INK_SAC));
+    /**
+     * Silent Hill: dañina (como en Miscelánea). Se ve (se contagia la niebla a los jugadores de alrededor) solo si es un
+     * jugador, con PvP y sin vanish ({@link EstadoPociones#marcasDe}).
+     */
+    public static final Pocion NIEBLA_VIVIENTE = registrar(new Pocion("niebla_viviente", MobEffectCategory.HARMFUL, 0x9E9A93)
+            .seVe().receta(() -> Potions.AWKWARD, () -> Items.INK_SAC));
     // ------------------------------------------------------------------ amor
     public static final Pocion CUPIDO = registrar(new Pocion("cupido", MobEffectCategory.NEUTRAL, 0xFF6FA8)
             .fuerte(90 * SEGUNDO).ids("long_cupido", "strong_cupido").receta(() -> Potions.AWKWARD, () -> Items.PINK_PETALS));
@@ -130,6 +134,9 @@ public final class Pociones {
     public static final RegistryObject<SoundEvent> PALMADA = sonido("pociones_palmada");
     public static final RegistryObject<SoundEvent> POMPA = sonido("pociones_pompa");
     public static final RegistryObject<SoundEvent> PISOTON = sonido("pociones_pisoton");
+    /** El golpe de música de la sed de sangre y la sirena lejana de la niebla viviente (los de Miscelánea). */
+    public static final RegistryObject<SoundEvent> BERSERK = sonido("pociones_berserk");
+    public static final RegistryObject<SoundEvent> SIRENA = sonido("pociones_sirena");
 
     // ------------------------------------------------------------------ topes contra jugadores
     public static final String TOPE_SED = "pociones.sed_de_sangre.tope_jugadores", TOPE_ENEMIGO = "pociones.enemigo.tope_jugadores",
@@ -169,7 +176,8 @@ public final class Pociones {
         if (p.id.equals("sed_de_sangre")) {
             e.addAttributeModifier(Attributes.ATTACK_DAMAGE, "5d0e3c1a-7a52-4f1e-9b4c-2a6d8e0f1b37", Golpes.ATAQUE_SED,
                     AttributeModifier.Operation.ADDITION);
-            e.addAttributeModifier(Attributes.ATTACK_SPEED, "6e1f4d2b-8b63-4a2f-8c5d-3b7e9f1a2c48", 1.0D,
+            // el id de siempre de Miscelánea (si no, un efecto guardado con el viejo dejaría el modificador puesto)
+            e.addAttributeModifier(Attributes.ATTACK_SPEED, "7c1f6a52-3d2e-4b7a-9c1d-5e8f0a2b4c6d", 1.0D,
                     AttributeModifier.Operation.MULTIPLY_TOTAL);
         }
         return e;
@@ -212,7 +220,7 @@ public final class Pociones {
         ConfigServidor.definirEntero(b, MAX_CAMALEON, 120, 1, 3600,
                 "Camaleón: lo más que puede durar, en segundos (una más larga se recorta).");
         ConfigServidor.definirBool(b, Tamanos.USAR_PEHKUI, true,
-                "Gigante y enano: si Pehkui está instalado, el tamaño va por su escala (si no, o con esto apagado, por la propia del mod). Se mira al arrancar.");
+                "Gigante y enano: si Pehkui está instalado, el tamaño va por su escala (si no, o con esto apagado, por la propia del mod). Se mira solo al arrancar el servidor: cambiarlo en marcha no hace nada hasta reiniciar.");
     }
 
     // ------------------------------------------------------------------ recetas

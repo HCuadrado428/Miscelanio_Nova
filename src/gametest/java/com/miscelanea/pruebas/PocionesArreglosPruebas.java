@@ -383,7 +383,7 @@ public class PocionesArreglosPruebas {
     public static void comandoEspejismo(GameTestHelper h) {
         ServerPlayer ana = jugador(h, "cmd_espejo_ana", 1.5D, 2.0D, 1.5D), beto = jugador(h, "cmd_espejo_beto", 2.5D, 2.0D, 1.5D);
         MinecraftServer s = h.getLevel().getServer();
-        List<ServerPlayer> lista = s.getPlayerList().getPlayers();
+        List<ServerPlayer> lista = listaDeJugadores(s);
         Function<MinecraftServer, Collection<ServerPlayer>> antes = Espejismos.conectados;
         List<ServerPlayer> conectados = new ArrayList<>(List.of(ana, beto));
         Espejismos.conectados = x -> conectados;
@@ -412,6 +412,18 @@ public class PocionesArreglosPruebas {
             TicPociones.tic(ana);
         }
         h.succeed();
+    }
+
+    /** La lista de jugadores de verdad del servidor ({@code getPlayers()} no se deja cambiar). */
+    @SuppressWarnings("unchecked")
+    private static List<ServerPlayer> listaDeJugadores(MinecraftServer s) {
+        try {
+            java.lang.reflect.Field f = net.minecraft.server.players.PlayerList.class.getDeclaredField("players");
+            f.setAccessible(true);
+            return (List<ServerPlayer>) f.get(s.getPlayerList());
+        } catch (ReflectiveOperationException e) {
+            throw new GameTestAssertException("no se puede llegar a la lista de jugadores: " + e);
+        }
     }
 
     // ------------------------------------------------------------------ al morir

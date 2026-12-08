@@ -20,4 +20,11 @@ public final class PocionesClienteMod {
     public static void preparar(FMLClientSetupEvent e) {
         EcoCliente.registrar();
     }
+
+    /** Por debajo del HUD (la barra y lo demás se siguen viendo): la viñeta de la sed de sangre y el grano de la niebla. */
+    @SubscribeEvent
+    public static void capas(net.minecraftforge.client.event.RegisterGuiOverlaysEvent e) {
+        e.registerBelowAll("pociones_sangre", SangreCliente::hud);
+        e.registerBelowAll("pociones_niebla", NieblaCliente::hud);
+    }
 }
