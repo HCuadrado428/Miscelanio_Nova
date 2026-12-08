@@ -479,6 +479,8 @@ public final class ConfigServidor {
         // ---- lo que viene de Nova 3: claves sueltas (secciones [base], y las de cada sistema según lleguen)
         com.miscelanea.base.Base.definirClaves(b);
         com.miscelanea.movil.Movil.definirClaves(b);
+        com.miscelanea.admin.PanelConfig.definir(b);
+        com.miscelanea.pociones.Pociones.definirClaves(b);
 
         SPEC = b.build();
     }
@@ -792,6 +794,12 @@ public final class ConfigServidor {
         } catch (Exception e) {
             return v.getDefault() instanceof String t ? t : "";
         }
+    }
+
+    /** El valor de fábrica de esa clave suelta (dice también su tipo), o null si no existe. */
+    public static Object deFabrica(String clave) {
+        ForgeConfigSpec.ConfigValue<?> v = CLAVES.get(clave);
+        return v == null ? null : v.getDefault();
     }
 
     /** Las claves sueltas que hay, en el orden en que se definieron. */

@@ -89,7 +89,8 @@ public class AsientoFeria extends Entity {
                 for (Entity p : java.util.List.copyOf(getPassengers())) {
                     p.stopRiding();
                     Vec3 s = sueloSeguro();
-                    p.teleportTo(s.x, s.y, s.z);
+                    // bajar de la atracción no es un teletransporte (para la búsqueda y la carrera)
+                    com.miscelanea.admin.eventos.carrera.Competicion.sinContar(p, () -> p.teleportTo(s.x, s.y, s.z));
                     p.fallDistance = 0;
                 }
                 discard();

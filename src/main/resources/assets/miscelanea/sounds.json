@@ -2001,33 +2001,6 @@
     ],
     "subtitle": "subtitles.miscelanea.pociones_palmada"
   },
-  "pociones_berserk": {
-    "sounds": [
-      {
-        "name": "miscelanea:pociones_berserk",
-        "volume": 0.9
-      }
-    ],
-    "subtitle": "subtitles.miscelanea.pociones_berserk"
-  },
-  "pociones_reventar": {
-    "sounds": [
-      {
-        "name": "miscelanea:pociones_reventar",
-        "volume": 0.9
-      }
-    ],
-    "subtitle": "subtitles.miscelanea.pociones_reventar"
-  },
-  "pociones_sirena": {
-    "sounds": [
-      {
-        "name": "miscelanea:pociones_sirena",
-        "volume": 0.7
-      }
-    ],
-    "subtitle": "subtitles.miscelanea.pociones_sirena"
-  },
   "pociones_pisoton": {
     "sounds": [
       {
@@ -3012,5 +2985,31 @@
       }
     ],
     "subtitle": "subtitles.miscelanea.canon_disparo_lejos"
+  },
+  "pociones_pompa": {
+    "sounds": [
+      {
+        "name": "miscelanea:pociones_pompa"
+      }
+    ],
+    "subtitle": "subtitles.miscelanea.pociones_pompa"
+  },
+  "pociones_berserk": {
+    "sounds": [
+      {
+        "name": "miscelanea:pociones_berserk",
+        "volume": 0.9
+      }
+    ],
+    "subtitle": "subtitles.miscelanea.pociones_berserk"
+  },
+  "pociones_sirena": {
+    "sounds": [
+      {
+        "name": "miscelanea:pociones_sirena",
+        "volume": 0.7
+      }
+    ],
+    "subtitle": "subtitles.miscelanea.pociones_sirena"
   }
 }

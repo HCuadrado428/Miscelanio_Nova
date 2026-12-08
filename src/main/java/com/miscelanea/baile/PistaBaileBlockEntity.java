@@ -92,7 +92,8 @@ public class PistaBaileBlockEntity extends BlockEntity {
         net.minecraft.core.Direction f = getBlockState().getValue(PistaBaileBlock.FACING);
         Vec3 v = hueco(worldPosition, f, i);
         if (!libre(v)) return false;
-        sp.teleportTo(sp.serverLevel(), v.x, v.y, v.z, f.toYRot(), 0);
+        // ponerse en su sitio de la pista no es un teletransporte (para la búsqueda y la carrera)
+        com.miscelanea.admin.eventos.carrera.Competicion.sinContar(sp, () -> sp.teleportTo(sp.serverLevel(), v.x, v.y, v.z, f.toYRot(), 0));
         sp.setDeltaMovement(Vec3.ZERO);
         return true;
     }

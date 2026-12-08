@@ -169,8 +169,10 @@ public final class Duelo {
         sonar(tirador, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 0.8F, 1.0F);
         Component aviso = Component.translatable("pistola.miscelanea.duelo.resultado", tirador.getDisplayName(), victima.getDisplayName(), seg)
                 .withStyle(ChatFormatting.GOLD);
+        // a quien no puede ver a uno de los dos (está en vanish) no se le nombra
         for (ServerPlayer p : tirador.server.getPlayerList().getPlayers())
-            if (p.level() == tirador.level() && p.distanceToSqr(tirador) < 64 * 64) p.sendSystemMessage(aviso);
+            if (p.level() == tirador.level() && p.distanceToSqr(tirador) < 64 * 64 && com.miscelanea.admin.Vanish.puedeOir(p, tirador, victima))
+                p.sendSystemMessage(aviso);
         if (!tirador.server.getPlayerList().getPlayers().contains(victima)) victima.sendSystemMessage(aviso);
         ganadorPrueba = tirador.getGameProfile().getName();
         com.miscelanea.logros.LogrosMiscelanea.dar(tirador, "revolver_duelo");

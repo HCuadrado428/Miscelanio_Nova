@@ -30,10 +30,11 @@
 14. [Rave, discoteca y concierto](#rave-discoteca-y-concierto)
 15. [Colección, pesca y tesoros](#colección-pesca-y-tesoros)
 16. [Casa, cocina y movimiento](#casa-cocina-y-movimiento)
-17. [Comandos](#comandos)
-18. [Configuración](#configuración)
-19. [Compatibilidad con otros mods](#compatibilidad-con-otros-mods)
-20. [Compilar desde el código](#compilar-desde-el-código)
+17. [Panel de admins](#panel-de-admins)
+18. [Comandos](#comandos)
+19. [Configuración](#configuración)
+20. [Compatibilidad con otros mods](#compatibilidad-con-otros-mods)
+21. [Compilar desde el código](#compilar-desde-el-código)
 
 ---
 
@@ -271,12 +272,14 @@ La **poción de estática** (solo de creativo) te convierte en un ser de ruido d
 
 ## Pociones y efectos
 
-Casi todos los efectos tienen poción normal, arrojadiza, persistente y flecha. El **caldero de mezclas** combina varios efectos en un frasco.
+Casi todos los efectos tienen poción normal, arrojadiza, persistente y flecha (y muchas, larga y fuerte). El **caldero de mezclas** combina varios efectos en un frasco. Las marcadas *(admins)* no tienen receta: solo de creativo o con `/miscelanea pocion dar`.
 
-- **Relaciones:** Cupido (atrae a los afectados entre sí) y Enemigo (se hacen daño al acercarse).
-- **Cuerpo:** Gigante, Enano, Helio, Ventilador y Borrachera.
-- **Mente:** Miedo, Espejismo, Tartamudeo y Sed de sangre. El Miedo también llega con la granada de gas (deja una nube de humo verde) y con el dardo, y trae los sustos del Espantapájaros, con su saco de arpillera por cabeza, que también se puede llevar puesto.
-- **Sigilo:** Fantasma *(creativo: eres invisible y solo apareces de golpe, tal cual, por el rabillo del ojo de los demás)*, Ecolocalización (con Simple Voice Chat, los jugadores solo se ven mientras hablan, y tu voz también hace ondas) y Niebla viviente.
+- **Cuerpo:** Gigante (×2, fuerte ×3, nivel III ×4; +25 % de velocidad; pisotón al caer de altura; llega más lejos) y Enano (×½, fuerte ×⅓, nivel III ×¼; +35 % de velocidad; cabe por huecos de un bloque). Nunca te dejan atascado: si no cabes, te llevan a un sitio libre o esperan; dentro de un aparato no cambias de tamaño. Con **Pehkui** instalado, el tamaño va por Pehkui (se elige al arrancar el servidor). También Helio, Ventilador y Borrachera.
+- **Relaciones:** Cupido (los afectados se atraen; agachado te resistes) y Enemigo (se hacen daño al acercarse). Entre jugadores, solo con PvP y con tope.
+- **Movimiento:** Rebote, Luna (poca gravedad), Pies de hielo y Burbuja (flotas; un golpe la revienta sin daño).
+- **Mente:** Miedo, Espejismo *(admins: te ven como otro jugador, con su nombre y su puntuación)*, Tartamudeo, Sed de sangre *(admins: pantalla roja, 50 de daño a puño limpio, con tope contra jugadores)* y Mareo. El Miedo también llega con la granada de gas (deja una nube de humo verde) y con el dardo, y trae los sustos del Espantapájaros, con su saco de arpillera por cabeza, que también se puede llevar puesto.
+- **Sigilo:** Fantasma *(admins: solo te ven de reojo, azulado)*, Camaleón *(admins: quieto, casi invisible)*, Huellas, Ecolocalización (todo negro y ves en ondas lo que suena; agáchate para dar una palmada; con Simple Voice Chat, quien habla también hace ondas) y Niebla viviente (Silent Hill: niebla gris, ceniza, grano y sirena; se contagia a los jugadores a 12 bloques si hay PvP; los monstruos no te ven de lejos). Imán: atrae lo suelto cercano que ves, nunca lo de otro jugador.
+- **Pantalla:** Sepia (la fuerte, en blanco y negro), Ciego al color y Visión térmica *(admins: ves a los seres vivos a través de las paredes)*. Con shaders de Oculus se apagan.
 - **Rol** *(creativo)*:
   - Esencia y Veneno de Dream. El veneno mata al instante, con su propia animación.
   - Anillo de medianoche: mantén clic derecho para ir a The Midnight.
@@ -284,24 +287,34 @@ Casi todos los efectos tienen poción normal, arrojadiza, persistente y flecha. 
   - Muestra de glitch.
   - Estática (ver la sección anterior).
 
+Los efectos molestos que te echa otro jugador solo te afectan con el PvP del servidor encendido. Cada poción tiene su interruptor en la configuración del servidor (`pociones.<nombre>.activa`).
+
 ---
 
-**Se pueden hacer en el soporte para pociones** (sobre una poción rara; la redstone las alarga; la pólvora y el aliento de dragón, como siempre):
+**Se pueden hacer en el soporte para pociones** (sobre una poción rara; la redstone las alarga, el polvo de piedra luminosa las potencia si tienen fuerte; la pólvora y el aliento de dragón, como siempre):
 
 | Ingrediente | Poción |
 | --- | --- |
-| Seta roja | Gigante |
-| Seta marrón (o Gigante + ojo de araña fermentado) | Enano |
+| Seta roja | Gigante (fuerte) |
+| Seta marrón (o Gigante + ojo de araña fermentado) | Enano (fuerte) |
 | Fragmento de eco | Ecolocalización |
 | Tinta de calamar | Niebla viviente |
-| Fragmento de amatista | Espejismo |
+| Pétalos rosas (Cupido) y Cupido + ojo de araña fermentado (Enemigo) | Cupido / Enemigo (fuertes) |
+| Bola de slime | Rebote |
+| Calcita | Luna |
+| Hielo compacto | Pies de hielo (fuerte) |
+| Pepino de mar | Burbuja |
+| Patata venenosa (y Mareo + ojo de araña fermentado: Controles cambiados) | Mareo (fuerte) |
+| Barro | Huellas |
+| Hierro en bruto | Imán (fuerte: más alcance) |
+| Tinte marrón | Sepia (fuerte: blanco y negro) |
+| Tinte gris claro | Ciego al color |
 | Pluma | Helio |
 | Bola de nieve | Ventilador |
 | Trigo | Borrachera |
 | Granos de cacao | Tartamudeo |
-| Pétalos rosas (Cupido) y Cupido + ojo de araña fermentado (Enemigo) | Cupido / Enemigo |
 
-Sed de sangre y Fantasma siguen siendo solo de creativo.
+Espejismo, Sed de sangre, Fantasma, Camaleón y Visión térmica son solo de admins (sin receta).
 
 ## Bromas
 
@@ -325,7 +338,7 @@ En la pestaña **Tortura**: estaciones donde un cautivo hace de sujeto de prueba
 - **Para medir y anotar:** *cuaderno de laboratorio* (lee las fichas), *pulsómetro* (pulso y miedo de quien tocas), *cronómetro* y *portapapeles* (pone "Sujeto N" a cada jugador).
 - **Estaciones** (solo creativo): *centrífuga* (silla en un brazo que gira, con QTE para aguantar), *cámara de temperatura* (cabina de cristal con termostato de -3 a +3), *tanque de privación sensorial* (oscuridad y ruidos que solo oye el sujeto) y *laberinto de la rata* (un laberinto que se construye solo; el sujeto, encogido, tiene que llegar al queso esquivando baldosas con descarga).
 - **Muestras:** al acabar un experimento, con un *tubo de ensayo* en el inventario, sale una muestra (de mareo, de frío, de calor o de miedo).
-- **Mezclas:** en la *mesa de mezclas* dos ingredientes (muestras, queso o sueros) dan un *suero sin etiquetar* con uno de nueve efectos, siempre el mismo para cada pareja. El *analizador* lo identifica y lo apunta en el cuaderno.
+- **Mezclas:** en la *mesa de mezclas* dos ingredientes (muestras, queso o sueros) dan un *suero sin etiquetar* con uno de nueve efectos, siempre el mismo para cada pareja. El *analizador* lo identifica y lo apunta en el cuaderno. Ninguno es de los «solo admins» (el que daba espejismo da ahora mareo); inyectado a otro jugador, un suero molesto solo le afecta con PvP.
 - **Con receta en supervivencia:** el instrumental (cuaderno, pulsómetro, cronómetro, portapapeles, tubo de ensayo, escáner de anomalías), la ropa (gafas, bata y pantalón) y lo de decorar y equipar el laboratorio: cristal de observación, cartel de biopeligro, taquilla, microscopio, probetas, frigorífico de muestras, puerta de cuarentena y alarma. Las estaciones y las máquinas de sueros son de creativo.
 - **Destilador térmico:** convierte el suavis seco (de The Midnight, cocinado) en sedante clase M con fuego debajo; con una botella de cristal se saca la Poción de sedante.
 
@@ -374,6 +387,71 @@ Configuración en `[rave]` (alcance de la música). Las recetas están en el CHA
 
 ---
 
+## Panel de admins
+
+Una pantalla para llevar el servidor sin escribir comandos (viene de Nova 3). Se abre con su tecla (**O** por defecto,
+se cambia en Controles → Miscelánea) y solo si eres **op** o tienes un **rango** que te dé alguna sección: a los demás
+la tecla no les hace nada. El servidor comprueba cada cosa que se pide desde el panel. Tiene el aspecto de las pantallas
+de opciones del juego; las secciones están en la fila de botones de arriba.
+
+| Sección | Qué hace | Quién |
+|---|---|---|
+| **Jugadores** | Los conectados y su rango; dar o quitar el rango a cada uno | Solo op |
+| **Rangos** | Crear, renombrar y borrar rangos: nombre, etiqueta, color, secciones del panel que da, **qué puede coger en creativo** y quién lo tiene | Solo op |
+| **Vanish** | Un interruptor para ti (ver abajo) | Op, o un rango que la dé |
+| **Mundo** | Hora (amanecer, mediodía, atardecer, medianoche) y clima (despejado, lluvia, tormenta) | Op, o un rango que la dé |
+| **Eventos** | Piñata, aviso a todos, cuenta atrás, búsqueda del tesoro y carrera (ver abajo) | Op, o un rango que la dé |
+
+- **Rangos:** son del mod (no hace falta LuckPerms). Hasta 32; un jugador tiene como mucho uno. La **etiqueta** del rango
+  sale delante del nombre en el chat, en el tabulador y encima de la cabeza, sin tocar los equipos del marcador. Un rango
+  nunca puede dar las secciones Jugadores ni Rangos: repartir permisos es cosa de los op.
+- **Creativo por rango:** en Rangos → «Permisos» se enciende «Limitar el creativo» y se eligen pestañas enteras del
+  creativo (las del juego y las de Miscelánea) u objetos sueltos. Por defecto no hay nada vetado: el op elige. Quien tiene
+  ese rango (y no es op) no puede sacar del creativo nada más: lo comprueba el servidor en cada objeto, también por dentro
+  (cofres con cosas) y al clonar con el clic central, y con límite tampoco usa ni coloca en creativo lo que no está en la
+  lista. Solo pasan los datos que el creativo pone de por sí (desgaste, nombre, encantamientos hasta su máximo, las
+  pociones del juego, el vuelo de un cohete, el dibujo de un estandarte, cofres con objetos de la lista…) y lo propio de
+  los objetos de Miscelánea, acotado: el color del láser, de la Medigun o de los muebles, el dibujo de las chapas y el
+  estado de las armas (munición hasta lo que cabe y de la que el rango puede coger, tiempos, calor, óxido, el arma del
+  estuche de violín…). Un cofre con botín, un arma con atributos o una poción a medida, no. Las **pociones de admin**
+  (espejismo, sed de sangre, fantasma, camaleón y visión térmica, que no tienen receta) no se cogen nunca con límite, en
+  ninguna forma (botella, arrojadiza, persistente, flecha, estofado) ni dentro de un cofre.
+  Tampoco lo que guarda criaturas o efectos a medida (la mochila del Aspirafantasmas con capturas, las mezclas de Dream). En su pantalla del creativo solo ve lo que puede coger. Si un
+  mod añade objetos a una pestaña marcada entera, hay que abrir el rango y guardar para que entren (el panel avisa).
+- **Vanish:** no sales en el tabulador, no se ve tu nombre encima, no se anuncia tu entrada ni tu salida, no cuentas en
+  la lista de servidores, en `/list`, al completar nombres ni en la consulta del servidor (`enable-query`), y tus muertes
+  y logros no salen en el chat (tampoco las de equipos). Si matas a alguien, a quien no puede verte le sale «alguien» en
+  vez de tu nombre; tus récords del ranking y tus duelos no se anuncian, y si lanzas la búsqueda o la carrera la lanza
+  «el staff». En el móvil sigues en la agenda de los demás, pero
+  desconectado (los op y quien tenga la sección te ven conectado): nadie te abre un chat nuevo, no te pueden llamar ni
+  mandar objetos, y coger o soltar el móvil no se nota. Tú sí puedes abrir chats, y los que ya tenías siguen funcionando.
+  Con las pociones, en vanish no cuentas para cupido, enemigo ni el pisotón, ni te disfrazas con el espejismo ni nadie se
+  disfraza de ti, y la visión térmica, las huellas y la niebla contagiada no te delatan. **Tu cuerpo se
+  sigue viendo**: no es invisibilidad. Los op y quien tenga la sección te ven marcado con «(vanish)». Se guarda al salir.
+  Tapa, no es un secreto total: lo que escribas en el chat se ve, `@a` te incluye y un cliente modificado puede saber que
+  estás. Quien está en vanish tampoco sale en los **minimapas** de los demás (Xaero's, JourneyMap, VoxelMap, FTB Chunks):
+  va en el cliente y no depende de que estén instalados, pero no se ha podido probar con ellos en marcha.
+- **Eventos:** la **piñata** (un jugador conectado suelta chuches cuando otro le pega; un minuto, con barra, tope de
+  chuches y botón de parar; solo se le anulan los golpes de otros jugadores y mientras lo es no puede hacer daño a nadie;
+  entre una y otra hay 2 minutos de espera), el **aviso a todos** (texto corto en grande) y la **cuenta atrás**.
+- **Búsqueda del tesoro y carrera:** en «Preparar», la búsqueda apunta **cofres del tesoro** (hasta 10) donde miras (no
+  aparecen hasta el «¡Ya!» y se quitan al acabar) y la carrera marca la **salida**, hasta 8 **puntos de control** y la
+  **meta** donde estás. En «Premios», para los tres primeros, un objeto de la lista de la configuración con tope de
+  cantidad y/o **dinero del banco del móvil** (solo si lo da un op; con tope por puesto y por día para cada op, y el banco
+  apunta en el registro quién lo ha dado). Con menos de 3
+  participantes se juega sin premios. Juegan los conectados al lanzarla, menos quien la lanza, los que están en vanish,
+  creativo o espectador y, en la búsqueda, los op y quien tiene la sección Eventos (saben dónde están los cofres). Queda
+  fuera quien se teletransporta (comandos, perlas, fruta coral: lo avisa el propio juego; bajar de una tirolina o de una
+  atracción, ponerse en la pista de baile o entrar en el laberinto del laboratorio no cuentan), se pone en creativo o entra en
+  vanish; en la carrera, también quien cambia de dimensión o muere. El **cofre del tesoro no tiene objeto** y no se puede
+  conseguir ni romper en supervivencia. Solo una de las dos a la vez, con 2 minutos de espera entre una y la siguiente.
+- **Dónde se guarda:** `data/miscelanea_rangos.dat` (rangos, quién tiene cuál y quién está en vanish) y
+  `data/miscelanea_competicion.dat` (cofres y recorrido preparados), dentro del mundo. Si el de rangos no se puede leer
+  al arrancar, queda una copia al lado, no se escribe encima hasta reiniciar y a los op se les avisa al entrar.
+- **Configuración** (`serverconfig/miscelanea-server.toml`): `panel.<sección>.activa`, `creativo.por_rango.activo`,
+  `eventos.<evento>.activo`, y en `[eventos]` la duración, los topes y las chuches de la piñata, el máximo de la cuenta
+  atrás, los minutos, la espera, los premios permitidos y sus topes de la búsqueda y la carrera.
+
 ## Comandos
 
 Todos empiezan por `/miscelanea`. Menos `ranking`, todos necesitan nivel de operador 2.
@@ -385,7 +463,8 @@ Todos empiezan por `/miscelanea`. Menos `ranking`, todos necesitan nivel de oper
 | `banco <jugador> ver` · `dar <n>` · `quitar <n>` | Ver o cambiar el saldo del banco |
 | `voz <jugadores> poner <voz>` · `quitar <voz>` · `limpiar` | Voces con efecto fijas (por ejemplo, con estática), sin necesidad de poción |
 | `heridas poner <jugador> <parte> <tipo> <gravedad>` · `heridas curar <jugador>` | Heridas visibles para rol |
-| `espejismo <jugador> <objetivo>` | El jugador ve a otro con el aspecto del objetivo |
+| `espejismo <jugador> <objetivo>` | Los demás ven al jugador con el aspecto del objetivo (le pone el espejismo 3 minutos si no lo llevaba) |
+| `pocion dar <objetivos> <poción> [segundos] [nivel]` · `pocion quitar <objetivos> [poción]` | Dar o quitar las pociones nuevas (también las de admin); una poción apagada en la configuración no se da |
 
 ---
 
@@ -417,7 +496,7 @@ Además:
 
 - El daño de las armas y de la estática atraviesa en parte la armadura y la Protección, para que siga contando contra equipo muy fuerte.
 - Los jefes (dragón, wither y la etiqueta `forge:bosses`) reciben menos efectos; se ajusta en la configuración.
-- Con **Pehkui** (el mod de tamaños que usa Customizable Player Models), quien entra en un aparato de la sala de juegos, una cápsula del laboratorio, el cepo, la jaula o una atracción de la feria pasa a talla normal mientras está dentro y recupera la suya al salir. Se ajusta en la configuración (`[pehkui]`: `ajustar_talla`, `ajustar_en_feria` y `talla`).
+- Con **Pehkui** (el mod de tamaños que usa Customizable Player Models), quien entra en un aparato de la sala de juegos, una cápsula del laboratorio, el cepo, la jaula o una atracción de la feria pasa a talla normal mientras está dentro y recupera la suya al salir. Mientras está dentro, gigante y enano no le cambian el tamaño. Se ajusta en la configuración (`[pehkui]`: `ajustar_talla`, `ajustar_en_feria` y `talla`).
 - Los contactos y el Bizum se guardan por el identificador interno de cada jugador (UUID), así que cambiarse el nombre (Fakename) no los rompe.
 
 ---

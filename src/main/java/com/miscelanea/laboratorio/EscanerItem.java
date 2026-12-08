@@ -36,7 +36,7 @@ public class EscanerItem extends Item {
     }
 
     private static boolean anomalo(LivingEntity e) {
-        return e.hasEffect(GlitchRegistro.EFECTO.get()) || e.hasEffect(EstaticaRegistro.EFECTO.get()) || e.hasEffect(EfectosRegistro.FANTASMA.get());
+        return e.hasEffect(GlitchRegistro.EFECTO.get()) || e.hasEffect(EstaticaRegistro.EFECTO.get()) || e.hasEffect(com.miscelanea.pociones.Pociones.FANTASMA.efecto());
     }
 
     /** Intensidad (0 a 1) de lo que hay alrededor de {@code quien}: 1 pegado a algo raro, 0 si no hay nada a {@link #RADIO} bloques. */

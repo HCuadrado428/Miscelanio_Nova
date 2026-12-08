@@ -22,6 +22,11 @@ public class PotionMixRecipe implements IBrewingRecipe {
         this.to = to;
     }
 
+    /** La poción que sale (para las pruebas: que ninguna receta dé una poción solo de admin). */
+    public Potion resultado() {
+        return to;
+    }
+
     @Override
     public boolean isInput(ItemStack input) {
         Item item = input.getItem();
