@@ -6873,6 +6873,9 @@
  "movil.miscelanea.ajustes.silencio": "Silent",
  "movil.miscelanea.ajustes.silencio_si": "Vibrate only",
  "movil.miscelanea.ajustes.silencio_no": "Everything rings",
+ "movil.miscelanea.ajustes.video_sonido": "Videos with sound",
+ "movil.miscelanea.ajustes.video_sonido_si": "Videos record your mic (if Voice Chat allows)",
+ "movil.miscelanea.ajustes.video_sonido_no": "Videos are recorded without sound",
  "movil.miscelanea.ajustes.tono": "Ringtone",
  "movil.miscelanea.ajustes.tono_contacto": "Per contact: in contacts",
  "movil.miscelanea.ajustes.tono_general": "Default",
@@ -7030,6 +7033,7 @@
  "movil.miscelanea.camara.modo.foto": "Photo",
  "movil.miscelanea.camara.modo.video": "Video",
  "movil.miscelanea.camara.video_guardado": "Video saved to Photos",
+ "movil.miscelanea.camara.sin_micro": "No sound: Voice Chat has the mic off",
  "movil.miscelanea.camara.video_corto": "Video too short",
  "movil.miscelanea.camara.video_lleno": "Full: recording stopped",
  "movil.miscelanea.camara.error.lleno_videos": "No room for more videos",
@@ -7056,5 +7060,7 @@
  "movil.miscelanea.chats.voz.error.grande": "The note is too long",
  "movil.miscelanea.chats.voz.error.apagadas": "Voice notes are off on this server",
  "movil.miscelanea.chats.voz.error.lleno": "No room left for more notes",
+ "movil.miscelanea.chats.voz.error.tope": "You have too many notes in chats",
+ "movil.miscelanea.chats.voz.error.micro": "Voice Chat has the mic off",
  "movil.miscelanea.chats.voz.error.sin_voz": "Voice notes need Simple Voice Chat"
 }

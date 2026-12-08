@@ -22,8 +22,9 @@ import java.util.concurrent.CompletableFuture;
 /**
  * Hace sonar lo grabado con el micro ({@link SonidoMvz}): las notas de voz y el sonido de los vídeos (y de la pantalla de
  * vídeo de la rave). Se descomprime con el códec de Simple Voice Chat y suena con un sonido propio en streaming (en la
- * categoría Voz, sin posición), así que solo lo oye quien lo reproduce. Suena una sola cosa a la vez: empezar otra para
- * la anterior.
+ * categoría Voz), así que solo lo oye quien lo reproduce. Lo del móvil (notas, vídeos) suena sin posición y de uno en
+ * uno: empezar otra cosa para la anterior. Las pantallas de vídeo van aparte ({@link #sonarEn}): suenan desde la
+ * pantalla, más flojo cuanto más lejos, y no cortan lo que estés oyendo en el móvil.
  */
 public final class AudioCliente {
 
@@ -84,6 +85,44 @@ public final class AudioCliente {
         return true;
     }
 
+    /** Lo que suena desde un sitio del mundo (las pantallas de vídeo), por dueño. */
+    private static final java.util.Map<Object, SoundInstance> EN_SITIOS = new java.util.HashMap<>();
+    /** Cuántas pantallas pueden sonar a la vez (las más viejas se callan). */
+    public static final int SITIOS_A_LA_VEZ = 4;
+    /** Hasta dónde se oye una pantalla (bloques): el volumen baja con la distancia hasta ahí. */
+    public static final float ALCANCE_SITIO = 24.0F;
+
+    /**
+     * Hace sonar ese PCM desde un sitio del mundo (una pantalla de vídeo), de parte de {@code dueno}, más flojo cuanto
+     * más lejos. No para lo que suene en el móvil; sí lo que sonara antes desde ese mismo dueño.
+     */
+    public static boolean sonarEn(Object dueno, short[] pcm, int desdeMs, double x, double y, double z) {
+        pararEn(dueno);
+        if (pcm == null) return false;
+        int desde = (int) Math.min(pcm.length, (long) Math.max(0, desdeMs) * MicroCliente.HZ / 1000L);
+        if (desde >= pcm.length) return false;
+        if (EN_SITIOS.size() >= SITIOS_A_LA_VEZ) {
+            Object viejo = EN_SITIOS.keySet().iterator().next();
+            pararEn(viejo);
+        }
+        Sonido son = new Sonido(pcm, desde, x, y, z);
+        EN_SITIOS.put(dueno, son);
+        Minecraft.getInstance().getSoundManager().play(son);
+        return true;
+    }
+
+    /** Calla lo que suene desde ese dueño (una pantalla). */
+    public static void pararEn(Object dueno) {
+        SoundInstance s = dueno == null ? null : EN_SITIOS.remove(dueno);
+        if (s != null) Minecraft.getInstance().getSoundManager().stop(s);
+    }
+
+    /** Calla todas las pantallas (al salir). */
+    public static void pararSitios() {
+        for (SoundInstance s : EN_SITIOS.values()) Minecraft.getInstance().getSoundManager().stop(s);
+        EN_SITIOS.clear();
+    }
+
     /** Para lo que suene (sea de quien sea). */
     public static void parar() {
         if (sonando != null) Minecraft.getInstance().getSoundManager().stop(sonando);
@@ -125,6 +164,20 @@ public final class AudioCliente {
             this.relative = true;
             this.attenuation = SoundInstance.Attenuation.NONE;
             this.volume = 1.0F;
+        }
+
+        /** Desde un sitio del mundo: baja con la distancia hasta {@link #ALCANCE_SITIO} bloques. */
+        Sonido(short[] pcm, int desde, double x, double y, double z) {
+            super(MovilRegistro.NOTA_VOZ.get(), SoundSource.VOICE, RandomSource.create());
+            this.pcm = pcm;
+            this.desde = desde;
+            this.relative = false;
+            this.attenuation = SoundInstance.Attenuation.LINEAR;
+            // con atenuación lineal se oye hasta volumen × 16 bloques
+            this.volume = ALCANCE_SITIO / 16.0F;
+            this.x = x;
+            this.y = y;
+            this.z = z;
         }
 
         @Override

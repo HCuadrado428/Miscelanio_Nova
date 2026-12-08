@@ -90,7 +90,12 @@ public final class NotasVozCliente {
 
     /** Empieza a grabar una nota para ese chat. @return si ha empezado */
     public static boolean empezar(int chat) {
-        if (!sePuede() || chatGrabando != -1 || !MicroCliente.empezar(maxSegundos * 1000)) return false;
+        if (!sePuede() || chatGrabando != -1) return false;
+        if (!MicroCliente.empezar(maxSegundos * 1000)) {
+            // Simple Voice Chat está desactivado o silenciado (o con pulsar para hablar sin chat de voz): se dice
+            if ("micro".equals(MicroCliente.motivo())) fallo("micro");
+            return false;
+        }
         AudioCliente.parar();
         chatGrabando = chat;
         ultimoFallo = null;
@@ -153,7 +158,7 @@ public final class NotasVozCliente {
     public static String aviso() {
         if (ultimoFallo == null || Util.getMillis() > falloHasta) return null;
         return switch (ultimoFallo) {
-            case "corta", "grande", "apagadas", "lleno", "sin_voz" -> "movil.miscelanea.chats.voz.error." + ultimoFallo;
+            case "corta", "grande", "apagadas", "lleno", "tope", "sin_voz", "micro" -> "movil.miscelanea.chats.voz.error." + ultimoFallo;
             default -> "movil.miscelanea.chats.voz.error";
         };
     }
