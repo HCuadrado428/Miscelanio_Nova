@@ -57,7 +57,10 @@ final class PasosPanel {
             java.lang.reflect.Field f = com.miscelanea.ConfigServidor.class.getDeclaredField("CLAVES");
             f.setAccessible(true);
             net.minecraftforge.common.ForgeConfigSpec.ConfigValue v = ((java.util.Map<String, net.minecraftforge.common.ForgeConfigSpec.ConfigValue>) f.get(null)).get(clave);
-            v.set(valor);
+            // en memoria, sin escribir el archivo (Forge lo vigila y lo vuelve a leer en otro hilo)
+            java.lang.reflect.Field c = net.minecraftforge.common.ForgeConfigSpec.ConfigValue.class.getDeclaredField("cachedValue");
+            c.setAccessible(true);
+            c.set(v, valor);
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException("no se puede cambiar " + clave, e);
         }

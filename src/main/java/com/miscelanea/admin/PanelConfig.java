@@ -14,8 +14,6 @@ public final class PanelConfig {
 
     /** Las secciones que trae esta parte del panel (cada una con su interruptor {@code panel.<id>.activa}). */
     private static final String[] SECCIONES = {"jugadores", "rangos", "vanish", "mundo", "eventos"};
-    /** Los eventos que trae (cada uno con su interruptor {@code eventos.<id>.activo}). */
-    private static final String[] EVENTOS = {"pinata", "aviso", "cuenta", "busqueda", "carrera"};
 
     /** Las chuches de la piñata si no se dice otra cosa: comida dulce del juego, y una manzana dorada muy de vez en cuando. */
     public static final String CHUCHES_BASE = "minecraft:cookie*10, minecraft:sweet_berries*6, minecraft:pumpkin_pie*4, "
@@ -24,14 +22,17 @@ public final class PanelConfig {
     public static final String PREMIOS_BASE = "minecraft:diamond, minecraft:emerald, minecraft:gold_ingot, minecraft:iron_ingot, "
             + "minecraft:golden_apple, minecraft:cookie, minecraft:cake, minecraft:experience_bottle, minecraft:name_tag, minecraft:firework_rocket";
 
+    /**
+     * Las claves, agrupadas por tabla: en el archivo cada tabla ({@code [eventos.pinata]}...) tiene que salir de una
+     * vez, así que todas las claves de una misma tabla se definen seguidas.
+     */
     public static void definir(ForgeConfigSpec.Builder b) {
         for (String s : SECCIONES)
             ConfigServidor.definirBool(b, "panel." + s + ".activa", true, "Panel de admins: activa la sección «" + s + "».");
         ConfigServidor.definirBool(b, "creativo.por_rango.activo", true,
                 "Creativo por rango: aplica el límite de lo que cada rango puede coger en creativo.");
-        for (String e : EVENTOS)
-            ConfigServidor.definirBool(b, "eventos." + e + ".activo", true, "Eventos del panel de admins: activa el evento «" + e + "».");
 
+        activo(b, "pinata");
         ConfigServidor.definirEntero(b, "eventos.pinata.segundos", 60, 10, 600, "Piñata: cuántos segundos dura");
         ConfigServidor.definirEntero(b, "eventos.pinata.chuches_por_segundo", 4, 1, 20, "Piñata: cuántas chuches suelta como mucho cada segundo");
         ConfigServidor.definirEntero(b, "eventos.pinata.chuches_total", 80, 1, 2000, "Piñata: cuántas chuches suelta como mucho en total; al llegar, se acaba");
@@ -40,12 +41,12 @@ public final class PanelConfig {
         ConfigServidor.definirEntero(b, "eventos.pinata.espera", 120, 0, 3600,
                 "Piñata: cuántos segundos hay que esperar, desde que acaba una, para lanzar otra (0: sin espera)");
 
+        activo(b, "aviso");
+
+        activo(b, "cuenta");
         ConfigServidor.definirEntero(b, "eventos.cuenta.maximo", 300, 10, 3600, "Cuenta atrás: cuántos segundos puede durar como mucho");
 
         ConfigServidor.definirEntero(b, "eventos.competir.max_minutos", 30, 1, 180, "Búsqueda y carrera: cuántos minutos pueden durar como mucho");
-        for (String e : new String[]{"busqueda", "carrera"})
-            ConfigServidor.definirEntero(b, "eventos." + e + ".espera", 120, 0, 3600,
-                    "Eventos: cuántos segundos hay que esperar, desde que acaba una " + e + ", para lanzar otra (0: sin espera)");
         ConfigServidor.definirTexto(b, "eventos.competir.premios", PREMIOS_BASE,
                 "Búsqueda y carrera: los objetos que se pueden dar de premio, separados por comas");
         ConfigServidor.definirEntero(b, "eventos.competir.max_objetos", 16, 1, 64,
@@ -57,9 +58,24 @@ public final class PanelConfig {
                 "Búsqueda y carrera: con menos participantes que estos se juega, pero sin premios (para que no se los den entre dos)");
         ConfigServidor.definirEntero(b, "eventos.competir.max_dinero_dia", 3000, 0, 10_000_000,
                 "Búsqueda y carrera: cuánto dinero de premio puede repartir como mucho cada op al día, sumando todos sus eventos");
+
+        activo(b, "busqueda");
+        espera(b, "busqueda");
         ConfigServidor.definirEntero(b, "eventos.busqueda.caliente_cada", 60, 10, 600,
                 "Búsqueda del tesoro: cada cuántos segundos sale «caliente / frío» (si se lanza con esa opción)");
+
+        activo(b, "carrera");
+        espera(b, "carrera");
         ConfigServidor.definirEntero(b, "eventos.carrera.radio", 3, 1, 10,
                 "Carrera: a cuántos bloques de un punto (o de la meta) hay que pasar para que cuente");
+    }
+
+    private static void activo(ForgeConfigSpec.Builder b, String evento) {
+        ConfigServidor.definirBool(b, "eventos." + evento + ".activo", true, "Eventos del panel de admins: activa el evento «" + evento + "».");
+    }
+
+    private static void espera(ForgeConfigSpec.Builder b, String evento) {
+        ConfigServidor.definirEntero(b, "eventos." + evento + ".espera", 120, 0, 3600,
+                "Eventos: cuántos segundos hay que esperar, desde que acaba una " + evento + ", para lanzar otra (0: sin espera)");
     }
 }

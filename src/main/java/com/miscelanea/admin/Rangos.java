@@ -42,7 +42,11 @@ public final class Rangos {
      * @return el texto, o null si no vale
      */
     public static String limpiar(String texto, int maximo, boolean puedeEstarVacio) {
-        return Textos.limpiar(texto, maximo, puedeEstarVacio);
+        String t = Textos.limpiar(texto, maximo, puedeEstarVacio);
+        // vacío solo vale si de verdad no se escribió nada (o solo espacios normales): una etiqueta hecha de rellenos
+        // invisibles («ㅤ», «⠀») no se da por «sin etiqueta», se rechaza
+        if (t != null && t.isEmpty() && !texto.strip().isEmpty()) return null;
+        return t;
     }
 
     /** Si esa letra pinta algo en pantalla ({@link Textos#seVe}). */
