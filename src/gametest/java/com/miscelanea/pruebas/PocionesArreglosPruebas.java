@@ -143,8 +143,8 @@ public class PocionesArreglosPruebas {
     // ------------------------------------------------------------------ alcance (como lo valida Forge 47)
 
     /**
-     * El servidor de Forge 47 valida poner y romper bloques con {@code canReachRaw(pos, 1.5)} (de los ojos al centro del
-     * bloque) y pegar o usar criaturas con {@code canReachRaw(criatura, 3.0)} (de los ojos a la esquina más cercana). El
+     * El servidor de Forge 47.3 valida poner y romper bloques con {@code canReach(pos, 1.5)} (de los ojos al centro del
+     * bloque) y pegar o usar criaturas con {@code canReach(criatura, 3)} (de los ojos a la esquina más cercana). El
      * gigante tiene los ojos más arriba: llega a lo mismo que llegaría a su escala, con tope.
      */
     private static void alcance(GameTestHelper h, String nombre) {
@@ -160,15 +160,15 @@ public class PocionesArreglosPruebas {
         // el suelo a 6 bloques por delante: el gigante llega y uno normal no
         BlockPos pies = gig.blockPosition();
         BlockPos suelo = pies.offset(0, -1, 6);
-        comprobar(gig.canReachRaw(suelo, 1.5D), "el gigante no llega al suelo que tiene delante (lo rechazaría el servidor)");
-        comprobar(!normal.canReachRaw(suelo, 1.5D), "uno normal llega al suelo a 6 bloques (la prueba no vale)");
+        comprobar(gig.canReach(suelo, 1.5D), "el gigante no llega al suelo que tiene delante (lo rechazaría el servidor)");
+        comprobar(!normal.canReach(suelo, 1.5D), "uno normal llega al suelo a 6 bloques (la prueba no vale)");
         // con tope: a la altura de los ojos, 12 bloques más allá, no
-        comprobar(!gig.canReachRaw(pies.offset(0, 6, 12), 1.5D), "el gigante llega a 12 bloques: no tiene tope");
+        comprobar(!gig.canReach(pies.offset(0, 6, 12), 1.5D), "el gigante llega a 12 bloques: no tiene tope");
         // una criatura a 8 bloques
         Pig cerdo = EntityType.PIG.create(h.getLevel());
         cerdo.setPos(gig.getX(), gig.getY(), gig.getZ() + 8.0D);
-        comprobar(gig.canReachRaw(cerdo, 3.0D), "el gigante no llega a pegar al cerdo que tiene a sus pies");
-        comprobar(!normal.canReachRaw(cerdo, 3.0D), "uno normal llega a un cerdo a 8 bloques (la prueba no vale)");
+        comprobar(gig.canReach(cerdo, 3.0D), "el gigante no llega a pegar al cerdo que tiene a sus pies");
+        comprobar(!normal.canReach(cerdo, 3.0D), "uno normal llega a un cerdo a 8 bloques (la prueba no vale)");
         // gigante ×2 y enano ×½: lo mismo con sus ojos
         gig.removeAllEffects();
         dar(gig, Pociones.GIGANTE, 0);
@@ -198,6 +198,9 @@ public class PocionesArreglosPruebas {
     // ------------------------------------------------------------------ gigante hasta ×4
 
     private static void porCuatro(GameTestHelper h, String nombre) {
+        // un suelo de piedra en toda la prueba
+        for (int x = 0; x < 8; x++)
+            for (int z = 0; z < 8; z++) h.setBlock(new BlockPos(x, 1, z), Blocks.STONE);
         ServerPlayer ana = jugador(h, nombre, 3.5D, 2.0D, 3.5D);
         double velocidad = ana.getAttributeValue(Attributes.MOVEMENT_SPEED);
         ana.addEffect(new MobEffectInstance(Pociones.GIGANTE.efecto(), 2000, 2));
