@@ -40,10 +40,23 @@ public class CajeroScreen extends Screen {
     /** Si lo último que se pidió fue ingresar (y no retirar), o comprar fichas. */
     private boolean ingresando, fichas;
 
-    public CajeroScreen(BlockPos pos, long saldo) {
+    /** Lo que cuesta cada ficha de recreativa (lo dice el servidor al abrir; -1 si no lo ha dicho). */
+    private final int precioFicha;
+
+    public CajeroScreen(BlockPos pos, long saldo, int precioFicha) {
         super(Component.translatable("block.miscelanea.cajero"));
         this.pos = pos;
         this.saldo = saldo;
+        this.precioFicha = precioFicha;
+    }
+
+    /** Lo que pone el botón de las fichas: cuántas y por cuánto, o cómo se compran y a cuánto sale cada una. */
+    private String rotuloFichas(boolean puede) {
+        if (puede) return precioFicha < 0 ? I18n.get("banco.miscelanea.cajero.fichas", importe)
+                : I18n.get("banco.miscelanea.cajero.fichas_por", importe, BancoUi.importe(importe * precioFicha));
+        if (precioFicha == 0) return I18n.get("banco.miscelanea.cajero.fichas_gratis", Cajero.MAX_FICHAS);
+        return precioFicha < 0 ? I18n.get("banco.miscelanea.cajero.fichas_ayuda", Cajero.MAX_FICHAS)
+                : I18n.get("banco.miscelanea.cajero.fichas_precio", BancoUi.importe(precioFicha), Cajero.MAX_FICHAS);
     }
 
     @Override
@@ -213,8 +226,7 @@ public class CajeroScreen extends Screen {
         botonMini(g, bx2, y0 + TODO_Y, medio, 16, I18n.get("banco.miscelanea.cajero.retirar_todo"), Ui.AZUL, saldo > 0, mx, my);
         // fichas de recreativa: tantas como diga el importe (de 1 a 64), al precio de cada una
         boolean fichas = puedeFichas();
-        botonMini(g, x0 + 10, y0 + TODO_Y, IZQ_W, 16, fichas ? I18n.get("banco.miscelanea.cajero.fichas", importe)
-                : I18n.get("banco.miscelanea.cajero.fichas_ayuda", Cajero.MAX_FICHAS), Ui.AMARILLO, fichas, mx, my);
+        botonMini(g, x0 + 10, y0 + TODO_Y, IZQ_W, 16, rotuloFichas(fichas), Ui.AMARILLO, fichas, mx, my);
     }
 
     @Override

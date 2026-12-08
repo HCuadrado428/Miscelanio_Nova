@@ -102,6 +102,14 @@ public final class Cajero {
         }
     }
 
+    /**
+     * Ese jugador queda guardado en el disco al acabar este tic, a la vez que el archivo del banco. Lo usa todo lo que
+     * cambia a la vez un inventario y el banco (el cajero, enviar un objeto).
+     */
+    public static void guardarAlAcabarElTic(ServerPlayer j) {
+        POR_GUARDAR.put(j.getUUID(), j);
+    }
+
     static void olvidar(UUID jugador) {
         ACCIONES.remove(jugador);
     }
@@ -186,7 +194,7 @@ public final class Cajero {
         if (hecho > 0) {
             Banco.enviarEstado(j);
             // ha cambiado lo que lleva encima: se le guarda al acabar el tic, a la vez que el banco
-            POR_GUARDAR.put(j.getUUID(), j);
+            guardarAlAcabarElTic(j);
         }
         return new Operacion(r, pedido, hecho);
     }
@@ -223,6 +231,8 @@ public final class Cajero {
             b.writeVarLong(saldo);
             // 0: todo en orden; si no, el motivo (su número de orden más uno)
             b.writeVarInt(no == null ? 0 : no.ordinal() + 1);
+            // el precio de cada ficha, para enseñarlo antes de comprar
+            b.writeVarInt(ConfigServidor.entero(PRECIO_FICHA));
         });
     }
 
@@ -314,7 +324,7 @@ public final class Cajero {
                 + " (saldo " + c.saldo + ")");
         // lo que ha cambiado de verdad son las fichas: «hecho» es cuántas
         Operacion r = responder(j, dar == n ? Resultado.HECHO : Resultado.PARCIAL, n, dar);
-        if (cobrado == 0) POR_GUARDAR.put(j.getUUID(), j);
+        if (cobrado == 0) guardarAlAcabarElTic(j);
         return r;
     }
 

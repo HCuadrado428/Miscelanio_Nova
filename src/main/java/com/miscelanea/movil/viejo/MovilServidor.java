@@ -141,8 +141,56 @@ public final class MovilServidor {
     }
 
     // ------------------------------------------------------------------ paquetes
+
+    /**
+     * De qué app es cada paquete del canal viejo: si esa app está apagada ({@code movil.<id>.activa}), no se atiende. Los
+     * que no están aquí no son de ninguna app, pero también piden llevar el móvil.
+     */
+    private static final Map<Integer, com.miscelanea.movil.AppMovil> APP_DE = Map.ofEntries(
+            Map.entry(MovilRed.C_FOTO_SUBIR, AppsViejas.CAMARA), Map.entry(MovilRed.C_CLIP_TROZO, AppsViejas.CAMARA),
+            Map.entry(MovilRed.C_FLASH, AppsViejas.CAMARA),
+            Map.entry(MovilRed.C_FOTOS, AppsViejas.FOTOS), Map.entry(MovilRed.C_FOTO_BORRAR, AppsViejas.FOTOS),
+            Map.entry(MovilRed.C_CLIP_PEDIR, AppsViejas.FOTOS),
+            Map.entry(MovilRed.C_LLAMAR, AppsViejas.LLAMADAS), Map.entry(MovilRed.C_LLAMAR_NUMERO, AppsViejas.LLAMADAS),
+            Map.entry(MovilRed.C_LLAMAR_GRUPO, AppsViejas.LLAMADAS), Map.entry(MovilRed.C_SILENCIAR, AppsViejas.LLAMADAS),
+            Map.entry(MovilRed.C_CAMBIAR_LLAMADA, AppsViejas.LLAMADAS), Map.entry(MovilRed.C_CONTESTAR, AppsViejas.LLAMADAS),
+            Map.entry(MovilRed.C_VIDEO, AppsViejas.LLAMADAS),
+            Map.entry(MovilRed.C_UBI_COMPARTIR, AppsViejas.MAPA),
+            Map.entry(MovilRed.C_MG_FEED, AppsViejas.MINEGRAM), Map.entry(MovilRed.C_MG_PUBLICAR, AppsViejas.MINEGRAM),
+            Map.entry(MovilRed.C_MG_LIKE, AppsViejas.MINEGRAM), Map.entry(MovilRed.C_MG_POST, AppsViejas.MINEGRAM),
+            Map.entry(MovilRed.C_MG_COMENTAR, AppsViejas.MINEGRAM), Map.entry(MovilRed.C_MG_BORRAR, AppsViejas.MINEGRAM),
+            Map.entry(MovilRed.C_MG_PERFIL, AppsViejas.MINEGRAM), Map.entry(MovilRed.C_MG_SEGUIR, AppsViejas.MINEGRAM),
+            Map.entry(MovilRed.C_MG_NOTIS, AppsViejas.MINEGRAM),
+            // las notas de voz iban en los chats viejos, que ya no se abren
+            Map.entry(MovilRed.C_VOZ_PEDIR, com.miscelanea.movil.chats.Chats.APP));
+    /** Los que se atienden sin más (no hay forma de abusar de ellos y sí de quedarse colgado sin ellos): no son de ninguna app. */
+    private static final java.util.Set<Integer> SIEMPRE = java.util.Set.of(MovilRed.C_COLGAR, MovilRed.C_UBI_PARAR);
+    /** Los que se entienden, aunque no sean de ninguna app. */
+    private static final java.util.Set<Integer> SIN_APP = java.util.Set.of(MovilRed.C_POSE, MovilRed.C_SYNC, MovilRed.C_FOTO_PEDIR,
+            MovilRed.C_VOZ_TROZO);
+
+    /**
+     * Si a ese jugador se le atiende ahora ese paquete del canal viejo, con las mismas reglas que el canal nuevo: su app
+     * está activa, lleva el móvil y no lo tiene bloqueado ni retenido por un admin. Se atienden siempre: colgar, dejar de
+     * compartir la ubicación, dejar la pose de mirar el móvil y pedir la foto de un marco (los marcos se ven sin móvil; el
+     * servidor mira después quién puede verla).
+     */
+    public static boolean seAtiende(ServerPlayer p, int tipo, FriendlyByteBuf b) {
+        if (SIEMPRE.contains(tipo)) return true;
+        boolean primeroCero = b.isReadable() && b.getByte(b.readerIndex()) == 0;
+        if (tipo == MovilRed.C_POSE && primeroCero) return true;
+        if (tipo == MovilRed.C_FOTO_PEDIR && b.isReadable() && b.getByte(b.readerIndex()) == MovilRed.FOTO_ADJUNTA) return true;
+        com.miscelanea.movil.AppMovil app = APP_DE.get(tipo);
+        if (tipo == MovilRed.C_FOTO_PEDIR) app = b.isReadable() && b.getByte(b.readerIndex()) == MovilRed.FOTO_MINEGRAM ? AppsViejas.MINEGRAM : AppsViejas.FOTOS;
+        if (app == null && !SIN_APP.contains(tipo)) return false;
+        if (app != null && !AppsViejas.activa(app)) return false;
+        return com.miscelanea.movil.red.MovilRed.llevaMovil.test(p) && !com.miscelanea.movil.red.MovilRed.CANAL.bloqueado.test(p)
+                && !com.miscelanea.movil.red.MovilRed.retenido.test(p);
+    }
+
     public static void recibir(ServerPlayer p, int tipo, FriendlyByteBuf b) {
         try {
+            if (!seAtiende(p, tipo, b)) return;
             switch (tipo) {
                 case MovilRed.C_POSE -> pose(p, b.readByte());
                 case MovilRed.C_SYNC -> sync(p);
@@ -235,14 +283,16 @@ public final class MovilServidor {
             b.writeInt(com.miscelanea.movil.apps.Reloj.alarma(p));
             b.writeBoolean(MovilVoz.disponible());
             b.writeBoolean(MovilConfig.video());
+            // como en la agenda nueva: solo quien lleva móvil (o lo llevaba al salir), y conectado solo si se le ve (el vanish)
             List<MovilDatos.Perfil> otros = new ArrayList<>();
-            for (MovilDatos.Perfil o : d.perfiles.values()) if (!o.id.equals(yo.id)) otros.add(o);
+            for (MovilDatos.Perfil o : d.perfiles.values())
+                if (!o.id.equals(yo.id) && com.miscelanea.movil.chats.Agenda.conMovil(p.server, o.id)) otros.add(o);
             b.writeVarInt(otros.size());
             for (MovilDatos.Perfil o : otros) {
                 b.writeUUID(o.id);
                 b.writeUtf(o.nombre);
                 b.writeUtf(o.numero);
-                b.writeBoolean(p.server.getPlayerList().getPlayer(o.id) != null);
+                b.writeBoolean(seVe(p, o.id));
                 b.writeByte(com.miscelanea.movil.apps.Ajustes.tonoDe(p, o.id));
             }
             // los chats ya son del móvil nuevo
@@ -260,7 +310,7 @@ public final class MovilServidor {
             b.writeBoolean(MovilConfig.notasVoz() && MovilVoz.disponible());
             b.writeVarInt(MovilConfig.vozSegundos());
             b.writeVarInt(MovilConfig.vozMaxBytes());
-            b.writeBoolean(MovilConfig.minegram());
+            b.writeBoolean(AppsViejas.activa(AppsViejas.MINEGRAM));
             b.writeVarInt(Minegram.noVistas(p));
             b.writeBoolean(MovilConfig.ubicacion());
             // banco, enviar objetos y linterna: ya son del móvil nuevo
@@ -268,6 +318,11 @@ public final class MovilServidor {
             b.writeBoolean(false);
             b.writeBoolean(false);
         });
+    }
+
+    /** Si ese jugador ve a esa persona como conectada: lo está y no está en vanish (como en la agenda nueva). */
+    public static boolean seVe(ServerPlayer para, UUID quien) {
+        return com.miscelanea.movil.chats.Agenda.seVeConectado(para, quien) && !com.miscelanea.movil.chats.Agenda.comoDesconectado.test(quien);
     }
 
     public static String nombreChat(MinecraftServer s, MovilDatos.Chat c, UUID para) {

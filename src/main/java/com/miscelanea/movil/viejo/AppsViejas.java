@@ -23,4 +23,9 @@ public final class AppsViejas {
 
     /** Basta con llamarlo para que las apps queden registradas. */
     public static void cargar() {}
+
+    /** Si esa app está activa en el servidor (su único interruptor es {@code movil.<id>.activa}). */
+    public static boolean activa(AppMovil app) {
+        return Apps.activa(app.id());
+    }
 }

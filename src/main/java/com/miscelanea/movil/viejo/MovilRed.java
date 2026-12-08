@@ -72,8 +72,8 @@ public final class MovilRed {
     public static final int TROZO = 28000;
 
     public static final class Paquete {
-        final int tipo;
-        final byte[] datos;
+        public final int tipo;
+        public final byte[] datos;
 
         public Paquete(int tipo, byte[] datos) {
             this.tipo = tipo;
@@ -140,8 +140,12 @@ public final class MovilRed {
         return out;
     }
 
+    /** Por dónde sale lo que se manda a un jugador. Solo se cambia en las pruebas, para ver qué se manda. */
+    public static java.util.function.BiConsumer<ServerPlayer, Paquete> salida =
+            (p, paquete) -> CANAL.send(PacketDistributor.PLAYER.with(() -> p), new AlCliente(paquete));
+
     public static void aJugador(ServerPlayer p, int tipo, Consumer<FriendlyByteBuf> w) {
-        CANAL.send(PacketDistributor.PLAYER.with(() -> p), new AlCliente(new Paquete(tipo, bytes(w))));
+        salida.accept(p, new Paquete(tipo, bytes(w)));
     }
 
     public static void aQuienLoVe(ServerPlayer p, int tipo, Consumer<FriendlyByteBuf> w) {

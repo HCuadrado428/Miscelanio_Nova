@@ -82,7 +82,9 @@ public class VistaBanco extends Vista {
         Ui.mini(g, hora, W - 7 - Ui.anchoMini(hora), y + 17, Ui.TEXTO2);
         String debajo = !m.concepto().isEmpty() ? m.concepto()
                 : I18n.get(persona ? (entra ? "banco.miscelanea.mov.recibido" : "banco.miscelanea.mov.enviado") : "banco.miscelanea.mov.cajero");
-        if ((m.tipo().equals(Movimiento.AJUSTE) || m.tipo().equals(Movimiento.TRASPASO)) && m.concepto().isEmpty()) debajo = "";
+        // el título es corto («Ajuste», «Traspaso») para que quepa junto al importe; lo demás va debajo
+        if (m.tipo().equals(Movimiento.AJUSTE) && m.concepto().isEmpty()) debajo = I18n.get("banco.miscelanea.mov.ajuste_debajo");
+        if (m.tipo().equals(Movimiento.TRASPASO)) debajo = I18n.get("banco.miscelanea.mov.traspaso_debajo");
         if (m.tipo().equals(Movimiento.FICHAS)) debajo = I18n.get("banco.miscelanea.mov.cajero");
         Ui.texto(g, Ui.cortar(debajo, W - 30 - 7 - Ui.anchoMini(hora) - 4), 30, y + 15, Ui.TEXTO2);
         Ui.rect(g, 30, y + FILA - 1, W - 30, 1, Ui.LINEA);

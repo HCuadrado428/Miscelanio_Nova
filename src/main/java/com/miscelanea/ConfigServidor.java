@@ -803,21 +803,57 @@ public final class ConfigServidor {
     private static final java.util.Map<String, Object> FIJADAS = new java.util.concurrent.ConcurrentHashMap<>();
 
     /**
-     * Cambia el valor de una clave suelta en memoria, sin tocar el archivo (para las pruebas). Con {@code null} vuelve
-     * a mandar el archivo.
+     * Si el juego está pasando las pruebas del mod: el servidor de GameTests se arranca con
+     * {@code -Dforge.enabledGameTestNamespaces=miscelanea}, y en un servidor de verdad esa marca no está.
+     */
+    public static boolean enPruebas() {
+        String marca = System.getProperty("forge.enabledGameTestNamespaces", "");
+        return java.util.Arrays.asList(marca.split(",")).contains(Miscelanea.MOD_ID);
+    }
+
+    /**
+     * Cambia el valor de una clave suelta en memoria, sin tocar el archivo. <b>Solo para las pruebas</b>: sin la marca
+     * de pruebas ({@link #enPruebas}) no hace nada. Con {@code null} vuelve a mandar el archivo.
      *
-     * @return si se ha cambiado: no, si la clave no existe o el valor no vale
+     * @return si se ha cambiado: no, si no hay marca de pruebas, si la clave no existe o si el valor no vale
      */
     public static boolean fijar(String clave, Object valor) {
-        ForgeConfigSpec.ConfigValue<?> v = CLAVES.get(clave);
-        if (v == null) return false;
+        if (!enPruebas()) return false;
+        if (!CLAVES.containsKey(clave)) return false;
         if (valor == null) {
             FIJADAS.remove(clave);
             return true;
         }
-        Object regla = SPEC.getSpec().get(v.getPath());
-        if (!(regla instanceof ForgeConfigSpec.ValueSpec vs) || !vs.test(valor)) return false;
+        if (!vale(clave, valor)) return false;
         FIJADAS.put(clave, valor);
         return true;
+    }
+
+    /** Si esa clave suelta existe y admite ese valor (tipo y límites). */
+    public static boolean vale(String clave, Object valor) {
+        ForgeConfigSpec.ConfigValue<?> v = CLAVES.get(clave);
+        if (v == null || valor == null) return false;
+        Object regla = SPEC.getSpec().get(v.getPath());
+        return regla instanceof ForgeConfigSpec.ValueSpec vs && vs.test(valor);
+    }
+
+    /**
+     * Cambia de verdad el valor de una clave suelta y lo escribe en el archivo (lo usa la configuración de antes del
+     * móvil, al traer sus valores). Solo con el archivo cargado.
+     *
+     * @return si se ha cambiado: no, si la clave no existe, el valor no vale o el archivo no está cargado
+     */
+    @SuppressWarnings("unchecked")
+    public static boolean poner(String clave, Object valor) {
+        if (!SPEC.isLoaded() || !vale(clave, valor)) return false;
+        ForgeConfigSpec.ConfigValue<Object> v = (ForgeConfigSpec.ConfigValue<Object>) CLAVES.get(clave);
+        try {
+            v.set(valor);
+            v.save();
+            return true;
+        } catch (RuntimeException e) {
+            Miscelanea.LOGGER.warn("No se ha podido cambiar {} en la configuración", clave, e);
+            return false;
+        }
     }
 }

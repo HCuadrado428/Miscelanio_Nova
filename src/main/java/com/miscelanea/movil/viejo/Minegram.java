@@ -37,11 +37,11 @@ public final class Minegram {
     }
 
     public static int noVistas(ServerPlayer p) {
-        return MovilConfig.minegram() ? datos(p).noVistas(p.getUUID()) : 0;
+        return AppsViejas.activa(AppsViejas.MINEGRAM) ? datos(p).noVistas(p.getUUID()) : 0;
     }
 
     public static void recibir(ServerPlayer p, int tipo, FriendlyByteBuf b) {
-        if (!MovilConfig.minegram()) return;
+        if (!AppsViejas.activa(AppsViejas.MINEGRAM)) return;
         switch (tipo) {
             case MovilRed.C_MG_FEED -> feed(p, b.readByte(), b.readVarInt());
             case MovilRed.C_MG_PUBLICAR -> publicar(p, b.readVarInt(), b.readUtf(512));

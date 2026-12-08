@@ -12,7 +12,8 @@
     "ChunkMapAccessor",
     "ChunkMapMixin",
     "TrackedEntityMixin",
-    "ListaJugadoresInvoker"
+    "ListaJugadoresInvoker",
+    "ServidorConfigViejaMixin"
   ],
   "client": [
     "CameraMixin",

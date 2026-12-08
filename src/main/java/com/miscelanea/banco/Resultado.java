@@ -35,14 +35,16 @@ public enum Resultado {
     SIN_MOVIL,
     /** El banco está cerrado hasta que se reinicie el servidor: su archivo no se pudo leer al arrancar. */
     CERRADO,
-    /** En el cajero: está en modo creativo, y ahí el dinero sale de la nada. */
+    /** En el cajero o al enviar un objeto: está en modo creativo, y ahí el dinero y los objetos salen de la nada. */
     CREATIVO,
     /** Enviar un objeto: el objeto no vale (no hay nada en esa casilla, es un móvil, la cantidad no cuadra). */
     OBJETO,
-    /** Enviar un objeto: quien recibe no está conectado (o no se le ve), o no le cabe en el inventario. */
+    /** Enviar un objeto: a quien recibe no le cabe en el inventario. */
     NO_CABE,
     /** Esa función está apagada en la configuración. */
-    APAGADO;
+    APAGADO,
+    /** Enviar un objeto: quien recibe no está conectado o está en vanish (la misma respuesta para los dos). */
+    DESCONECTADO;
 
     /** El resultado con ese número de orden, o {@link #IMPORTE} si no existe. */
     public static Resultado deNumero(int n) {

@@ -179,12 +179,25 @@ public final class Llamadas {
         return true;
     }
 
+    /**
+     * Quien recibe una llamada, si se le puede llamar: conectado y a la vista de quien llama (no en vanish), con el móvil
+     * encima y sin tenerlo bloqueado ni retenido por un admin. Si no, null, y la llamada acaba igual que si no estuviera
+     * conectado: la misma respuesta y sin que le suene nada.
+     */
+    public static ServerPlayer alcanzable(ServerPlayer yo, UUID otroId) {
+        if (otroId == null || otroId.equals(yo.getUUID())) return null;
+        ServerPlayer otro = com.miscelanea.movil.chats.Agenda.conectado(otroId);
+        if (otro == null || !MovilServidor.seVe(yo, otroId) || !MovilServidor.tieneMovil(otro)) return null;
+        if (com.miscelanea.movil.red.MovilRed.CANAL.bloqueado.test(otro) || com.miscelanea.movil.red.MovilRed.retenido.test(otro)) return null;
+        return otro;
+    }
+
     public static void llamar(ServerPlayer yo, UUID otroId, boolean video, boolean oculto) {
         if (otroId.equals(yo.getUUID()) || otroId.equals(OCULTO) || !puedeLlamar(yo)) return;
         MinecraftServer s = yo.server;
         String nombreOtro = MovilServidor.nombreDe(s, otroId);
-        ServerPlayer otro = s.getPlayerList().getPlayer(otroId);
-        if (otro == null || !MovilServidor.tieneMovil(otro)) {
+        ServerPlayer otro = alcanzable(yo, otroId);
+        if (otro == null) {
             MovilServidor.aviso(yo, "movil.miscelanea.aviso.no_disponible", nombreOtro);
             com.miscelanea.logros.LogrosMiscelanea.dar(yo, "sin_cobertura");
             MovilDatos d = MovilServidor.datos(s);
@@ -218,8 +231,8 @@ public final class Llamadas {
         List<ServerPlayer> invitados = new ArrayList<>();
         for (UUID u : c.miembros) {
             if (u.equals(yo.getUUID()) || invitados.size() >= MAX_GRUPO - 1) continue;
-            ServerPlayer o = s.getPlayerList().getPlayer(u);
-            if (o != null && MovilServidor.tieneMovil(o) && admite(u) && MovilVoz.conectado(u) && cobertura(yo, o)) invitados.add(o);
+            ServerPlayer o = alcanzable(yo, u);
+            if (o != null && admite(u) && MovilVoz.conectado(u) && cobertura(yo, o)) invitados.add(o);
         }
         if (invitados.isEmpty()) {
             MovilServidor.aviso(yo, "movil.miscelanea.aviso.grupo_nadie", "");

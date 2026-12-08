@@ -255,7 +255,8 @@ public final class Banco {
         if (emisor != null) enviarEstado(emisor);
         if (receptor != null) {
             enviarEstado(receptor);
-            boolean avisar = Movil.tieneMovil(receptor);
+            // con el móvil retenido por un admin no suena ni avisa (el Bizum le llega igual)
+            boolean avisar = Movil.tieneMovil(receptor) && !MovilRed.retenido.test(receptor);
             MovilRed.enviar(receptor, APP.id(), "recibido", b -> {
                 recibido.escribir(b);
                 b.writeBoolean(avisar);
@@ -302,19 +303,23 @@ public final class Banco {
 
     /**
      * Ese jugador envía a otro un objeto de su inventario (de Miscelánea, con las reglas de Nova 3): que esté encendido
-     * en la configuración, que lleve el móvil, que quien recibe salga en su agenda y esté conectado (y se le vea: a
-     * quien está en vanish no se le puede mandar nada), que no sea él mismo, una casilla de las 36 con algo que no sea
-     * un móvil, una cantidad entre 1 y lo que hay, y que a quien recibe le quepa entero: si no cabe, no se envía nada
-     * (nunca va al suelo). Queda en el historial de los dos y en el registro.
+     * en la configuración, que no esté en creativo (ahí los objetos salen de la nada), que lleve el móvil, que quien
+     * recibe salga en su agenda y esté conectado (y se le vea: a quien está en vanish no se le puede mandar nada, y la
+     * respuesta es la misma que con alguien desconectado), que no sea él mismo, una casilla de las 36 con algo que no
+     * sea un móvil, una cantidad entre 1 y lo que hay, y que a quien recibe le quepa entero: si no cabe, no se envía
+     * nada (nunca va al suelo). Queda en el historial de los dos y en el registro, y los dos quedan guardados en el
+     * disco al acabar el tic, a la vez que el banco: un cuelgue justo después no puede dejar el objeto en los dos
+     * inventarios.
      */
     public static Resultado enviarObjeto(ServerPlayer de, UUID a, int casilla, int cantidad) {
         MinecraftServer s = de.server;
         if (!ConfigServidor.bool(OBJETOS)) return Resultado.APAGADO;
         if (cerrado(s)) return Resultado.CERRADO;
+        if (de.isCreative()) return Resultado.CREATIVO;
         if (!Movil.tieneMovil(de)) return Resultado.SIN_MOVIL;
         if (a == null || de.getUUID().equals(a) || !enAgenda(s, a)) return Resultado.DESTINATARIO;
         ServerPlayer receptor = Agenda.conectado(a);
-        if (receptor == null || !Agenda.seVeConectado(de, a) || Agenda.comoDesconectado.test(a)) return Resultado.NO_CABE;
+        if (receptor == null || !Agenda.seVeConectado(de, a) || Agenda.comoDesconectado.test(a)) return Resultado.DESCONECTADO;
         Inventory inv = de.getInventory();
         if (casilla < 0 || casilla >= inv.items.size()) return Resultado.OBJETO;
         ItemStack pila = inv.items.get(casilla);
@@ -343,6 +348,9 @@ public final class Banco {
         d.cambiado();
         apuntar("Objeto de " + nombreDe + " a " + nombreA + ": " + idObjeto + " x" + cantidad
                 + " («" + nombreObjeto + "»)");
+        // los dos inventarios han cambiado: al disco al acabar el tic, a la vez que el banco
+        Cajero.guardarAlAcabarElTic(de);
+        Cajero.guardarAlAcabarElTic(receptor);
         enviarEstado(de);
         enviarEstado(receptor);
         boolean avisar = Movil.tieneMovil(receptor) && !MovilRed.retenido.test(receptor);

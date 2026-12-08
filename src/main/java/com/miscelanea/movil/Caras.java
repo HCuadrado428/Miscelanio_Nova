@@ -23,11 +23,12 @@ import java.util.UUID;
  * Las caras de Customizable Player Models en el móvil (de Miscelánea, rehecho con la base de Nova 3). El juego de cada
  * jugador con un modelo de CPM dibuja la cabeza de SU modelo de frente en una imagen PNG de 64×64 y la sube
  * ({@code caras/subir}); el servidor la guarda en {@code miscelanea_movil/caras/<uuid>.png} y se la da a quien la pida
- * ({@code caras/pedir}), una a una y solo cuando hace falta dibujarla: nunca se mandan todas al entrar. Quien no tiene
- * modelo no sube nada, y el móvil dibuja la cabeza de su piel.
+ * ({@code caras/pedir}), una a una y solo cuando hace falta dibujarla: nunca se mandan todas al entrar, y solo de gente
+ * de su agenda o de sus chats ({@link #puedeVer}). Quien no tiene modelo no sube nada, y el móvil dibuja la cabeza de su
+ * piel.
  *
  * <p>Lo que sube un cliente se mira: que sea un PNG de verdad (la cabecera y el tamaño, 64×64), que no pase de
- * {@link #MAX} bytes y como mucho una cada {@link #ESPERA_TICS} tics por jugador.
+ * {@link #MAX} bytes y como mucho un intento cada {@link #ESPERA_TICS} tics por jugador (valga o no).
  */
 @Mod.EventBusSubscriber(modid = Miscelanea.MOD_ID)
 public final class Caras {
@@ -57,7 +58,12 @@ public final class Caras {
         MovilRed.alRecibir(GRUPO, "pedir", (j, b) -> {
             int n = b.readVarInt();
             if (n < 0 || n > MAX_PEDIDAS) return;
-            for (int i = 0; i < n; i++) enviar(j, b.readUUID());
+            for (int i = 0; i < n; i++) {
+                UUID quien = b.readUUID();
+                // de quien no puede ver, la respuesta de siempre de «no tiene cara»: así no se sabe nada más
+                if (puedeVer(j, quien)) enviar(j, quien);
+                else enviarVacia(j, quien);
+            }
         });
     }
 
@@ -115,11 +121,12 @@ public final class Caras {
      * igual a la que había)
      */
     public static boolean subir(ServerPlayer j, byte[] b) {
-        if (!valida(b)) return false;
+        // cada intento cuenta, valga o no: un cliente trucado no puede tener al servidor mirando imágenes sin parar
         long ahora = j.server.getTickCount();
         Long ultima = ULTIMA.get(j.getUUID());
         if (ultima != null && ahora - ultima < ESPERA_TICS) return false;
         ULTIMA.put(j.getUUID(), ahora);
+        if (!valida(b)) return false;
         if (Arrays.equals(de(j.server, j.getUUID()), b)) return false;
         CARAS.put(j.getUUID(), b);
         try {
@@ -132,6 +139,26 @@ public final class Caras {
             Miscelanea.LOGGER.warn("[Móvil] No se ha podido guardar la cara de {}", j.getGameProfile().getName(), e);
         }
         return true;
+    }
+
+    /**
+     * Si ese jugador puede ver la cara de esa persona: es él mismo, sale en su agenda (lleva móvil o lo llevaba al salir;
+     * de quien está en vanish cuenta lo que llevaba la última vez que se le vio) o están juntos en algún chat.
+     */
+    public static boolean puedeVer(ServerPlayer j, UUID quien) {
+        if (quien == null) return false;
+        if (quien.equals(j.getUUID())) return true;
+        com.miscelanea.movil.chats.DatosChats d = com.miscelanea.movil.chats.DatosChats.de(j.server);
+        if (d.persona(quien) != null && com.miscelanea.movil.chats.Agenda.conMovil(j.server, quien)) return true;
+        for (com.miscelanea.movil.chats.Chat c : d.de(j.getUUID())) if (c.es(quien)) return true;
+        return false;
+    }
+
+    private static void enviarVacia(ServerPlayer j, UUID quien) {
+        MovilRed.enviar(j, GRUPO, "cara", x -> {
+            x.writeUUID(quien);
+            x.writeByteArray(new byte[0]);
+        });
     }
 
     /** Manda a ese jugador la cara de alguien (vacía si no tiene: así su móvil dibuja la cabeza de la piel). */

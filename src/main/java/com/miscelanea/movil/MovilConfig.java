@@ -12,7 +12,7 @@ public final class MovilConfig {
     private static ForgeConfigSpec.IntValue MAX_FOTOS, MAX_BYTES_FOTO, VIDEO_FPS, VIDEO_ANCHO, VIDEO_MAX_BYTES, DISTANCIA, TIMBRE_S;
     private static ForgeConfigSpec.BooleanValue SIN_LIMITE, ENTRE_DIMENSIONES, VIDEO, CLIPS, FLASH_DESLUMBRA;
     private static ForgeConfigSpec.IntValue CLIP_SEGUNDOS, CLIP_MAX_BYTES;
-    private static ForgeConfigSpec.BooleanValue NOTAS_VOZ, MINEGRAM, UBICACION;
+    private static ForgeConfigSpec.BooleanValue NOTAS_VOZ, UBICACION;
     private static ForgeConfigSpec.IntValue VOZ_SEGUNDOS, VOZ_MAX_BYTES, MG_MAX_POSTS, MG_MAX_COMENT, MG_MAX_PIE, MG_MAX_COMENTARIOS, UBI_MAX_MIN;
 
     /** Fotos de 180x320 en JPEG: unos 12-25 KB cada una. El paquete del cliente al servidor no puede pasar de 32 KB. */
@@ -50,9 +50,8 @@ public final class MovilConfig {
         VOZ_MAX_BYTES = b.comment("Tamaño máximo de cada nota en bytes (30 s en Opus son unos 60-110 KB).").defineInRange("max_bytes", 160000, 8000, 900000);
         b.pop();
 
-        b.comment("Minegram: red social del servidor (fotos con pie, me gusta, comentarios, seguir).",
+        b.comment("Minegram: red social del servidor (fotos con pie, me gusta, comentarios, seguir). Se enciende y apaga con activa.",
                 "Las publicaciones y sus fotos se guardan EN EL SERVIDOR (data/miscelanea_minegram.dat y miscelanea_movil/minegram/).").push("minegram");
-        MINEGRAM = b.comment("Activar la app Minegram.").define("activada", true);
         MG_MAX_POSTS = b.comment("Publicaciones como máximo por jugador (al llegar, hay que borrar alguna).").defineInRange("max_posts_jugador", 30, 1, 1000);
         MG_MAX_PIE = b.comment("Longitud máxima del pie de foto.").defineInRange("max_pie", 150, 0, 256);
         MG_MAX_COMENT = b.comment("Longitud máxima de cada comentario.").defineInRange("max_comentario", 120, 10, 256);
@@ -104,7 +103,6 @@ public final class MovilConfig {
     public static boolean notasVoz() { return b(NOTAS_VOZ); }
     public static int vozSegundos() { return i(VOZ_SEGUNDOS); }
     public static int vozMaxBytes() { return i(VOZ_MAX_BYTES); }
-    public static boolean minegram() { return b(MINEGRAM); }
     public static int mgMaxPosts() { return i(MG_MAX_POSTS); }
     public static int mgMaxPie() { return i(MG_MAX_PIE); }
     public static int mgMaxComentario() { return i(MG_MAX_COMENT); }

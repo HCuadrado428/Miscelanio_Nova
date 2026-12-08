@@ -776,7 +776,7 @@ public class BancoPruebas {
             // y no se le puede mandar un objeto (le llegaría a las manos: se sabría que está)
             a.getInventory().setItem(0, new ItemStack(Items.DIAMOND, 3));
             Banco.reiniciarTopes();
-            comprobar(Banco.enviarObjeto(a, admin.getUUID(), 0, 1) == Resultado.NO_CABE && Banco.enviarObjeto(a, fuera, 0, 1) == Resultado.NO_CABE,
+            comprobar(Banco.enviarObjeto(a, admin.getUUID(), 0, 1) == Resultado.DESCONECTADO && Banco.enviarObjeto(a, fuera, 0, 1) == Resultado.DESCONECTADO,
                     "se puede mandar un objeto a alguien en vanish o desconectado (o el motivo delata la diferencia)");
         } finally {
             Agenda.verConectado = verAntes;
@@ -1393,6 +1393,238 @@ public class BancoPruebas {
             j.setGameMode(GameType.SURVIVAL);
         }
         conSaldo(j, 0);
+        h.succeed();
+    }
+
+    // ================================================================== arreglos de la revisión
+
+    /**
+     * Enviar un objeto deja guardados en el disco a los dos jugadores al acabar el tic (como el cajero): un cuelgue
+     * justo después no puede dejar el objeto en los dos inventarios. En creativo no se puede enviar nada.
+     */
+    @GameTest(template = Pruebas.VACIA)
+    public static void enviarObjetoGuardaALosDosYNoEnCreativo(GameTestHelper h) {
+        ServerPlayer a = jugador(h, "guarda_ana", true), b = jugador(h, "guarda_beto", true);
+        MinecraftServer s = servidor(h);
+        a.getInventory().setItem(2, new ItemStack(Items.DIAMOND, 5));
+        List<UUID> guardados = new ArrayList<>();
+        Consumer<ServerPlayer> antes = Cajero.guardarJugador;
+        Cajero.guardarJugador = x -> guardados.add(x.getUUID());
+        try {
+            Banco.alFinalDelTic(s);
+            guardados.clear();
+            Banco.reiniciarTopes();
+            comprobar(Banco.enviarObjeto(a, b.getUUID(), 2, 2) == Resultado.HECHO, "no se envía");
+            comprobar(guardados.isEmpty(), "se guarda antes de acabar el tic");
+            Banco.alFinalDelTic(s);
+            comprobar(guardados.size() == 2 && guardados.contains(a.getUUID()) && guardados.contains(b.getUUID()),
+                    "al acabar el tic no se guarda a los dos (una vez cada uno): " + guardados);
+            // en creativo, nada (y nadie se guarda)
+            a.setGameMode(GameType.CREATIVE);
+            try {
+                Banco.reiniciarTopes();
+                comprobar(Banco.enviarObjeto(a, b.getUUID(), 2, 1) == Resultado.CREATIVO, "en creativo se puede enviar un objeto");
+                List<Envio> enviado = capturar(() -> MovilRed.despachar(a, "banco", "objeto", buf(x -> {
+                    x.writeUUID(b.getUUID());
+                    x.writeVarInt(2);
+                    x.writeVarInt(1);
+                })));
+                FriendlyByteBuf r = ultimo(enviado, a, "resultado");
+                comprobar(r != null && Resultado.deNumero(r.readVarInt()) == Resultado.CREATIVO, "el móvil no dice que en creativo no se puede");
+            } finally {
+                a.setGameMode(GameType.SURVIVAL);
+            }
+            comprobar(cuantos(a, Items.DIAMOND) == 3 && cuantos(b, Items.DIAMOND) == 2, "en creativo se ha movido algo");
+            Banco.alFinalDelTic(s);
+            comprobar(guardados.size() == 2, "un envío que no se hace guarda a alguien");
+        } finally {
+            Cajero.guardarJugador = antes;
+            Banco.reiniciarTopes();
+        }
+        h.succeed();
+    }
+
+    /** A quien tiene el móvil retenido por un admin le llega lo que le mandan (Bizum u objeto), pero no le suena ni le avisa. */
+    @GameTest(template = Pruebas.VACIA)
+    public static void conElMovilRetenidoNoSeAvisa(GameTestHelper h) {
+        ServerPlayer a = jugador(h, "ret_ana", true), b = jugador(h, "ret_beto", true);
+        MinecraftServer s = servidor(h);
+        conSaldo(a, 50);
+        a.getInventory().setItem(1, new ItemStack(Items.APPLE, 3));
+        Predicate<ServerPlayer> antes = MovilRed.retenido;
+        MovilRed.retenido = antes.or(x -> x == b);
+        try {
+            List<Envio> enviado = capturar(() -> comprobar(Banco.transferir(s, a.getUUID(), b.getUUID(), 10, "") == Resultado.HECHO, "no se transfiere"));
+            FriendlyByteBuf aviso = ultimo(enviado, b, "recibido");
+            comprobar(aviso != null, "no le llega el movimiento");
+            Movimiento.leer(aviso);
+            comprobar(!aviso.readBoolean(), "con el móvil retenido le suena el Bizum");
+            Banco.reiniciarTopes();
+            enviado = capturar(() -> comprobar(Banco.enviarObjeto(a, b.getUUID(), 1, 1) == Resultado.HECHO, "no se envía el objeto"));
+            aviso = ultimo(enviado, b, "recibido");
+            comprobar(aviso != null, "no le llega el objeto");
+            Movimiento.leer(aviso);
+            comprobar(!aviso.readBoolean(), "con el móvil retenido le suena el objeto");
+        } finally {
+            MovilRed.retenido = antes;
+            Banco.reiniciarTopes();
+        }
+        // sin retener, sí
+        List<Envio> enviado = capturar(() -> Banco.transferir(s, a.getUUID(), b.getUUID(), 10, ""));
+        FriendlyByteBuf aviso = ultimo(enviado, b, "recibido");
+        Movimiento.leer(aviso);
+        comprobar(aviso.readBoolean(), "sin retener no le suena el Bizum");
+        conSaldo(a, 0);
+        conSaldo(b, 0);
+        h.succeed();
+    }
+
+    /**
+     * Con un banco de antes roto (o sin {@code data}), pasar por {@link DatosBanco#de} mil veces solo intenta importarlo
+     * una vez por arranque: un aviso en el registro y nada más, sin marca ni dinero.
+     */
+    @GameTest(template = Pruebas.VACIA)
+    public static void bancoViejoRotoSeMiraUnaVezPorArranque(GameTestHelper h) throws IOException {
+        MinecraftServer s = servidor(h);
+        Path viejo = ImportarBanco.archivoViejo(s), marca = ImportarBanco.marca(viejo);
+        comprobar(!Files.exists(viejo) && !Files.exists(marca), "el mundo de las pruebas ya tiene un banco de antes");
+        CompoundTag hecha = DatosBanco.de(s).importado();
+        comprobar(hecha != null, "al arrancar no se mira el banco de antes");
+        List<String> avisos = new ArrayList<>();
+        Consumer<String> avisosAntes = ImportarBanco.avisos;
+        ImportarBanco.avisos = avisos::add;
+        try {
+            // roto: no se lee
+            Files.write(viejo, new byte[]{1, 2, 3, 4});
+            comprobar(DatosBanco.paraPruebasOlvidarImportacion(s, null), "no se puede preparar el banco sin marca");
+            for (int i = 0; i < 200; i++) DatosBanco.de(s);
+            for (int i = 0; i < 50; i++) Banco.saldo(s, id("roto_nadie"));
+            comprobar(avisos.size() == 1, "con el banco de antes roto se avisa " + avisos.size() + " veces en un arranque");
+            comprobar(DatosBanco.de(s).importado() == null && !Files.exists(marca), "con el banco de antes roto queda una marca");
+
+            // con data vacío (sin cuentas): tampoco tiene forma de banco
+            CompoundTag raiz = new CompoundTag();
+            raiz.put("data", new CompoundTag());
+            NbtIo.writeCompressed(raiz, viejo.toFile());
+            avisos.clear();
+            comprobar(DatosBanco.paraPruebasOlvidarImportacion(s, null), "no se puede preparar el banco sin marca");
+            for (int i = 0; i < 200; i++) DatosBanco.de(s);
+            comprobar(avisos.size() == 1 && avisos.get(0).contains("data"), "con data vacío no se avisa una vez: " + avisos);
+            comprobar(DatosBanco.de(s).importado() == null && !Files.exists(marca), "con data vacío queda una marca");
+            // y una raíz sin data
+            NbtIo.writeCompressed(new CompoundTag(), viejo.toFile());
+            avisos.clear();
+            comprobar(DatosBanco.paraPruebasOlvidarImportacion(s, null), "no se puede preparar el banco sin marca");
+            DatosBanco.de(s);
+            DatosBanco.de(s);
+            comprobar(avisos.size() == 1 && DatosBanco.de(s).importado() == null, "sin data no se avisa una vez, o queda marca: " + avisos);
+        } finally {
+            ImportarBanco.avisos = avisosAntes;
+            Files.deleteIfExists(viejo);
+            Files.deleteIfExists(marca);
+            DatosBanco.paraPruebasOlvidarImportacion(s, hecha);
+        }
+        comprobar(DatosBanco.de(s).importado() != null, "la marca de la importación no vuelve");
+        h.succeed();
+    }
+
+    /**
+     * La marca de la importación también queda aparte, al lado del banco de antes (sin tocarlo): con ella, aunque el
+     * banco nuevo se pierda o se vuelva a una copia sin marca, el saldo no se suma otra vez.
+     */
+    @GameTest(template = Pruebas.VACIA)
+    public static void marcaDeImportacionAparte(GameTestHelper h) throws IOException {
+        UUID ana = id("marca_ana");
+        Path viejo = bancoViejo(ana, 500L);
+        byte[] antes = Files.readAllBytes(viejo);
+        Path marca = ImportarBanco.marca(viejo);
+        comprobar(marca.getFileName().toString().equals("miscelanea_banco.dat.importado"), "la marca no se llama como toca: " + marca);
+
+        DatosBanco d = DatosBanco.desde(new CompoundTag());
+        comprobar(DatosBanco.importarSiToca(d, viejo) == ImportarBanco.Como.HECHA && d.siTiene(ana).saldo == 500, "no se importa");
+        comprobar(Files.isRegularFile(marca) && Files.readString(marca).contains("total=500"), "no queda la marca al lado del banco de antes");
+        comprobar(DatosBanco.importarSiToca(d, viejo) == null, "se mira dos veces en el mismo arranque");
+        comprobar(java.util.Arrays.equals(antes, Files.readAllBytes(viejo)), "se ha tocado el banco de antes");
+
+        // el banco nuevo se pierde (o se vuelve a una copia sin marca): con la marca de al lado no se suma otra vez
+        DatosBanco otro = DatosBanco.desde(new CompoundTag());
+        comprobar(DatosBanco.importarSiToca(otro, viejo) == ImportarBanco.Como.YA_HECHA && otro.siTiene(ana) == null && otro.importado() != null,
+                "sin la marca en el banco nuevo se vuelve a sumar el saldo de antes");
+        // y si la marca de al lado faltaba (el banco nuevo no se pudo escribir a tiempo), se deja al abrir
+        Files.delete(marca);
+        DatosBanco conMarca = DatosBanco.desde(d.save(new CompoundTag()));
+        comprobar(DatosBanco.importarSiToca(conMarca, viejo) == ImportarBanco.Como.YA_HECHA && Files.isRegularFile(marca),
+                "la marca de al lado no se deja si faltaba");
+        h.succeed();
+    }
+
+    /** Las monedas de OmegaChips, con una tabla de billetes puesta a mano (objetos de vanilla en su lugar). */
+    private static final Item DIAMANTE = Items.DIAMOND, ORO = Items.GOLD_INGOT, HIERRO = Items.IRON_INGOT, COBRE = Items.COPPER_INGOT;
+
+    private static void conOmegaChips(Runnable que) {
+        List<Dinero.Billete> todo = List.of(new Dinero.Billete(Items.DIAMOND_BLOCK, 729 * 4), new Dinero.Billete(DIAMANTE, 729),
+                new Dinero.Billete(Items.GOLD_BLOCK, 81 * 4), new Dinero.Billete(ORO, 81), new Dinero.Billete(Items.IRON_BLOCK, 9 * 4),
+                new Dinero.Billete(HIERRO, 9), new Dinero.Billete(Items.COPPER_BLOCK, 4), new Dinero.Billete(COBRE, 1));
+        List<Dinero.Billete> monedas = List.of(new Dinero.Billete(DIAMANTE, 729), new Dinero.Billete(ORO, 81), new Dinero.Billete(HIERRO, 9),
+                new Dinero.Billete(COBRE, 1));
+        Dinero.usarTabla(todo, monedas, true);
+        try {
+            que.run();
+        } finally {
+            Dinero.usarTabla(null, null, false);
+        }
+    }
+
+    /**
+     * Cobrar y dar con las monedas de OmegaChips (729, 81, 9 y 1, y bloques de 4 monedas): exacto, con el cambio en
+     * monedas, sin dar nunca bloques; y una moneda con datos que no cambian su valor sigue siendo dinero, pero una con
+     * nombre puesto a mano o encantada no.
+     */
+    @GameTest(template = Pruebas.VACIA)
+    public static void dineroConOmegaChips(GameTestHelper h) {
+        ServerPlayer j = jugador(h, "omega_ana", false);
+        conOmegaChips(() -> {
+            comprobar(Dinero.omega(), "con la tabla de OmegaChips no se cuenta en chips");
+            // romper un bloque de diamante para pagar 1: el cambio en monedas, de las grandes a las pequeñas
+            j.getInventory().clearContent();
+            j.getInventory().setItem(0, new ItemStack(Items.DIAMOND_BLOCK, 1));
+            comprobar(Dinero.enInventario(j) == 2916, "un bloque de diamante no vale 2916: " + Dinero.enInventario(j));
+            comprobar(Dinero.cobrar(j, 1), "no se cobra 1 con un bloque de diamante");
+            comprobar(Dinero.enInventario(j) == 2915 && cuantos(j, Items.DIAMOND_BLOCK) == 0 && cuantos(j, DIAMANTE) == 3 && cuantos(j, ORO) == 8
+                    && cuantos(j, HIERRO) == 8 && cuantos(j, COBRE) == 8, "el cambio de 2915 no es 3 de diamante y 8 de oro, hierro y cobre");
+            // pagar justo con bloques y monedas
+            j.getInventory().clearContent();
+            j.getInventory().setItem(0, new ItemStack(Items.IRON_BLOCK, 2));
+            j.getInventory().setItem(1, new ItemStack(COBRE, 5));
+            comprobar(Dinero.cobrar(j, 40) && Dinero.enInventario(j) == 37 && cuantos(j, Items.IRON_BLOCK) == 1 && cuantos(j, COBRE) == 1,
+                    "40 no se paga con un bloque de hierro y 4 de cobre");
+            // no llega: no se toca nada
+            comprobar(!Dinero.cobrar(j, 38) && Dinero.enInventario(j) == 37 && cuantos(j, Items.IRON_BLOCK) == 1, "se cobra más de lo que lleva");
+            // dar: el mínimo de monedas, nunca bloques
+            j.getInventory().clearContent();
+            comprobar(Dinero.dar(j, 1000) == 1000, "no da 1000");
+            comprobar(cuantos(j, DIAMANTE) == 1 && cuantos(j, ORO) == 3 && cuantos(j, HIERRO) == 3 && cuantos(j, COBRE) == 1
+                    && cuantos(j, Items.DIAMOND_BLOCK) + cuantos(j, Items.GOLD_BLOCK) + cuantos(j, Items.IRON_BLOCK) + cuantos(j, Items.COPPER_BLOCK) == 0,
+                    "1000 no son 1 de diamante, 3 de oro, 3 de hierro y 1 de cobre");
+            // datos que no cambian el valor: siguen siendo dinero (y el cambio no se mezcla con ellos)
+            j.getInventory().clearContent();
+            ItemStack conDatos = new ItemStack(ORO, 2);
+            conDatos.getOrCreateTag().putInt("omegachips_algo", 1);
+            j.getInventory().setItem(0, conDatos);
+            ItemStack conNombre = new ItemStack(ORO, 5);
+            conNombre.setHoverName(Component.literal("Recuerdo"));
+            j.getInventory().setItem(1, conNombre);
+            ItemStack encantado = new ItemStack(DIAMANTE, 1);
+            encantado.enchant(net.minecraft.world.item.enchantment.Enchantments.UNBREAKING, 1);
+            j.getInventory().setItem(2, encantado);
+            comprobar(Dinero.enInventario(j) == 162, "lo que vale el inventario con monedas especiales no es 162: " + Dinero.enInventario(j));
+            comprobar(Dinero.cobrar(j, 100), "no se cobra con monedas que llevan datos");
+            comprobar(Dinero.enInventario(j) == 62 && j.getInventory().getItem(1).getCount() == 5 && j.getInventory().getItem(2).getCount() == 1,
+                    "se han tocado las monedas con nombre o encantadas");
+            comprobar(j.getInventory().getItem(0).isEmpty() || !j.getInventory().getItem(0).hasTag(), "el cambio se ha mezclado con monedas con datos");
+        });
+        comprobar(!Dinero.omega() || net.minecraftforge.fml.ModList.get().isLoaded("omegachips"), "la tabla de verdad no vuelve");
+        j.getInventory().clearContent();
         h.succeed();
     }
 }

@@ -17,8 +17,9 @@ import java.util.List;
  * El dinero en mano, en las mismas unidades que el banco de antes de Miscelánea. Con <b>OmegaChips</b> el saldo va en
  * chips (1 chip = 1 moneda de cobre): cobre 1, hierro 9, oro 81 y diamante 729, y cada bloque de monedas vale 4 de su
  * moneda. Sin OmegaChips, esmeraldas (1) y bloques de esmeralda (9). Solo cuenta lo que hay en las 36 casillas del
- * inventario, y solo objetos corrientes: uno con nombre o con datos propios no se toca. OmegaChips no tiene API: sus
- * objetos se buscan por su id.
+ * inventario. Una pieza con un nombre puesto en el yunque o encantada no se toca (alguien la ha hecho especial); otros
+ * datos que pueda llevar (de OmegaChips o de otro mod) no cambian lo que vale. OmegaChips no tiene API: sus objetos se
+ * buscan por su id. Las pruebas pueden poner otra tabla de billetes ({@link #usarTabla}).
  *
  * <p>Con las reglas que aprendió Nova 3: aquí no se crea ni se pierde nada. {@link #cobrar} quita exactamente lo que se
  * le pide (dando el cambio) o no quita nada, y {@link #dar} dice cuánto ha podido meter de verdad. Nunca se tira nada
@@ -44,6 +45,29 @@ public final class Dinero {
     private static Item item(String id) {
         Item i = ForgeRegistries.ITEMS.getValue(new ResourceLocation(id));
         return i == null || i == Items.AIR ? null : i;
+    }
+
+    /**
+     * Pone otra tabla de billetes (para las pruebas: la de OmegaChips con objetos de vanilla en su lugar) o, con null,
+     * vuelve a la de verdad.
+     *
+     * @param todo     lo que vale dinero
+     * @param conLasQue con lo que se da el dinero (tiene que haber una de valor 1)
+     */
+    public static synchronized void usarTabla(List<Billete> todo, List<Billete> conLasQue, boolean comoOmega) {
+        if (todo == null) {
+            todos = null;
+            monedas = null;
+            omega = null;
+            return;
+        }
+        if (conLasQue.stream().noneMatch(b -> b.valor() == 1)) throw new IllegalArgumentException("sin una moneda de 1 no se puede dar cualquier cambio");
+        List<Billete> t = new ArrayList<>(todo), m = new ArrayList<>(conLasQue);
+        t.sort((a, b) -> Long.compare(b.valor(), a.valor()));
+        m.sort((a, b) -> Long.compare(b.valor(), a.valor()));
+        todos = List.copyOf(t);
+        monedas = List.copyOf(m);
+        omega = comoOmega;
     }
 
     private static synchronized void cargar() {
@@ -90,13 +114,21 @@ public final class Dinero {
         return monedas;
     }
 
+    /**
+     * Si esa pieza se ha hecho especial a mano (con nombre de yunque o encantada): entonces no es dinero. Lo demás que
+     * lleve dentro no cuenta (no se sabe si OmegaChips u otro mod les pone datos, y no cambian lo que vale).
+     */
+    private static boolean especial(ItemStack s) {
+        return s.hasCustomHoverName() || s.isEnchanted();
+    }
+
     private static boolean es(ItemStack s, Item que) {
-        return !s.isEmpty() && s.is(que) && !s.hasTag();
+        return !s.isEmpty() && s.is(que) && !especial(s);
     }
 
     /** Lo que vale ese montón (0 si no es dinero o es especial). */
     public static long valor(ItemStack s) {
-        if (s.isEmpty() || s.hasTag()) return 0;
+        if (s.isEmpty() || especial(s)) return 0;
         for (Billete b : todos()) if (s.is(b.item())) return b.valor() * s.getCount();
         return 0;
     }
@@ -146,7 +178,8 @@ public final class Dinero {
         long faltan = n;
         for (int i = 0; i < casillas.size() && faltan > 0; i++) {
             ItemStack s = casillas.get(i);
-            if (!es(s, que) || s.getCount() >= tope) continue;
+            // solo se apila con montones sin datos: los que traen algo se dejan como están
+            if (!es(s, que) || s.hasTag() || s.getCount() >= tope) continue;
             int k = (int) Math.min(faltan, tope - s.getCount());
             s.grow(k);
             faltan -= k;

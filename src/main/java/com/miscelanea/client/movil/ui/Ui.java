@@ -155,9 +155,9 @@ public final class Ui {
             "111101101101111", "010110010010111", "111001111100111", "111001111001111", "101101111001001",
             "111100111001111", "111100111101111", "111001010010010", "111101111101111", "111101111001111",
             "000010000010000", "001001010100100", "101001010100101", "000000111000000", "000000000000010",
-            "010101111101101", "110101110101110", "011100100100011", "110101101101110", "111100110100111", "111100110100100", "011100101101011", "101101111101101", "111010010010111", "001001001101010", "101101110101101", "100100100100111", "101111111101101", "110101101101101", "010101101101010", "110101110100100", "010101101110011", "110101110101101", "011100010001110", "111010010010010", "101101101101111", "101101101101010", "101101111111101", "101101010101101", "101101010010010", "111001010100111", "101111101111101", "000010111010000", "010010010000010", "110001010000010", "000000010000000", "000000000010100", "010010000000000", "001010010010001", "100010010010100", "111000110101101", "000101010101000"};
+            "010101111101101", "110101110101110", "011100100100011", "110101101101110", "111100110100111", "111100110100100", "011100101101011", "101101111101101", "100100100100100", "001001001101010", "101101110101101", "100100100100111", "101111111101101", "110101101101101", "010101101101010", "110101110100100", "010101101110011", "110101110101101", "011100010001110", "111010010010010", "101101101101111", "101101101101010", "101101111111101", "101101010101101", "101101010010010", "111001010100111", "101111101111101", "000010111010000", "010010010000010", "110001010000010", "000000010000000", "000000000010100", "010010000000000", "001010010010001", "100010010010100", "111000110101101", "000101010101000"};
 
-    /** Las letras van en mayúsculas y sin tildes (la ñ sí). */
+    /** Las letras van en mayúsculas (la ñ también); las tildes se quitan de la letra y se pintan encima ({@link #conTilde}). */
     private static char mini(char c) {
         if (c == 'x' || c == 'Ñ') return c;
         if (c == 'ñ') return 'Ñ';
@@ -165,25 +165,43 @@ public final class Ui {
         return Character.toUpperCase(n.isEmpty() ? c : n.charAt(0));
     }
 
+    /** Si esa letra lleva tilde: se pinta un punto dos filas por encima, a la derecha (como un acento agudo). */
+    private static boolean conTilde(char c) {
+        return "ÁÉÍÓÚáéíóú".indexOf(c) >= 0;
+    }
+
+    /** Lo que ocupa una letra mini (la I es de una sola columna; las demás, de tres). */
+    private static int anchoLetra(char c) {
+        return mini(c) == 'I' ? 1 : 3;
+    }
+
     public static int anchoMini(String s) {
-        return Math.max(0, s.length() * 4 - 1);
+        int n = 0;
+        for (int i = 0; i < s.length(); i++) n += anchoLetra(s.charAt(i)) + 1;
+        return Math.max(0, n - 1);
     }
 
     /** Corta un texto en letra mini para que quepa en ese ancho (con ".." al final). */
     public static String cortarMini(String s, int ancho) {
         if (anchoMini(s) <= ancho) return s;
-        int n = Math.max(0, (ancho + 1) / 4 - 2);
-        return s.substring(0, Math.min(n, s.length())) + "..";
+        int n = s.length();
+        while (n > 0 && anchoMini(s.substring(0, n) + "..") > ancho) n--;
+        return s.substring(0, n) + "..";
     }
 
     public static void mini(GuiGraphics g, String s, int x, int y, int c) {
+        int cx = x;
         for (int i = 0; i < s.length(); i++) {
-            int k = MINI.indexOf(mini(s.charAt(i)));
-            if (k < 0) continue;
-            String m = MINI_G[k];
-            for (int py = 0; py < 5; py++)
-                for (int px = 0; px < 3; px++)
-                    if (m.charAt(py * 3 + px) == '1') g.fill(x + i * 4 + px, y + py, x + i * 4 + px + 1, y + py + 1, c);
+            char letra = s.charAt(i);
+            int k = MINI.indexOf(mini(letra)), w = anchoLetra(letra);
+            if (k >= 0) {
+                String m = MINI_G[k];
+                for (int py = 0; py < 5; py++)
+                    for (int px = 0; px < 3; px++)
+                        if (m.charAt(py * 3 + px) == '1') g.fill(cx + px, y + py, cx + px + 1, y + py + 1, c);
+                if (conTilde(letra)) g.fill(cx + w - 1, y - 2, cx + w, y - 1, c);
+            }
+            cx += w + 1;
         }
     }
 

@@ -224,3 +224,15 @@ en `miscelanea_movil_nova.dat`, `client.movil.MovilScreen`/`Vista`/`AppsCliente`
 - La prueba en el juego vieja está en `client/prueba/PruebaVieja.java` (`-Dmiscelanea.prueba=true`), sin los pasos del
   inicio y de los Ajustes viejos; sus pasos de cámara, galería y llamadas siguen ahí. Para poder sacarla del paquete, lo
   de `client.movil.viejo` es todo `public`.
+
+### Arreglos de la revisión de `nova-movil-1` (decisiones)
+- **Canal viejo** (`viejo.MovilServidor.seAtiende`): cada paquete tiene su app (`APP_DE`); no se atiende sin móvil, con el
+  móvil bloqueado o retenido, ni con su app apagada. Se atienden siempre colgar, dejar de compartir la ubicación, dejar la
+  pose y pedir la foto de un marco (los marcos se ven sin móvil). Minegram tiene un solo interruptor (`movil.minegram.activa`).
+- **Configuración vieja** (`movil.ConfigViejaMovil` + `mixin.ServidorConfigViejaMixin` al empezar `MinecraftServer.runServer`,
+  antes de que Forge corrija el archivo): copia `miscelanea-server.toml.movil-viejo`, se trae solo lo que el admin había
+  cambiado (lo que está como venía de fábrica en 1.3.2 se deja con el valor nuevo de fábrica) y marca `.movil-viejo.traido`.
+- **Dinero:** una pieza es dinero salvo que tenga nombre de yunque o esté encantada; otros datos no cambian su valor (no se ha
+  podido ver el jar de OmegaChips: es de código cerrado y no hay red a Modrinth desde la nube).
+- **Grupos:** quien entra lee el historial de antes de entrar (decisión, `DatosChats.meter`).
+- `ConfigServidor.fijar` solo con la marca de pruebas (`forge.enabledGameTestNamespaces` con `miscelanea`).

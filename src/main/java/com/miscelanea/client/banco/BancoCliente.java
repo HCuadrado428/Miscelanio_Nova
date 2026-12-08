@@ -179,8 +179,9 @@ public final class BancoCliente {
             long suSaldo = b.readVarLong();
             // si el cajero no le va a dejar mover nada (está en creativo, el banco está cerrado), la pantalla lo dice al abrirse
             int aviso = b.isReadable() ? b.readVarInt() : 0;
+            int precioFicha = b.isReadable() ? b.readVarInt() : -1;
             if (mc.screen == null || mc.screen instanceof CajeroScreen) {
-                CajeroScreen pantalla = new CajeroScreen(pos, suSaldo);
+                CajeroScreen pantalla = new CajeroScreen(pos, suSaldo, precioFicha);
                 if (aviso > 0) pantalla.aviso(Resultado.deNumero(aviso - 1));
                 mc.setScreen(pantalla);
             }

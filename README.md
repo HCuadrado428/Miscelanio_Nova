@@ -78,7 +78,7 @@ Un smartphone de verdad dentro del juego. Se abre con **clic derecho** o con su 
 
 | App | Qué hace |
 |---|---|
-| **Chats** | Mensajes entre dos y de grupo (hasta 16 personas por grupo; quien lo crea añade y quita gente, cualquiera se sale). Los mensajes llegan aunque el otro esté desconectado y los ve al volver; si alguien no lleva el móvil encima, su chat se pone en gris hasta que lo recupera. Con el móvil guardado, un mensaje nuevo sale en un aviso arriba de la pantalla |
+| **Chats** | Mensajes entre dos y de grupo (hasta 16 personas por grupo; quien lo crea añade y quita gente, cualquiera se sale; si sale quien lo creó, el grupo pasa al que más tiempo lleva en él; quien entra en un grupo ve los mensajes de antes). Los mensajes llegan aunque el otro esté desconectado y los ve al volver; si alguien no lleva el móvil encima, su chat se pone en gris hasta que lo recupera. Con el móvil guardado, un mensaje nuevo sale en un aviso arriba de la pantalla |
 | **Teléfono** | Llamadas y videollamadas con Simple Voice Chat, a cualquier distancia. Llamadas de grupo (hasta 4), llamada en espera (coges la nueva y la otra espera; tocas la tarjeta para cambiar), número oculto (tecla #31# del teclado), botón de mudo y manos libres (se guarda el móvil y la llamada sigue mientras te mueves y juegas, con una tarjeta arriba a la derecha; en videollamada se manda lo que ves; clic derecho con el móvil o su tecla te devuelve a la llamada). En las de grupo se marca en verde quién habla. También se llama desde la ficha de un contacto de la agenda o desde la cabecera de su chat |
 | **Agenda** | Salen solos los jugadores que llevan un móvil encima (o lo llevaban al salir del servidor), primero los conectados. Tocando a alguien se abre su ficha: escribirle, llamarle, videollamada, un Bizum, compartirle tu ubicación, su Minegram y **su tono de llamada** |
 | **Cámara y galería** | Fotos y selfies en vertical o en horizontal (botón del móvil tumbado o tecla R: el móvil gira en la pantalla). Zoom con la rueda (hasta x4), temporizador de 3 o 10 s, filtros (blanco y negro, sepia, antigua, viva, visión nocturna, 8 bits, Game Boy y térmica), flash de verdad (ilumina el sitio y deslumbra a quien esté delante mirándote; también automático) y vídeos cortos de hasta 10 s con sonido (si hay Simple Voice Chat) que se ven en la galería. Las fotos apaisadas se ven giradas a pantalla completa. Todo se guarda en el servidor |
@@ -112,17 +112,18 @@ El banco guarda el dinero de cada jugador en el servidor.
   | Diamante | 729 | 2916 |
 
 - **Sin OmegaChips**, el dinero son esmeraldas (1) y bloques de esmeralda (9).
+- Una moneda o un bloque con nombre de yunque, o encantado, no cuenta como dinero.
 
 **Dónde se mueve el dinero**
 
 - **Cajero automático** (bloque): el único sitio donde el dinero pasa del inventario al saldo y al revés. Teclado, "Ingresar todo" y "Retirar todo". Al ingresar coge primero lo que más vale y te devuelve el cambio; al retirar te da el mínimo de monedas posible y, si no te cabe todo, solo lo que cabe (nada va al suelo). En **creativo** no funciona. Hay que estar delante (a 5 bloques como mucho).
 - **Bizum** (app Banco o ficha de un contacto): transferencias a cualquiera de tu agenda, con concepto y aviso, aunque no esté conectado. Por defecto, como mucho 100.000 por Bizum y 500.000 al día (se cambia en la configuración: `banco.bizum.*`).
-- **Enviar objetos** (el botón de la caja, al lado del Bizum): pasa un objeto de tu inventario a otro jugador conectado que lleve móvil. Si no le cabe, no se envía nada.
+- **Enviar objetos** (el botón de la caja, al lado del Bizum): pasa un objeto de tu inventario a otro jugador conectado que lleve móvil. Si no le cabe, no se envía nada. En creativo no se puede.
 - **Fichas de recreativa**: se compran en el cajero con el saldo (por defecto 9 cada una: `banco.cajero.precio_ficha`), tecleando cuántas (de 1 a 64), y sirven para las recreativas y la feria.
 
 Cada movimiento queda en el historial de la app (los 200 últimos, por páginas) y en el registro del servidor (`[Banco] ...`). El banco va en su propio archivo (`data/miscelanea_banco_nova.dat`), que se escribe en cuanto cambia algo; si un día no se puede leer, los cajeros y el Bizum se cierran hasta reiniciar (en vez de empezar con todo a cero) y a los admins se les avisa al entrar.
 
-**El saldo del banco de antes** (`data/miscelanea_banco.dat`) se pasa solo al nuevo la primera vez que arranca el servidor con esta versión, en las mismas unidades (chips o esmeraldas). Sale como «Traspaso del banco anterior» en el historial; el historial viejo no se trae. El archivo viejo no se toca ni se borra.
+**El saldo del banco de antes** (`data/miscelanea_banco.dat`) se pasa solo al nuevo la primera vez que arranca el servidor con esta versión, en las mismas unidades (chips o esmeraldas). Sale como «Traspaso» («Del banco anterior») en el historial; el historial viejo no se trae. El archivo viejo no se toca ni se borra; al lado queda la marca `miscelanea_banco.dat.importado` (no la borres: sin ella se volvería a sumar). Volver a una versión anterior del mod duplica los saldos.
 
 Receta del cajero: lingotes de hierro, panel de cristal, redstone y un lingote de oro. Cada movimiento queda en el historial de la app y en el registro del servidor (`[Banco] ...`).
 
@@ -395,6 +396,8 @@ Todo está en **`serverconfig/miscelanea-server.toml`**, dentro de la carpeta de
 Se puede activar o desactivar cada sistema por separado y ajustar sus números: daños y enfriamientos de armas y poderes, costes de Señal, límites del banco y del móvil, bromas y sala de juegos, radios, duraciones, etc. Cada opción lleva un comentario en español que explica qué hace.
 
 Si actualizas el mod con un archivo de configuración ya creado, se mantienen tus valores. Para recuperar un valor por defecto nuevo, borra esa línea y Forge la vuelve a escribir.
+
+Las opciones del móvil de antes (`[movil.banco]`, `[movil.linterna]`, `historial_mensajes`, `[movil.minegram] activada`…) pasan solas a las nuevas la primera vez que arranca esta versión; el archivo de antes queda copiado en `miscelanea-server.toml.movil-viejo` y el registro del servidor dice qué se ha traído y qué ya no existe.
 
 ---
 

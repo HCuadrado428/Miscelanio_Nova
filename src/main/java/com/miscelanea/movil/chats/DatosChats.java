@@ -165,7 +165,11 @@ public class DatosChats extends DatosGuardados {
         return c;
     }
 
-    /** Mete a alguien en un chat. Lo que había antes lo da por leído. */
+    /**
+     * Mete a alguien en un chat. Lo que había antes lo da por leído, pero <b>lo puede leer</b>: quien entra en un grupo ve
+     * el historial de antes de entrar. Es una decisión (como en Nova 3), no un descuido: si un día no se quiere, aquí es
+     * donde hay que apuntar desde qué mensaje ve cada uno.
+     */
     public void meter(Chat c, UUID quien) {
         c.miembros.putIfAbsent(quien, c.siguiente - 1);
         deCadaUno.computeIfAbsent(quien, u -> new LinkedHashSet<>()).add(c.id);

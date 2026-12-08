@@ -83,8 +83,9 @@ public class VistaInicio extends Vista {
             boolean encima = Ui.dentro(mx, my, x, y - 3, CELDA, FILA - 2);
             if (encima) Ui.redondo(g, x + 2, y - 3, CELDA - 4, FILA - 2, 5, 0x40FFFFFF);
             Ui.icono(g, apps.get(i).icono(), x + (CELDA - 24) / 2, y);
+            // la sombra va solo hacia abajo: así dos nombres largos de al lado no se juntan
             String nombre = Ui.cortarMini(apps.get(i).nombre().getString(), CELDA - 2);
-            Ui.miniCentrado(g, nombre, x + CELDA / 2 + 1, y + 27, 0x90000000);
+            Ui.miniCentrado(g, nombre, x + CELDA / 2, y + 27, 0x90000000);
             Ui.miniCentrado(g, nombre, x + CELDA / 2, y + 26, Ui.BLANCO);
             int avisos = apps.get(i).avisos().getAsInt();
             if (avisos > 0) Ui.insignia(g, avisos, x + CELDA - 6, y + 1);
