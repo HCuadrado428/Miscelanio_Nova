@@ -1,26 +1,13 @@
 package com.miscelanea.movil.voz;
 
-import com.miscelanea.movil.MovilConfig;
-import com.miscelanea.movil.MovilItem;
-import com.miscelanea.movil.MovilRegistro;
-
-import java.util.Map;
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Predicate;
-
 /**
- * Puente con Simple Voice Chat sin tocar su API (para que el mod cargue sin él). Lo rellena el plugin
- * {@link MovilVozPlugin}, que el voicechat descubre solo si está instalado.
- * <p>
- * {@link #SOCIOS}: jugador → con quiénes está en una llamada activa. El plugin, en el hilo de red del
- * voicechat, reenvía el micro de cada uno a los demás como sonido "estático" (se oye igual a cualquier distancia o
- * dimensión) y quita la copia de proximidad para que no se oiga doble si están cerca.
+ * Puente con Simple Voice Chat sin tocar su API (para que el mod cargue sin él), para las notas de voz, el sonido de los
+ * vídeos y la mesa de DJ: el códec Opus y el micro del jugador local. Lo rellena el plugin {@link MovilVozPlugin}, que el
+ * voicechat descubre solo si está instalado. Lo de las llamadas (a quién se reenvía la voz) está en
+ * {@link com.miscelanea.movil.llamadas.Voz}.
  */
 public final class MovilVoz {
     private MovilVoz() {}
-
-    static volatile boolean disponible;
 
     // ------------------------------------------------------------------ notas de voz (cliente)
     /** Codificador Opus (48 kHz, mono, tramas de 960 muestras). */
@@ -49,35 +36,5 @@ public final class MovilVoz {
 
     public static boolean codecDisponible() {
         return nuevoCodificador != null && nuevoDecodificador != null;
-    }
-    static volatile Predicate<UUID> conectado = u -> false;
-    /** Jugador → los que le oyen por el móvil (los demás de su llamada actual). */
-    public static final Map<UUID, java.util.Set<UUID>> SOCIOS = new ConcurrentHashMap<>();
-    /** En llamada con el micro silenciado (no se le reenvía a nadie). */
-    public static final java.util.Set<UUID> MUTE = ConcurrentHashMap.newKeySet();
-
-
-    /** El voicechat está funcionando en este servidor. */
-    public static boolean disponible() {
-        return disponible;
-    }
-
-    /** Ese jugador tiene el voicechat instalado y conectado. */
-    public static boolean conectado(UUID u) {
-        try {
-            return disponible && conectado.test(u);
-        } catch (Throwable t) {
-            return false;
-        }
-    }
-
-    public static void activar(Predicate<UUID> conectadoFn) {
-        conectado = conectadoFn;
-        disponible = true;
-    }
-
-    public static void desactivar() {
-        disponible = false;
-        conectado = u -> false;
     }
 }

@@ -10,12 +10,13 @@ import java.util.UUID;
 
 /**
  * Lo que el móvil guarda en el servidor: por cada jugador, un trozo por app. Va en {@code data/miscelanea_movil_nova.dat},
- * aparte del móvil de antes ({@code miscelanea_movil.dat}, que sigue guardando las fotos y las llamadas hasta que lleguen
- * las ramas que las sustituyen).
+ * aparte del móvil de antes ({@code miscelanea_movil.dat}, que se queda en el disco tal cual: ya no lo lee ni lo escribe
+ * nadie, salvo para traer una vez lo de cada uno).
  *
  * <p>Cada app es dueña de su trozo ({@link #app}) y decide qué mete; después de cambiarlo llama a {@link #cambiado()}.
  * La base ({@link DatosGuardados}) pone la versión, conserva lo que no se entiende y lo escribe por tandas. La primera vez
- * que se abre en un mundo con el móvil de antes, se traen los ajustes de cada uno ({@link ImportarAjustes}).
+ * que se abre en un mundo con el móvil de antes, se traen los ajustes de cada uno ({@link ImportarAjustes}) y su registro
+ * de llamadas ({@link com.miscelanea.movil.llamadas.ImportarHistorial}).
  */
 public class DatosMovil extends DatosGuardados {
 
@@ -31,6 +32,7 @@ public class DatosMovil extends DatosGuardados {
     public static DatosMovil de(MinecraftServer servidor) {
         DatosMovil d = DatosGuardados.abrir(servidor, ARCHIVO, DatosMovil::new);
         if (d.importado == null && !d.roto()) ImportarAjustes.importar(servidor, d);
+        if (!d.roto() && !com.miscelanea.movil.llamadas.ImportarHistorial.hecha(d)) com.miscelanea.movil.llamadas.ImportarHistorial.importar(servidor, d);
         return d;
     }
 

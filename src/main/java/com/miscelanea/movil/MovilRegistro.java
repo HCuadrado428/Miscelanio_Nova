@@ -67,9 +67,6 @@ public final class MovilRegistro {
         ITEMS.register(bus);
         SONIDOS.register(bus);
         RECETAS.register(bus);
-        // el canal del móvil de antes, para lo que aún no se ha rehecho (las llamadas)
-        com.miscelanea.movil.viejo.MovilRed.registrar();
-        com.miscelanea.movil.viejo.MovilServidor.enganchar();
         Movil.registrar();
     }
 

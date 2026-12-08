@@ -4,9 +4,6 @@ import com.miscelanea.Miscelanea;
 import com.miscelanea.client.banco.BancoCliente;
 import com.miscelanea.client.movil.apps.AppsBase;
 import com.miscelanea.client.movil.chats.ChatsCliente;
-import com.miscelanea.client.movil.viejo.AnimMovil;
-import com.miscelanea.client.movil.viejo.MovilManoLayer;
-import com.miscelanea.client.movil.viejo.PuenteViejo;
 import com.miscelanea.movil.MovilItem;
 import com.miscelanea.movil.MovilRegistro;
 import net.minecraft.client.model.PlayerModel;
@@ -25,7 +22,7 @@ import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 
 /**
  * Registros de cliente del móvil (bus del mod): la tecla, el color de la carcasa, la capa de la mano, la pose de
- * playerAnimator y lo que atiende cada app del móvil nuevo (y el puente con el de antes).
+ * playerAnimator y lo que atiende cada app del móvil.
  */
 @Mod.EventBusSubscriber(modid = Miscelanea.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class MovilClienteMod {
@@ -34,6 +31,7 @@ public final class MovilClienteMod {
     @SubscribeEvent
     public static void teclas(RegisterKeyMappingsEvent e) {
         e.register(MovilCliente.TECLA);
+        e.register(com.miscelanea.client.movil.llamadas.LlamadasCliente.TECLA);
     }
 
     @SubscribeEvent
@@ -68,7 +66,8 @@ public final class MovilClienteMod {
             com.miscelanea.client.movil.voz.NotasVozCliente.registrar();
             com.miscelanea.client.movil.camaras.VistaCamaras.registrar();
             com.miscelanea.client.movil.marco.MarcoCliente.registrar();
-            PuenteViejo.registrar();
+            PoseMovilCliente.registrar();
+            com.miscelanea.client.movil.llamadas.LlamadasCliente.registrar();
         });
     }
 }

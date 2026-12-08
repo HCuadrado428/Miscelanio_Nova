@@ -10,6 +10,7 @@ import com.miscelanea.movil.chats.Chats;
 import com.miscelanea.movil.camaras.AppCamaras;
 import com.miscelanea.movil.datos.DatosMovil;
 import com.miscelanea.movil.fotos.Fotos;
+import com.miscelanea.movil.llamadas.Llamadas;
 import com.miscelanea.movil.mapa.Mapa;
 import com.miscelanea.movil.minegram.Minegram;
 import com.miscelanea.movil.red.Subidas;
@@ -34,8 +35,8 @@ import java.util.function.Consumer;
  * El móvil (traído de Nova 3): una base con apps enchufables ({@link Apps}) y lo que se manda a cada jugador al
  * entrar. El objeto, su receta de tinte y sus sonidos están en {@link MovilRegistro}.
  *
- * <p>El móvil de antes ({@code movil.viejo}) sigue dando las llamadas hasta que llegue la rama que las sustituye: su app
- * sale en la pantalla de inicio nueva como una app más.
+ * <p>Del móvil de antes ya no queda nada en marcha: sus datos ({@code miscelanea_movil.dat} y la carpeta
+ * {@code miscelanea_movil/}) se quedan en el disco y se traen una vez (ajustes, fotos y registro de llamadas).
  */
 @Mod.EventBusSubscriber(modid = Miscelanea.MOD_ID)
 public final class Movil {
@@ -63,8 +64,7 @@ public final class Movil {
      */
     public static void cargarApps() {
         List.of(Chats.APP, Agenda.APP, Banco.APP, Reloj.APP, Linterna.APP, Ajustes.APP, Fotos.CAMARA, Fotos.APP, Minegram.APP, Mapa.APP,
-                AppCamaras.APP);
-        com.miscelanea.movil.viejo.AppsViejas.cargar();
+                AppCamaras.APP, Llamadas.APP);
     }
 
     /** Las claves de la configuración del móvil nuevo (lo llama {@code ConfigServidor} al construir el archivo). */
@@ -80,6 +80,7 @@ public final class Movil {
         NotasVoz.definir(b);
         Minegram.definir(b);
         Mapa.definir(b);
+        Llamadas.definir(b);
     }
 
     /** Lo que atiende cada app (lo llama {@link MovilRegistro#registrar}). */
@@ -97,6 +98,8 @@ public final class Movil {
         NotasVoz.registrar();
         Minegram.registrar();
         Mapa.registrar();
+        Llamadas.registrar();
+        PoseMovil.registrar();
         com.miscelanea.movil.marco.Marcos.registrar();
     }
 

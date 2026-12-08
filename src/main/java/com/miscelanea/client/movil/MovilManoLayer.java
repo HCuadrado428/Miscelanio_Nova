@@ -1,7 +1,7 @@
-package com.miscelanea.client.movil.viejo;
+package com.miscelanea.client.movil;
 
 import com.miscelanea.movil.MovilItem;
-import com.miscelanea.movil.viejo.MovilRed;
+import com.miscelanea.movil.PoseMovil;
 import com.miscelanea.movil.MovilRegistro;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
@@ -26,7 +26,7 @@ public class MovilManoLayer extends RenderLayer<AbstractClientPlayer, PlayerMode
 
     @Override
     public void render(PoseStack ps, MultiBufferSource buf, int luz, AbstractClientPlayer p, float a, float b, float pt, float c, float d, float e) {
-        if (MovilCliente.poseDe(p) == MovilRed.POSE_NADA || p.isSpectator()) return;
+        if (PoseMovilCliente.de(p) == PoseMovil.NADA || p.isSpectator()) return;
         // en el selfie: el propio móvil es la cámara (no se dibuja) y con el palo va en su punta (lo dibuja el palo)
         int selfie = com.miscelanea.client.movil.fotos.SelfiesCliente.modo(p);
         if (selfie == com.miscelanea.movil.fotos.Selfies.PALO || (selfie != com.miscelanea.movil.fotos.Selfies.NADA && p == Minecraft.getInstance().player)) return;
@@ -35,7 +35,7 @@ public class MovilManoLayer extends RenderLayer<AbstractClientPlayer, PlayerMode
         HumanoidArm brazo = izq ? HumanoidArm.LEFT : HumanoidArm.RIGHT;
         boolean principal = brazo == p.getMainArm();
         if (!(principal ? p.getMainHandItem() : p.getOffhandItem()).isEmpty()) return;
-        ItemStack s = p == Minecraft.getInstance().player ? MovilCliente.movilDe(p).copy() : ItemStack.EMPTY;
+        ItemStack s = p == Minecraft.getInstance().player ? MovilCliente.elMovil(p).copy() : ItemStack.EMPTY;
         if (s.isEmpty()) {
             s = new ItemStack(MovilRegistro.MOVIL.get());
             s.getOrCreateTag().putInt(MovilItem.COLOR, MovilItem.COLOR_BASE);
