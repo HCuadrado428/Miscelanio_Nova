@@ -6843,7 +6843,7 @@
  "banco.miscelanea.cajero.desglose_chips": "%s monedas y bloques de chips",
  "banco.miscelanea.cajero.fichas": "Comprar %s fichas",
  "banco.miscelanea.cajero.fichas_ayuda": "Fichas: teclea de 1 a %s",
- "banco.miscelanea.cajero.fichas_precio": "Fichas a %s cada una: teclea de 1 a %s",
+ "banco.miscelanea.cajero.fichas_precio": "Ficha a %s: teclea de 1 a %s",
  "banco.miscelanea.cajero.fichas_gratis": "Fichas gratis: teclea de 1 a %s",
  "banco.miscelanea.cajero.fichas_por": "Comprar %s fichas por %s",
  "banco.miscelanea.cajero.fichas_hecho": "Ahí tienes tus %s fichas de recreativa",

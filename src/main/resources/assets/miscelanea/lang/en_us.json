@@ -6843,7 +6843,7 @@
  "banco.miscelanea.cajero.desglose_chips": "%s chip coins and blocks",
  "banco.miscelanea.cajero.fichas": "Buy %s tokens",
  "banco.miscelanea.cajero.fichas_ayuda": "Tokens: type 1 to %s",
- "banco.miscelanea.cajero.fichas_precio": "Tokens at %s each: type 1 to %s",
+ "banco.miscelanea.cajero.fichas_precio": "Token %s each: type 1 to %s",
  "banco.miscelanea.cajero.fichas_gratis": "Free tokens: type 1 to %s",
  "banco.miscelanea.cajero.fichas_por": "Buy %s tokens for %s",
  "banco.miscelanea.cajero.fichas_hecho": "Here are your %s arcade tokens",

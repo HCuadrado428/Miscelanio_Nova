@@ -22,7 +22,7 @@ Ramas del repositorio (cada una compila su propio jar al subir algo):
   - **Reloj:** la alarma la hace sonar el servidor (la oyen los de al lado). **Ajustes:** fondo, tono general y **modo silencio** (todo vibra en vez de sonar). Tu fondo, tono, silencio y alarma de antes se traen solos.
   - **Linterna:** sigue encendida mientras lleves el móvil encima (no hace falta tenerlo en la mano) y los demás ven el haz. Las luces que la linterna de antes pudo dejar puestas se quitan solas.
   - **Enviar un objeto:** solo a alguien conectado (si no lo está, «No está conectado»; a quien está en vanish se le contesta lo mismo) y **no en creativo**. Los dos quedan guardados en el disco en ese momento, como con el cajero: un cuelgue justo después no duplica el objeto.
-  - **Cajero:** el botón de las fichas dice cuánto cuesta cada una («Fichas a 9 cada una») y cuánto vas a pagar.
+  - **Cajero:** el botón de las fichas dice cuánto cuesta cada una («Ficha a 9») y cuánto vas a pagar.
   - **Monedas:** una moneda o un bloque con un nombre puesto en el yunque, o encantado, no cuenta como dinero (no se ingresa ni se gasta). Si OmegaChips u otro mod les pone otros datos, sí cuentan.
   - Con el móvil retenido por un admin, un Bizum o un objeto te llegan igual, pero sin sonar ni avisar.
   - En la pantalla de inicio los nombres de las apps llevan tilde (TELÉFONO, CÁMARAS) y no se juntan con el de al lado.
