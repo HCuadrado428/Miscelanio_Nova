@@ -163,6 +163,8 @@ jobs:
           ls run/mods
           # en castellano, como se juega, y con una ventana algo mayor para que las capturas se lean bien
           printf 'lang:es_es\noverrideWidth:1280\noverrideHeight:720\n' > run/options.txt
+          # en Forge la ventana la crea la pantalla de carga temprana: su tamaño va en config/fml.toml (Forge completa lo demás)
+          mkdir -p run/config && printf 'earlyWindowWidth = 1280\nearlyWindowHeight = 720\n' > run/config/fml.toml
       - name: Actualizar la lista de paquetes (la de la imagen puede estar vieja y dar 404 al instalar mesa)
         run: sudo apt-get update -qq || true
       - name: Abrir el juego y recorrer los pasos

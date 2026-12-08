@@ -16,6 +16,8 @@ Mod de Forge para **Minecraft 1.20.1** (modid `miscelanea`): sala recreativa, fe
 ## Comandos
 - Compilar: `./gradlew build` → jar en `build/libs/` (lo reofusca `reobfJar`).
 - Probar: `./gradlew runClient` / `./gradlew runServer` (los GameTests del namespace `miscelanea` están activados en ambos).
+- GameTests: `./gradlew runGameTestServer` (en `src/gametest`, no van en el jar; clase con `@GameTestHolder(Miscelanea.MOD_ID)` + `@PrefixGameTestTemplate(false)`, métodos `public static` con `@GameTest(template = Pruebas.VACIA)`).
+- Ramas `nova-*` (lo de Nova 3, `docs/NOVA3-A-MISCELANEA.md`): CI `.github/workflows/nova.yml`, sin Release; jar, capturas y registro en la rama `prueba-<rama>`. La prueba en el juego es `client/prueba/PruebaCI` + `Pasos` (`-Dmiscelanea.prueba.nova=true`): cada sistema añade ahí sus pasos con capturas. Usan la base `com.miscelanea.base` (`DatosGuardados`, `ArchivoSeguro`, `Canal`, `Textos`) y las claves sueltas de `ConfigServidor` (`definirBool/Entero/Texto`).
 - En la nube (claude.ai/code, app) **no hay pantalla**: compila con `./gradlew build`; para probar en el juego, la CI "Probar en el juego" arranca un servidor y el cliente sin pantalla y sube capturas como artefactos.
 
 ## Estructura y convenciones (síguelas)
