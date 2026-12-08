@@ -155,6 +155,18 @@ public class RevisionPanelPruebas {
         return false;
     }
 
+    /** La lista de conectados de verdad ({@code getPlayers()} la da sin poder cambiarla). */
+    @SuppressWarnings("unchecked")
+    private static List<ServerPlayer> jugadores(PlayerList lista) {
+        try {
+            Field f = PlayerList.class.getDeclaredField("players");
+            f.setAccessible(true);
+            return (List<ServerPlayer>) f.get(lista);
+        } catch (ReflectiveOperationException e) {
+            throw new GameTestAssertException("no se llega a la lista de conectados: " + e);
+        }
+    }
+
     @SuppressWarnings("unchecked")
     private static Map<UUID, ServerPlayer> porUuid(PlayerList lista) {
         try {
@@ -173,7 +185,7 @@ public class RevisionPanelPruebas {
     private static void conectados(GameTestHelper h, Collection<ServerPlayer> js, Set<ServerPlayer> ops, Set<ServerPlayer> enVanish, Runnable prueba) {
         MinecraftServer s = h.getLevel().getServer();
         PlayerList pl = s.getPlayerList();
-        List<ServerPlayer> lista = pl.getPlayers();
+        List<ServerPlayer> lista = jugadores(pl);
         Map<UUID, ServerPlayer> mapa = porUuid(pl);
         Predicate<ServerPlayer> esOp = Panel.esOp;
         Vanish.Listado listado = Vanish.salidaListado;
