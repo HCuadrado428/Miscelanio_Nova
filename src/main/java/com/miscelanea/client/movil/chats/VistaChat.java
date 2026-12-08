@@ -78,12 +78,13 @@ public class VistaChat extends Vista {
             vozMs = voz == null ? 0 : Math.max(0, m.adjunto().getInt("ms"));
             onda = voz == null ? new byte[0] : m.adjunto().getByteArray("onda");
             llamada = m.tipoAdjunto().equals("llamada");
-            // una llamada perdida: una sola línea, su texto con el glifo delante
-            adjunto = llamada ? m.texto() : foto == null && voz == null && !m.tipoAdjunto().isEmpty() ? ChatsCliente.adjunto(m.tipoAdjunto()) : null;
-            lineas = llamada || (foto != null || voz != null) && m.texto().isEmpty() ? List.of() : Ui.fuente().split(Component.literal(m.texto()), ANCHO_TEXTO);
+            adjunto = !llamada && foto == null && voz == null && !m.tipoAdjunto().isEmpty() ? ChatsCliente.adjunto(m.tipoAdjunto()) : null;
+            // una llamada perdida: su texto en rojo, con el glifo delante (y sitio para él)
+            lineas = (foto != null || voz != null) && m.texto().isEmpty() ? List.of()
+                    : Ui.fuente().split(Component.literal(m.texto()), llamada ? ANCHO_TEXTO - 11 : ANCHO_TEXTO);
             hora = Gente.hora(m.cuando());
             int w = Ui.anchoMini(hora);
-            for (FormattedCharSequence l : lineas) w = Math.max(w, Ui.fuente().width(l));
+            for (FormattedCharSequence l : lineas) w = Math.max(w, Ui.fuente().width(l) + (llamada ? 11 : 0));
             if (conNombre) w = Math.max(w, Math.min(ANCHO_TEXTO, Ui.ancho(m.nombre())));
             if (adjunto != null) w = Math.max(w, Math.min(ANCHO_TEXTO, Ui.ancho(adjunto) + 12));
             if (foto != null) {
@@ -138,14 +139,14 @@ public class VistaChat extends Vista {
                 ty += VOZ_ALTO;
             }
             if (adjunto != null) {
-                // el de una llamada perdida: el teléfono (o la cámara, si era videollamada) y el texto en rojo
-                int glifo = !llamada ? G_FOTO : m.adjunto().getBoolean("video") ? 4 : 3;
-                Ui.glifo(g, glifo, x + 5, ty - 1, llamada ? Ui.ROJO : Ui.TEXTO2);
-                Ui.texto(g, Ui.cortar(adjunto, ANCHO_TEXTO - 12), x + 16, ty, llamada ? Ui.ROJO : Ui.TEXTO2);
+                Ui.glifo(g, G_FOTO, x + 5, ty - 1, Ui.TEXTO2);
+                Ui.texto(g, Ui.cortar(adjunto, ANCHO_TEXTO - 12), x + 16, ty, Ui.TEXTO2);
                 ty += 10;
             }
+            // el de una llamada perdida: el teléfono (o la cámara, si era videollamada) y el texto en rojo
+            if (llamada && !lineas.isEmpty()) Ui.glifo(g, m.adjunto().getBoolean("video") ? 4 : 3, x + 5, ty - 1, Ui.ROJO);
             for (FormattedCharSequence l : lineas) {
-                g.drawString(Ui.fuente(), l, x + 5, ty, Ui.TEXTO, false);
+                g.drawString(Ui.fuente(), l, x + 5 + (llamada ? 11 : 0), ty, llamada ? Ui.ROJO : Ui.TEXTO, false);
                 ty += 9;
             }
             if (voz != null) Ui.mini(g, com.miscelanea.client.movil.fotos.VideosCliente.tiempo(vozMs), x + 5, ty + 1, mia ? HORA_MIA : Ui.TEXTO2);
