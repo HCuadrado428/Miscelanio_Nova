@@ -825,7 +825,8 @@ public class CompeticionPruebas {
         ServerPlayer op = jugador(h, "op_crece", 0, 0), ana = jugador(h, "ana_crece", 1, 1), beto = jugador(h, "beto_crece", 1, 1),
                 cris = jugador(h, "cris_crece", 1, 1);
         MinecraftServer s = h.getLevel().getServer();
-        BlockPos techo = new BlockPos(4, 4, 4);
+        // a la altura de la cabeza: crecido no cabe ni de pie, ni agachado, ni a gatas
+        BlockPos techo = new BlockPos(4, 3, 4);
         montar(h, Set.of(op), List.of(op, ana, beto, cris), m -> {
             try {
                 recorrido(h, op);

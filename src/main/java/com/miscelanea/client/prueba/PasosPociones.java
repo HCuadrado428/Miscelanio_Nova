@@ -73,6 +73,7 @@ final class PasosPociones {
     private static final int ID = 900330;
     /** El gancho del vanish de verdad (el del panel), para dejarlo como estaba tras los pasos que lo cambian. */
     private static java.util.function.Predicate<net.minecraft.world.entity.Entity> ocultaAntes = e -> false;
+    private static java.util.function.BooleanSupplier veAntes = () -> false;
     private static volatile BlockPos origen = BlockPos.ZERO;
     /** Lo que se hace en cada tic del cliente (mover a los de mentira), o null. */
     private static volatile Runnable mover;
@@ -415,6 +416,9 @@ final class PasosPociones {
 
     private static void fantasma(Minecraft mc) {
         paso("311_fantasma_de_frente", 20, () -> {
+            // el de la prueba es op y ve el vanish (y quien lo ve, ve los nombres del fantasma): aquí, como un jugador más
+            veAntes = VistaPociones.veVanish;
+            VistaPociones.veVanish = () -> false;
             RemotePlayer f = otro(0, "Fanta", 0.5D, 5.0D, 180.0F, 0);
             marcar(f, Pociones.FANTASMA);
             otro(1, "Normal", 2.6D, 5.0D, 180.0F, 0);
@@ -423,6 +427,9 @@ final class PasosPociones {
             comprobar("al fantasma se le ve de frente: " + VistaPociones.alfa(de(0), 1.0F), VistaPociones.alfa(de(0), 1.0F) == 0.0F);
             comprobar("al fantasma de frente se le ve el nombre", VistaPociones.sinNombre(de(0)));
             comprobar("al jugador normal no se le ve el nombre (la prueba no vale)", !VistaPociones.sinNombre(de(1)));
+            VistaPociones.veVanish = () -> true;
+            comprobar("quien ve el vanish no ve el nombre del fantasma", !VistaPociones.sinNombre(de(0)));
+            VistaPociones.veVanish = () -> false;
             // lo que de verdad hay en la pantalla: se compara con lo mismo sin fantasma (y con él sin esconder)
             conFantasma = centro();
             desmarcar(de(0), Pociones.FANTASMA);
@@ -441,6 +448,7 @@ final class PasosPociones {
         // girando la cabeza ~48°: el fantasma cae en el borde izquierdo de la pantalla
         paso("312_fantasma_de_reojo", 20, () -> enServidor(sp -> ir(sp, 0.5D, 0.5D, 48.0F, 8.0F)));
         sin("fantasma_de_reojo_comprobar", 2, () -> {
+            VistaPociones.veVanish = veAntes;
             comprobar("al fantasma no se le ve de reojo", VistaPociones.alfa(de(0), 1.0F) == 1.0F);
             comprobar("el fantasma no lleva su tinte azulado", VistaPociones.tinteFantasma(de(0)));
         });

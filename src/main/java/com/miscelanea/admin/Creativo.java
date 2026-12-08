@@ -142,7 +142,9 @@ public final class Creativo {
         if (pila.isEmpty()) return false;
         for (Predicate<ItemStack> v : VETOS) {
             try {
-                if (v.test(pila)) return true;
+                // a cada veto, una copia: un veto que toca la pila (getHoverName quita un nombre que no se lee) no puede
+                // cambiar lo que se examina después
+                if (v.test(pila.copy())) return true;
             } catch (RuntimeException e) {
                 // un veto que falla con datos raros dice que no: es lo seguro
                 return true;
