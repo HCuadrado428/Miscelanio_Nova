@@ -126,6 +126,16 @@ public class PeluchePersonaBlock extends Block {
         }
     }
 
+    /**
+     * Un peluche que aparece ya cansado (lo empuja un pistón, lo pone un comando) también tiene que descansar: en esos
+     * casos nadie lo ha apretado y no habría ningún descanso programado.
+     */
+    @Override
+    public void onPlace(BlockState s, Level l, BlockPos p, BlockState anterior, boolean moviendo) {
+        super.onPlace(s, l, p, anterior, moviendo);
+        if (!l.isClientSide && s.getValue(CANSANCIO) > 0) l.scheduleTick(p, this, DESCANSO);
+    }
+
     @Override
     public BlockState rotate(BlockState s, Rotation r) {
         return s.setValue(ROTACION, r.rotate(s.getValue(ROTACION), 16));

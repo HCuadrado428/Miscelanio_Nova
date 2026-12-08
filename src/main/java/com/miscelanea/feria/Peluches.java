@@ -37,11 +37,11 @@ public final class Peluches {
         return !st.isEmpty() && st.getItem() instanceof PeluchePersonaItem;
     }
 
-    /** Si el jugador lleva algún peluche encima: en el inventario o en la cabeza. */
+    /** Si el jugador lleva algún peluche encima: en el inventario, en la cabeza o en la mano secundaria. */
     public static boolean llevaPeluche(net.minecraft.world.entity.player.Player j) {
         for (net.minecraft.world.item.ItemStack st : j.getInventory().items)
             if (esPeluche(st)) return true;
-        return esPeluche(j.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD));
+        return esPeluche(j.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD)) || esPeluche(j.getOffhandItem());
     }
 
     /** Uno al azar, para cuando la máquina de garra suelta un peluche de persona. */
