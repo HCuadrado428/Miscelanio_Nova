@@ -166,12 +166,58 @@ public final class CamarasServidor {
         }
     }
 
+    // ------------------------------------------------------------------ quién puede mirar
+    /** Hasta dónde puede estar una tele o un monitor para que valga mirar cámaras con ella (bloques). */
+    public static final int DISTANCIA_PANTALLA = 32;
+
+    /**
+     * Si ese jugador puede mirar cámaras ahora: con la app Cámaras del móvil (lo lleva encima, la app está activa y no se
+     * lo han retenido ni bloqueado) o con una tele o un monitor a menos de {@link #DISTANCIA_PANTALLA} bloques. Lo que
+     * diga un cliente sin una cosa ni otra no se atiende.
+     */
+    public static boolean puedeMirar(ServerPlayer p) {
+        String app = com.miscelanea.movil.camaras.AppCamaras.APP.id();
+        var canal = com.miscelanea.movil.red.MovilRed.CANAL;
+        if (canal.puede.test(p, app) && !canal.bloqueado.test(p) && !com.miscelanea.movil.red.MovilRed.retenido.test(p)) return true;
+        return pantallaCerca(p);
+    }
+
+    /** Si hay una tele o un monitor (en un trozo ya cargado) a menos de {@link #DISTANCIA_PANTALLA} bloques de ese jugador. */
+    public static boolean pantallaCerca(ServerPlayer p) {
+        ServerLevel l = p.serverLevel();
+        int cx = p.blockPosition().getX() >> 4, cz = p.blockPosition().getZ() >> 4, r = (DISTANCIA_PANTALLA >> 4) + 1;
+        double max = (double) DISTANCIA_PANTALLA * DISTANCIA_PANTALLA;
+        for (int x = cx - r; x <= cx + r; x++)
+            for (int z = cz - r; z <= cz + r; z++) {
+                var chunk = l.getChunkSource().getChunkNow(x, z);
+                if (chunk == null) continue;
+                for (var be : chunk.getBlockEntities().values())
+                    if ((be instanceof TeleBlockEntity || be instanceof MonitorBlockEntity)
+                            && p.distanceToSqr(be.getBlockPos().getX() + 0.5, be.getBlockPos().getY() + 0.5, be.getBlockPos().getZ() + 0.5) <= max)
+                        return true;
+            }
+        return false;
+    }
+
+    /** Los canales que ese jugador dice que mira ahora (vacío si ninguno). Para las pruebas. */
+    public static Set<Integer> mira(UUID jugador) {
+        Ver v = VIENDO.get(jugador);
+        return v == null ? Set.of() : Set.copyOf(v.canales());
+    }
+
     // ------------------------------------------------------------------ paquetes del cliente
-    static void recibir(ServerPlayer p, int tipo, FriendlyByteBuf b) {
+    /** Lo que llega de un cliente (las pruebas lo llaman directamente, como si llegara). */
+    public static void recibir(ServerPlayer p, int tipo, FriendlyByteBuf b) {
         try {
             switch (tipo) {
                 case CamarasRed.C_VER -> {
-                    int n = Math.min(32, b.readVarInt());
+                    // sin app ni pantalla cerca no se mira nada (y lo que mirara se deja de mirar)
+                    if (!puedeMirar(p)) {
+                        if (VIENDO.remove(p.getUUID()) != null) revisar(p);
+                        return;
+                    }
+                    // como mucho las cámaras que se pueden ver a la vez, y la lista (el canal 0)
+                    int n = Math.min(CamarasConfig.maxPorJugador() + 1, b.readVarInt());
                     Set<Integer> c = new HashSet<>();
                     for (int i = 0; i < n; i++) {
                         int canal = b.readVarInt();
@@ -210,7 +256,11 @@ public final class CamarasServidor {
         for (UUID id : ids) {
             ServerPlayer p = s.getPlayerList().getPlayer(id);
             if (p == null) olvidar(s, id);
-            else revisar(p);
+            else {
+                // quien ya no puede mirar (ha guardado el móvil, se ha alejado de la tele) deja de mirar
+                if (VIENDO.containsKey(id) && !puedeMirar(p)) VIENDO.remove(id);
+                revisar(p);
+            }
         }
         if (tick % 40 == 0)
             for (Map.Entry<UUID, Ver> en : VIENDO.entrySet()) {
