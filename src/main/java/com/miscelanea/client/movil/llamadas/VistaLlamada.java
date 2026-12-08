@@ -37,6 +37,8 @@ public class VistaLlamada extends Vista {
 
     /** Sin botones ni rótulos: solo el vídeo. */
     private boolean completa;
+    /** Con quién era la última llamada entre dos que se ha visto aquí (para su cara cuando ya ha acabado). */
+    private UUID ultimoOtro;
     private int ticsFin = -1;
     /** Si he puesto yo {@code hideGui} (para la cámara de atrás) y cómo estaba. */
     private boolean guiQuitada, guiAntes;
@@ -168,8 +170,15 @@ public class VistaLlamada extends Vista {
         // si habla alguien de los demás, un anillo alrededor
         boolean alguienHabla = false;
         for (EstadoLlamada.Persona p : otros()) alguienHabla |= habla(p.id());
-        if (alguienHabla) Ui.circulo(g, W / 2, 62, 25, Ui.ACENTO);
-        avatarGrande(g, grupo ? null : otro(e), nombre.isEmpty() ? "?" : nombre, grupo, W / 2, 62, 22);
+        // con quién (para su cara): el de la llamada o, si ya ha acabado o aún no ha contestado el servidor, el último
+        UUID otro = e != null ? otro(e) : LlamadasCliente.esperando() ? LlamadasCliente.pedidaQuien : ultimoOtro;
+        if (e != null) ultimoOtro = grupo ? null : otro;
+        boolean cara = !grupo && otro != null;
+        if (alguienHabla) {
+            if (cara) Ui.redondo(g, W / 2 - 25, 62 - 25, 50, 50, 7, Ui.ACENTO);
+            else Ui.circulo(g, W / 2, 62, 25, Ui.ACENTO);
+        }
+        avatarGrande(g, grupo ? null : otro, nombre.isEmpty() ? "?" : nombre, grupo, W / 2, 62, 22);
         Ui.centrado(g, Ui.cortar(nombre, W - 12), W / 2, 94, Ui.TEXTO);
         String estado;
         int color = Ui.TEXTO2;

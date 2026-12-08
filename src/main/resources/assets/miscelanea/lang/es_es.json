@@ -7082,5 +7082,6 @@
  "movil.miscelanea.llamadas.sin_imagen": "Sin imagen",
  "movil.miscelanea.llamadas.fin.no_puedes": "Ahora no puedes llamar",
  "key.miscelanea.llamada": "Coger / colgar llamada",
- "movil.miscelanea.llamadas.fin.sin_cobertura": "Fuera de cobertura"
+ "movil.miscelanea.llamadas.fin.sin_cobertura": "Fuera de cobertura",
+ "movil.miscelanea.adjunto.llamada": "Llamada"
 }

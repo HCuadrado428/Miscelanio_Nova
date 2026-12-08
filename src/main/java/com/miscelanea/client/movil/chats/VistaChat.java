@@ -53,6 +53,8 @@ public class VistaChat extends Vista {
         final byte[] onda;
         /** Otro adjunto que esta versión no sabe enseñar, dicho con palabras, o null. */
         final String adjunto;
+        /** Si es el aviso de una llamada perdida (el texto va en rojo, con el teléfono o la cámara delante). */
+        final boolean llamada;
         final int ancho, alto;
         /** Dónde se dibujó por última vez (para saber qué se toca). */
         int x, y = -10000;
@@ -75,8 +77,10 @@ public class VistaChat extends Vista {
             voz = m.tipoAdjunto().equals(NotasVoz.TIPO) ? m.adjunto().getString("id") : null;
             vozMs = voz == null ? 0 : Math.max(0, m.adjunto().getInt("ms"));
             onda = voz == null ? new byte[0] : m.adjunto().getByteArray("onda");
-            adjunto = foto == null && voz == null && !m.tipoAdjunto().isEmpty() ? ChatsCliente.adjunto(m.tipoAdjunto()) : null;
-            lineas = (foto != null || voz != null) && m.texto().isEmpty() ? List.of() : Ui.fuente().split(Component.literal(m.texto()), ANCHO_TEXTO);
+            llamada = m.tipoAdjunto().equals("llamada");
+            // una llamada perdida: una sola línea, su texto con el glifo delante
+            adjunto = llamada ? m.texto() : foto == null && voz == null && !m.tipoAdjunto().isEmpty() ? ChatsCliente.adjunto(m.tipoAdjunto()) : null;
+            lineas = llamada || (foto != null || voz != null) && m.texto().isEmpty() ? List.of() : Ui.fuente().split(Component.literal(m.texto()), ANCHO_TEXTO);
             hora = Gente.hora(m.cuando());
             int w = Ui.anchoMini(hora);
             for (FormattedCharSequence l : lineas) w = Math.max(w, Ui.fuente().width(l));
@@ -134,8 +138,10 @@ public class VistaChat extends Vista {
                 ty += VOZ_ALTO;
             }
             if (adjunto != null) {
-                Ui.glifo(g, G_FOTO, x + 5, ty - 1, Ui.TEXTO2);
-                Ui.texto(g, Ui.cortar(adjunto, ANCHO_TEXTO - 12), x + 16, ty, Ui.TEXTO2);
+                // el de una llamada perdida: el teléfono (o la cámara, si era videollamada) y el texto en rojo
+                int glifo = !llamada ? G_FOTO : m.adjunto().getBoolean("video") ? 4 : 3;
+                Ui.glifo(g, glifo, x + 5, ty - 1, llamada ? Ui.ROJO : Ui.TEXTO2);
+                Ui.texto(g, Ui.cortar(adjunto, ANCHO_TEXTO - 12), x + 16, ty, llamada ? Ui.ROJO : Ui.TEXTO2);
                 ty += 10;
             }
             for (FormattedCharSequence l : lineas) {

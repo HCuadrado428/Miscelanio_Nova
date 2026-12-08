@@ -52,6 +52,8 @@ public final class LlamadasCliente {
     /** He pedido llamar y aún no ha contestado el servidor (la pantalla dice «Llamando…»). */
     public static long pedidaEn;
     public static String pedidaNombre = "";
+    /** A quién he pedido llamar (null si es a un grupo). */
+    public static UUID pedidaQuien;
     /** Si este servidor deja hacer videollamadas (lo dice al entrar). */
     public static boolean videoServidor = true;
     /** Cuántos estados y fines han llegado (para la prueba en el juego). */
@@ -140,6 +142,7 @@ public final class LlamadasCliente {
             b.writeBoolean(video);
         });
         esperar(nombre);
+        pedidaQuien = quien;
         movil.abrir(new VistaLlamada());
     }
 
@@ -158,6 +161,7 @@ public final class LlamadasCliente {
     }
 
     private static void esperar(String nombre) {
+        pedidaQuien = null;
         pedidaEn = Util.getMillis();
         pedidaNombre = nombre;
         finMotivo = -1;

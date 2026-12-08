@@ -7082,5 +7082,6 @@
  "movil.miscelanea.llamadas.sin_imagen": "No picture",
  "movil.miscelanea.llamadas.fin.no_puedes": "You can't call right now",
  "key.miscelanea.llamada": "Answer / hang up call",
- "movil.miscelanea.llamadas.fin.sin_cobertura": "Out of range"
+ "movil.miscelanea.llamadas.fin.sin_cobertura": "Out of range",
+ "movil.miscelanea.adjunto.llamada": "Call"
 }
