@@ -59,7 +59,7 @@ public class VistaUbicacion extends Vista {
             if (recibidas.isEmpty()) Ui.texto(g, Ui.cortar(I18n.get("movil.miscelanea.mapa.nadie"), W - 16), 8, y + 8, Ui.TEXTO2);
             for (MapaCliente.Recibida r : recibidas) {
                 boolean encima = dentro && my >= y && my < y + FILA;
-                Gente.fila(g, r.nombre(), false, VistaMapa.estado(r), r.directo() ? Ui.ACENTO : Ui.TEXTO2, y, W - 34, encima);
+                Gente.fila(g, r.de(), r.nombre(), false, VistaMapa.estado(r), r.directo() ? Ui.ACENTO : Ui.TEXTO2, y, W - 34, encima);
                 y += FILA;
             }
             if (recibidas.isEmpty()) y += FILA;
@@ -68,7 +68,7 @@ public class VistaUbicacion extends Vista {
             if (mias.isEmpty()) Ui.texto(g, Ui.cortar(I18n.get("movil.miscelanea.mapa.con_nadie"), W - 16), 8, y + 8, Ui.TEXTO2);
             for (MapaCliente.Mia m : mias) {
                 String queda = I18n.get("movil.miscelanea.mapa.quedan", MapaCliente.minutosHasta(m.hasta()));
-                Gente.fila(g, m.nombre(), false, queda, Ui.AZUL, y, W - 70, false);
+                Gente.fila(g, m.a(), m.nombre(), false, queda, Ui.AZUL, y, W - 70, false);
                 boolean encima = dentro && Ui.dentro(mx, my, W - 40, y + 5, 34, 14);
                 Ui.redondo(g, W - 40, y + 5, 34, 14, 6, encima ? 0xFF5A2A2A : 0xFF3A2328);
                 Ui.centrado(g, Ui.cortar(I18n.get("movil.miscelanea.mapa.parar"), 30), W - 23, y + 8, Ui.ROJO);

@@ -76,7 +76,7 @@ public class VistaCompartir extends Vista {
                     MapaCliente.Mia m = MapaCliente.mia(c.id());
                     String estado = m != null ? I18n.get("movil.miscelanea.mapa.quedan", MapaCliente.minutosHasta(m.hasta()))
                             : I18n.get(c.conectado() ? "movil.miscelanea.agenda.conectado" : "movil.miscelanea.agenda.desconectado");
-                    Gente.fila(g, c.nombre(), false, estado, m != null ? Ui.AZUL : c.conectado() ? Ui.ACENTO : Ui.TEXTO2, y, W - 34,
+                    Gente.fila(g, c.id(), c.nombre(), false, estado, m != null ? Ui.AZUL : c.conectado() ? Ui.ACENTO : Ui.TEXTO2, y, W - 34,
                             dentro && my >= y && my < y + Gente.FILA);
                     y += Gente.FILA;
                 }

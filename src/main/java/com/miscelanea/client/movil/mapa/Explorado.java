@@ -145,7 +145,7 @@ public final class Explorado {
     public static void registrar() {
         MovilCliente.cadaTic(mc -> tic());
         MovilCliente.alSalir(Explorado::cerrar);
-        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(net.minecraftforge.eventbus.api.EventPriority.NORMAL, false, net.minecraftforge.event.GameShuttingDownEvent.class, e -> {
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(net.minecraftforge.eventbus.api.EventPriority.NORMAL, false, net.minecraftforge.event.GameShuttingDownEvent.class, fin -> {
             cerrar();
             disco.shutdown();
             try {

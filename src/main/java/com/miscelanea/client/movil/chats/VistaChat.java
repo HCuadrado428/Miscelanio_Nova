@@ -373,6 +373,11 @@ public class VistaChat extends Vista {
 
         // abajo: la caja para escribir, o por qué no se puede
         Ui.rect(g, 0, yCaja() - 3, W, 1, Ui.LINEA);
+        String avisoVoz = NotasVozCliente.aviso();
+        if (avisoVoz != null) {
+            Ui.redondo(g, 8, yCaja() - 17, W - 16, 12, 6, 0xFF4A2626);
+            Ui.miniCentrado(g, Ui.cortarMini(I18n.get(avisoVoz), W - 24), W / 2, yCaja() - 13, Ui.BLANCO);
+        }
         if (r.activo() && NotasVozCliente.grabando(chat)) {
             // grabando una nota: el punto rojo, el tiempo y lo fuerte que llega; tocar la caja la tira, el botón la manda
             Ui.redondo(g, 4, yCaja(), W - 8 - 20, CAJA, 6, Ui.TARJETA);

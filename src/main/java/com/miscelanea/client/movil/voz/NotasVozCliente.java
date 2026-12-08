@@ -35,6 +35,8 @@ public final class NotasVozCliente {
     public static int mandadas, guardadas;
     /** El último motivo de rechazo (o null), para el aviso de la vista. */
     public static String ultimoFallo;
+    /** Hasta cuándo (ms) se enseña el aviso del último fallo. */
+    private static long falloHasta;
 
     /** Lo ya bajado y descomprimido (pocas: las últimas). */
     private static final LinkedHashMap<String, short[]> SONIDOS = new LinkedHashMap<>(16, 0.75F, true);
@@ -92,6 +94,7 @@ public final class NotasVozCliente {
         AudioCliente.parar();
         chatGrabando = chat;
         ultimoFallo = null;
+        falloHasta = 0;
         return true;
     }
 
@@ -112,7 +115,7 @@ public final class NotasVozCliente {
         List<short[]> tramas = MicroCliente.parar();
         if (!mandar || tramas == null) return;
         if (tramas.size() * 20 < NotasVoz.MIN_MS) {
-            ultimoFallo = NotasVoz.CORTA;
+            fallo(NotasVoz.CORTA);
             return;
         }
         mandadas++;
@@ -122,11 +125,11 @@ public final class NotasVozCliente {
             byte[] onda = MicroCliente.onda(tramas);
             mc.execute(() -> {
                 if (sonido == null) {
-                    ultimoFallo = "sin_voz";
+                    fallo("sin_voz");
                     return;
                 }
                 if (sonido.length > maxBytes) {
-                    ultimoFallo = "grande";
+                    fallo("grande");
                     return;
                 }
                 ByteBuffer b = ByteBuffer.allocate(NotasVoz.CABECERA + sonido.length);
@@ -135,10 +138,24 @@ public final class NotasVozCliente {
                 b.put(sonido);
                 SubidasCliente.subir(Chats.APP.id(), NotasVoz.TIPO, b.array(), motivo -> {
                     if (motivo == null) guardadas++;
-                    else ultimoFallo = motivo;
+                    else fallo(motivo);
                 });
             });
         });
+    }
+
+    private static void fallo(String motivo) {
+        ultimoFallo = motivo;
+        falloHasta = Util.getMillis() + 4000;
+    }
+
+    /** La clave del aviso del último fallo, si aún se enseña (o null). */
+    public static String aviso() {
+        if (ultimoFallo == null || Util.getMillis() > falloHasta) return null;
+        return switch (ultimoFallo) {
+            case "corta", "grande", "apagadas", "lleno", "sin_voz" -> "movil.miscelanea.chats.voz.error." + ultimoFallo;
+            default -> "movil.miscelanea.chats.voz.error";
+        };
     }
 
     /** Tocar una nota: suena o, si ya sonaba, para. */
@@ -148,7 +165,7 @@ public final class NotasVozCliente {
             return;
         }
         if (!AudioCliente.disponible()) {
-            ultimoFallo = "sin_voz";
+            fallo("sin_voz");
             return;
         }
         short[] pcm = SONIDOS.get(id);

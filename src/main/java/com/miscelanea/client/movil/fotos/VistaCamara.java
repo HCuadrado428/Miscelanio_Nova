@@ -208,7 +208,7 @@ public class VistaCamara extends Vista {
                 ? new String[]{"movil.miscelanea.camara.ayuda1.selfie" + v, "movil.miscelanea.camara.ayuda2.selfie",
                 CamaraCliente.tienePalo() ? "movil.miscelanea.camara.ayuda3.selfie" : "movil.miscelanea.camara.ayuda3.selfie.sin_palo",
                 "movil.miscelanea.camara.ayuda3", "movil.miscelanea.camara.ayuda4" + v}
-                : new String[]{"movil.miscelanea.camara.ayuda1" + v, "movil.miscelanea.camara.ayuda2", "movil.miscelanea.camara.ayuda3", "movil.miscelanea.camara.ayuda4" + v};
+                : new String[]{"movil.miscelanea.camara.ayuda1" + v, "movil.miscelanea.camara.ayuda2", "movil.miscelanea.camara.ayuda3", "movil.miscelanea.camara.ayuda4" + v, "movil.miscelanea.camara.ayuda5"};
     }
 
     /** Si se está enseñando la ayuda (arriba del visor). */
