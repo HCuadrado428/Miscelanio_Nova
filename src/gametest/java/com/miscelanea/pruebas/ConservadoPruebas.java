@@ -266,7 +266,8 @@ public class ConservadoPruebas {
         // más grande de lo que se admite (se rechaza al empezar)
         MovilDePrueba.conOpcion(NotasVoz.MAX_KB, 8, () -> {
             byte[] gorda = SonidoMvz.escribir(java.util.Collections.nCopies(60, new byte[200]));
-            comprobar(subir(ana, Chats.APP.id(), NotasVoz.TIPO, 7, nota(c.id, gorda)).equals(Subidas.GRANDE), "entra una nota más grande que el tope");
+            String r = subir(ana, Chats.APP.id(), NotasVoz.TIPO, 7, nota(c.id, gorda));
+            comprobar(r.equals(Subidas.GRANDE), "entra una nota más grande que el tope: " + r + " (" + gorda.length + " bytes)");
         });
         // con las notas apagadas
         MovilDePrueba.conOpcion(NotasVoz.ACTIVAS, false, () -> comprobar(

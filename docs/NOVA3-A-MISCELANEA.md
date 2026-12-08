@@ -23,6 +23,9 @@ No se toca `mod_version`. Encadenadas cuando una dependa de otra (ajustado por `
    linterna; borra el móvil viejo y saca de él la prueba vieja (ver «La prueba en el juego vieja»).
 3. `nova-movil-2` — cámara/selfie/palo, fotos (con la importación de la galería), vídeos, Minegram, mapa/ubicación,
    marco de fotos y app Cámaras (vigilancia) enchufada al móvil nuevo.
+   **Hecho así:** también trae las notas de voz (`movil.voz.NotasVoz`, adjunto `voz` de los chats nuevos) y el sonido
+   de los vídeos (`.vid` versión 2, MVZ al final), los filtros viejos y el flash que deslumbra; los clips `.mvd` no se
+   traen. El puente viejo (`AppsViejas`, `MovilServidor`, `PuenteViejo`) queda **solo para las llamadas**.
 4. `nova-movil-3` — llamadas y videollamadas (Simple Voice Chat, que Miscelánea ya usa) y, si el dueño quiere, notas
    de voz y sonido en los vídeos.
 5. `nova-panel-1` — panel de admins: jugadores, rangos, creativo limitado, vanish, mundo, eventos (piñata, carrera,

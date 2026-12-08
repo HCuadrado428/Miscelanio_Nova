@@ -65,7 +65,7 @@ public final class ImportarGaleria {
         DatosFotos d = DatosFotos.de(s);
         CompoundTag marca = d.importado();
         if (marca != null && marca.getBoolean("acabada")) return;
-        if (!DatosFotos.leidoBien(s) && Files.exists(DatosFotos.archivo(s))) {
+        if (DatosFotos.leidoRoto(s)) {
             // con el índice nuevo roto no se mete nada en él (se volvería a importar todo al arreglarlo)
             Miscelanea.LOGGER.warn("[Fotos] El índice de las fotos está roto: no se importa la galería de antes");
             return;

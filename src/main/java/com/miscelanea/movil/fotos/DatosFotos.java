@@ -138,6 +138,12 @@ public class DatosFotos extends SavedData {
         return estado == ArchivoSeguro.Estado.BIEN;
     }
 
+    /** Si el índice de ese servidor estaba roto al arrancar (no se pudo leer). */
+    public static boolean leidoRoto(MinecraftServer servidor) {
+        if (revisado != servidor) de(servidor);
+        return estado == ArchivoSeguro.Estado.ROTO;
+    }
+
     public void cambiado() {
         setDirty();
     }
