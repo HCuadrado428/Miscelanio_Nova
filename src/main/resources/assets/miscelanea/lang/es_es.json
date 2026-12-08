@@ -6984,5 +6984,8 @@
  "evento.miscelanea.competir.sin_premios": "Hay menos de %s participantes: se juega, pero sin premios.",
  "evento.miscelanea.competir.tu_puesto_tiempo": "¡Puesto %s! · %s",
  "evento.miscelanea.competir.fuera.desconectado": "Estuviste desconectado más de un minuto: ya no participas.",
-  "evento.miscelanea.competir.topes_sin_dinero": "Por puesto, hasta %s objetos (aún sin dinero)"
+  "evento.miscelanea.competir.topes_sin_dinero": "Por puesto, hasta %s objetos (aún sin dinero)",
+  "vanish.miscelanea.alguien": "alguien",
+  "evento.miscelanea.competir.staff": "el staff",
+  "panel.miscelanea.rangos_rotos": "Panel de admins: el archivo de rangos (data/miscelanea_rangos.dat) no se ha podido leer al arrancar. Los rangos, el vanish y los límites del creativo están vacíos y no se guarda nada hasta reiniciar. Mira el registro del servidor para recuperarlo."
 }

@@ -4,6 +4,7 @@ import com.miscelanea.admin.eventos.Eventos;
 import com.miscelanea.Miscelanea;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.server.ServerStartedEvent;
 import net.minecraftforge.event.server.ServerStartingEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
@@ -81,6 +82,14 @@ public final class Panel {
             servidor = e.getServer();
         }
 
+        /** Si el archivo de rangos no se ha podido leer, que conste en el registro (y se les dice a los op al entrar). */
+        @SubscribeEvent
+        public static void arrancado(ServerStartedEvent e) {
+            if (DatosAdmin.de(e.getServer()).roto())
+                Miscelanea.LOGGER.error("Panel de admins: {}.dat no se ha podido leer al arrancar. Los rangos, el vanish y los límites del creativo"
+                        + " empiezan vacíos y no se guarda nada hasta reiniciar. Se avisa a los op al entrar.", DatosAdmin.ARCHIVO);
+        }
+
         @SubscribeEvent
         public static void parado(ServerStoppedEvent e) {
             servidor = null;
@@ -146,6 +155,14 @@ public final class Panel {
         Vanish.alEntrar(j);
         // si tiene rango, se apunta cómo se llama ahora (para la lista de quién tiene cada rango)
         if (j.server != null) DatosAdmin.de(j.server).recordar(j.getUUID(), j.getGameProfile().getName());
+        avisarSiRoto(j);
+    }
+
+    /** A un op que entra se le dice si el archivo de rangos estaba roto al arrancar (no se guarda nada hasta reiniciar). */
+    public static boolean avisarSiRoto(ServerPlayer j) {
+        if (j.server == null || !esOp.test(j) || !DatosAdmin.de(j.server).roto()) return false;
+        j.sendSystemMessage(net.minecraft.network.chat.Component.translatable("panel.miscelanea.rangos_rotos").withStyle(net.minecraft.ChatFormatting.RED));
+        return true;
     }
 
     public static void alSalir(ServerPlayer j) {

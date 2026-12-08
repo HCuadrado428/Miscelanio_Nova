@@ -209,7 +209,8 @@ public final class Banco {
 
     private static void objeto(ServerPlayer p, UUID a, int slot, int cantidad) {
         if (rapido(p) || !MovilConfig.bancoObjetos()) return;
-        ServerPlayer o = p.server.getPlayerList().getPlayer(a);
+        // en vanish se le ve desconectado (salvo quien puede verle): tampoco se le mandan objetos
+        ServerPlayer o = MovilServidor.alcanzable(p, a);
         if (o == null || o == p) {
             MovilServidor.aviso(p, "movil.miscelanea.aviso.objeto_desconectado", "");
             return;

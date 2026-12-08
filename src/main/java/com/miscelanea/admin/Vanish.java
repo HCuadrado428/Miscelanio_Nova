@@ -7,6 +7,9 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
 import net.minecraft.network.protocol.status.ServerStatus;
 import net.minecraft.server.MinecraftServer;
@@ -135,6 +138,8 @@ public final class Vanish {
 
     static void vaciar() {
         OCULTOS.clear();
+        nombresOcultos = Set.of();
+        dejarDeCallar();
     }
 
     /**
@@ -150,6 +155,9 @@ public final class Vanish {
             if (!Panel.puede(j, Panel.VANISH)) datos.vanish(j.getUUID(), false);
             else enVanish.add(j);
         }
+        Set<String> nombres = new HashSet<>();
+        for (ServerPlayer v : enVanish) nombres.add(v.getGameProfile().getName());
+        nombresOcultos = Set.copyOf(nombres);
         for (ServerPlayer quien : conectados) {
             Set<UUID> antes = OCULTOS.getOrDefault(quien.getUUID(), Set.of());
             Set<UUID> ahora = new HashSet<>();
@@ -233,36 +241,204 @@ public final class Vanish {
 
     /**
      * Quién está detrás del próximo mensaje que el juego va a mandar a todos (entrar, salir, morir, un logro) y si es de
-     * entrar o salir. Lo ponen los mixins justo antes de que el juego lo mande, y lo recoge {@link #alContarATodos} en
-     * {@code PlayerList.broadcastSystemMessage}. Solo en el hilo del servidor.
+     * entrar o salir. Lo ponen los mixins justo antes de que el juego lo mande, y lo recoge {@link #alContarATodos} (o
+     * {@link #alContarAEquipo}) al principio del propio envío. Solo en el hilo del servidor.
      */
     private static ServerPlayer callado;
     private static boolean entradaOSalida;
+    /** El próximo mensaje para todos nombra a esos jugadores en vanish (una muerte a manos de un admin): a quien no los ve, sin el nombre. */
+    private static Set<UUID> nombrados;
 
     /** El próximo mensaje para todos es sobre ese jugador, que está en vanish: no tiene que llegarle a todos. */
     public static void callarSiguiente(ServerPlayer de, boolean deEntrarOSalir) {
         callado = de;
         entradaOSalida = deEntrarOSalir;
+        nombrados = null;
     }
 
     /** Ya ha pasado el momento: si el mensaje no ha llegado a salir, no se tapa otro por error. */
     public static void dejarDeCallar() {
         callado = null;
+        nombrados = null;
+    }
+
+    /** Si hay un mensaje para todos pendiente de tapar (para las pruebas y los mixins). */
+    public static boolean callando() {
+        return callado != null || nombrados != null;
+    }
+
+    /**
+     * El juego va a anunciar la muerte de {@code muerto} con ese mensaje (lo llama el mixin de {@code ServerPlayer.die}
+     * justo antes de cada forma de anunciarla). Si él está en vanish, solo lo verán él y quien puede verle; si el
+     * mensaje nombra a alguien en vanish (le ha matado un admin), a quien no puede verle le llega con «alguien».
+     *
+     * @return el mismo mensaje (lo que cambia es a quién le llega)
+     */
+    public static Component alMorir(ServerPlayer muerto, Component mensaje) {
+        if (esta(muerto)) callarSiguiente(muerto, false);
+        else {
+            Set<UUID> ocultos = ocultosEn(mensaje, muerto);
+            if (!ocultos.isEmpty()) {
+                callado = null;
+                nombrados = ocultos;
+            }
+        }
+        return mensaje;
+    }
+
+    /** El mensaje de su muerte que ve el propio muerto (en la pantalla de muerte): sin el nombre de quien no puede ver. */
+    public static Component paraElMuerto(ServerPlayer muerto, Component mensaje) {
+        if (puedeVer(muerto)) return mensaje;
+        Set<UUID> ocultos = ocultosEn(mensaje, muerto);
+        return ocultos.isEmpty() ? mensaje : sinNombres(mensaje, ocultos);
     }
 
     /**
      * El juego va a mandar ese mensaje a todos. Si es sobre alguien en vanish ({@link #callarSiguiente}), solo les llega
-     * a quienes pueden verle (y, si no es de entrar o salir, a él).
+     * a quienes pueden verle (y, si no es de entrar o salir, a él); si nombra a alguien en vanish ({@link #alMorir}), a
+     * quien no puede verle le llega sin el nombre.
      *
      * @return si se ha tapado: entonces el juego no lo manda a todos
      */
     public static boolean alContarATodos(Component mensaje) {
         ServerPlayer de = callado;
-        if (de == null) return false;
-        callado = null;
-        if (entradaOSalida) avisarAQuienVe(de, mensaje);
-        else soloAQuienVe(de, mensaje);
+        Set<UUID> ocultos = nombrados;
+        if (de == null && ocultos == null) return false;
+        MinecraftServer s = de != null ? de.server : Panel.servidor();
+        if (s == null) {
+            dejarDeCallar();
+            return false;
+        }
+        if (de != null && entradaOSalida) {
+            dejarDeCallar();
+            avisarAQuienVe(de, mensaje);
+            return true;
+        }
+        return repartir(s, s.getPlayerList().getPlayers(), mensaje);
+    }
+
+    /**
+     * Lo mismo que {@link #alContarATodos} cuando el juego anuncia una muerte solo a un equipo
+     * ({@code broadcastSystemToTeam}) o a todos menos a un equipo ({@code broadcastSystemToAllExceptTeam}): se respeta a
+     * quién iba y, además, lo del vanish.
+     *
+     * @param soloSuEquipo true: a los de su equipo (menos él); false: a todos los que no son de su equipo
+     * @return si se ha tapado: entonces el juego no lo manda
+     */
+    public static boolean alContarAEquipo(net.minecraft.world.entity.player.Player de, Component mensaje, boolean soloSuEquipo) {
+        if (!callando() || de.getServer() == null) return false;
+        MinecraftServer s = de.getServer();
+        net.minecraft.world.scores.Team equipo = de.getTeam();
+        List<ServerPlayer> a = new ArrayList<>();
+        if (soloSuEquipo) {
+            if (equipo != null)
+                for (String nombre : equipo.getPlayers()) {
+                    ServerPlayer j = s.getPlayerList().getPlayerByName(nombre);
+                    if (j != null && j != de) a.add(j);
+                }
+        } else
+            for (ServerPlayer j : s.getPlayerList().getPlayers())
+                if (equipo == null || j.getTeam() != equipo) a.add(j);
+        return repartir(s, a, mensaje);
+    }
+
+    /** Reparte el mensaje pendiente de tapar entre esos jugadores, según el vanish. @return true (ya está mandado) */
+    private static boolean repartir(MinecraftServer s, List<ServerPlayer> a, Component mensaje) {
+        ServerPlayer de = callado;
+        Set<UUID> ocultos = nombrados;
+        dejarDeCallar();
+        Component tapado = ocultos == null ? null : sinNombres(mensaje, ocultos);
+        // en el registro del servidor queda como siempre
+        s.sendSystemMessage(mensaje);
+        for (ServerPlayer j : List.copyOf(a)) {
+            if (de != null) {
+                if (j == de || puedeVer(j)) j.sendSystemMessage(mensaje);
+            } else j.sendSystemMessage(puedeVer(j) || ocultos.contains(j.getUUID()) ? mensaje : tapado);
+        }
         return true;
+    }
+
+    /** Los jugadores en vanish (menos {@code salvo}) que nombra ese mensaje: por su nombre con la ficha del jugador al pasar el ratón. */
+    static Set<UUID> ocultosEn(Component mensaje, ServerPlayer salvo) {
+        Set<UUID> l = new HashSet<>();
+        recorrer(mensaje, c -> {
+            HoverEvent h = c.getStyle().getHoverEvent();
+            HoverEvent.EntityTooltipInfo e = h == null ? null : h.getValue(HoverEvent.Action.SHOW_ENTITY);
+            if (e != null && e.type == net.minecraft.world.entity.EntityType.PLAYER && (salvo == null || !e.id.equals(salvo.getUUID())) && esta(e.id))
+                l.add(e.id);
+        }, 0);
+        return l;
+    }
+
+    private static void recorrer(Component c, java.util.function.Consumer<Component> cada, int fondo) {
+        if (fondo > 16) return;
+        cada.accept(c);
+        if (c.getContents() instanceof TranslatableContents t)
+            for (Object o : t.getArgs())
+                if (o instanceof Component dentro) recorrer(dentro, cada, fondo + 1);
+        for (Component hijo : c.getSiblings()) recorrer(hijo, cada, fondo + 1);
+    }
+
+    /** El mismo mensaje con «alguien» en lugar de los nombres de esos jugadores. */
+    public static Component sinNombres(Component c, Set<UUID> ocultos) {
+        return sinNombres(c, ocultos, 0);
+    }
+
+    private static Component sinNombres(Component c, Set<UUID> ocultos, int fondo) {
+        HoverEvent h = c.getStyle().getHoverEvent();
+        HoverEvent.EntityTooltipInfo e = h == null ? null : h.getValue(HoverEvent.Action.SHOW_ENTITY);
+        if (e != null && ocultos.contains(e.id)) return Component.translatable("vanish.miscelanea.alguien");
+        if (fondo > 16) return c;
+        MutableComponent n;
+        if (c.getContents() instanceof TranslatableContents t) {
+            Object[] args = t.getArgs().clone();
+            for (int i = 0; i < args.length; i++)
+                if (args[i] instanceof Component dentro) args[i] = sinNombres(dentro, ocultos, fondo + 1);
+            n = Component.translatable(t.getKey(), args);
+        } else n = MutableComponent.create(c.getContents());
+        n.setStyle(c.getStyle());
+        for (Component hijo : c.getSiblings()) n.append(sinNombres(hijo, ocultos, fondo + 1));
+        return n;
+    }
+
+    /** Si a {@code quien} le puede llegar un mensaje que nombra a esos jugadores: los ve a todos (o es uno de ellos). */
+    public static boolean puedeOir(ServerPlayer quien, ServerPlayer... nombrados) {
+        for (ServerPlayer n : nombrados)
+            if (n != null && n != quien && !quien.getUUID().equals(n.getUUID()) && esta(n) && !puedeVer(quien)) return false;
+        return true;
+    }
+
+    /** Un anuncio para todos que nombra a esos jugadores: solo a quien puede oírlo ({@link #puedeOir}); en el registro, siempre. */
+    public static void aTodosLosQueOyen(MinecraftServer s, Component mensaje, ServerPlayer... nombrados) {
+        s.sendSystemMessage(mensaje);
+        for (ServerPlayer j : List.copyOf(s.getPlayerList().getPlayers()))
+            if (puedeOir(j, nombrados)) j.sendSystemMessage(mensaje);
+    }
+
+    // ------------------------------------------------------------------ la consulta del servidor (Query / GS4)
+
+    /** Los nombres de los conectados en vanish, para la consulta (que va en otro hilo): se rehace cada segundo. */
+    private static volatile Set<String> nombresOcultos = Set.of();
+
+    /** Los nombres de jugadores que da la consulta del servidor, sin los que están en vanish. */
+    public static String[] paraLaConsulta(String[] nombres) {
+        Set<String> ocultos = nombresOcultos;
+        if (ocultos.isEmpty() || nombres == null) return nombres;
+        List<String> l = new ArrayList<>();
+        for (String n : nombres)
+            if (!ocultos.contains(n)) l.add(n);
+        return l.toArray(new String[0]);
+    }
+
+    /** La cuenta de conectados que da la consulta del servidor (un número en texto), sin los que están en vanish. */
+    public static String cuentaParaLaConsulta(String numero) {
+        Set<String> ocultos = nombresOcultos;
+        if (ocultos.isEmpty()) return numero;
+        try {
+            return Integer.toString(Math.max(0, Integer.parseInt(numero.strip()) - ocultos.size()));
+        } catch (NumberFormatException e) {
+            return numero;
+        }
     }
 
     /** Los jugadores de la lista de servidores, sin los que están en vanish (ni en la cuenta ni en los nombres). */

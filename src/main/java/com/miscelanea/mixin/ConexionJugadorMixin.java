@@ -31,13 +31,13 @@ public abstract class ConexionJugadorMixin {
     @Shadow
     public ServerPlayer player;
 
-    @Inject(method = "onDisconnect", at = @At(value = "INVOKE",
+    @Inject(method = "onDisconnect", require = 0, at = @At(value = "INVOKE",
             target = "Lnet/minecraft/server/players/PlayerList;broadcastSystemMessage(Lnet/minecraft/network/chat/Component;Z)V"))
     private void miscelanea$salidaEnVanish(Component motivo, CallbackInfo ci) {
         if (Vanish.esta(player)) Vanish.callarSiguiente(player, true);
     }
 
-    @Inject(method = "onDisconnect", at = @At(value = "INVOKE", shift = At.Shift.AFTER,
+    @Inject(method = "onDisconnect", require = 0, at = @At(value = "INVOKE", shift = At.Shift.AFTER,
             target = "Lnet/minecraft/server/players/PlayerList;broadcastSystemMessage(Lnet/minecraft/network/chat/Component;Z)V"))
     private void miscelanea$salidaEnVanishHecha(Component motivo, CallbackInfo ci) {
         Vanish.dejarDeCallar();

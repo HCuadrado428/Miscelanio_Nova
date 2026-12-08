@@ -89,9 +89,13 @@ public final class PanelCliente {
     public static int miembrosTotal, miembrosPaginas;
     public static final List<Miembro> MIEMBROS = new ArrayList<>();
 
-    /** La tecla del panel (Opciones → Controles → Miscelánea). La U, que no usa ni el juego ni el resto del mod. */
+    /**
+     * La tecla del panel (Opciones → Controles → Miscelánea). La O: no la usa el juego (sus teclas de letra son W, A,
+     * S, D, E, Q, F, T, L, P, C y X) ni el resto del mod (B el móvil, G y U el Aspirafantasmas, H, Z y V la Llave
+     * Espada, J las manos de la caja, K y N las armas de fuego, R la ballesta, Y la Estática).
+     */
     public static final KeyMapping TECLA = new KeyMapping("key.miscelanea.panel", KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM,
-            GLFW.GLFW_KEY_U, "key.categories.miscelanea");
+            GLFW.GLFW_KEY_O, "key.categories.miscelanea");
 
     /** Pide al servidor una acción de una sección. */
     public static void accion(String seccion, String accion, Consumer<FriendlyByteBuf> escribir) {

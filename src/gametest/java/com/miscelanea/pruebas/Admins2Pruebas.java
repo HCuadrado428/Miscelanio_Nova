@@ -165,11 +165,8 @@ public class Admins2Pruebas {
             Eventos.salida = salidaEventos;
             Eventos.buscar = buscar;
             Eventos.conectados = publico;
-            ConfigDePrueba.fijar("eventos.pinata.segundos", "60");
-            ConfigDePrueba.fijar("eventos.pinata.chuches_por_segundo", "4");
-            ConfigDePrueba.fijar("eventos.pinata.chuches_total", "80");
-            ConfigDePrueba.fijar("eventos.pinata.chuches", Pinata.CHUCHES_BASE);
-            ConfigDePrueba.fijar("eventos.pinata.espera", "120");
+            // la configuración, como estaba antes de la prueba
+            ConfigDePrueba.restaurar();
             for (ServerPlayer j : conectados) {
                 datos.vanish(j.getUUID(), false);
                 datos.asignar(j.getUUID(), "");
@@ -382,11 +379,11 @@ public class Admins2Pruebas {
             comprobar(!Creativo.permitido(l, huevo), "un huevo de cerdo trucado puede sacar otra criatura");
 
             // el interruptor de la configuración lo apaga todo
-            ConfigDePrueba.fijar("creativo.por_rango.activo", "false");
+            String antes = ConfigDePrueba.fijar("creativo.por_rango.activo", "false");
             try {
                 comprobar(Creativo.limiteDe(obrero) == null, "apagado en la configuración sigue limitando");
             } finally {
-                ConfigDePrueba.fijar("creativo.por_rango.activo", "true");
+                ConfigDePrueba.fijar("creativo.por_rango.activo", antes);
             }
 
             // al quitar la lista, deja de limitar; y editar el rango no la borra
@@ -664,11 +661,11 @@ public class Admins2Pruebas {
             comprobar(!victima.hasEffect(MobEffects.GLOWING), "sigue brillando después de parar");
 
             // con el evento apagado en la configuración no se lanza
-            ConfigDePrueba.fijar("eventos.pinata.activo", "false");
+            String antes = ConfigDePrueba.fijar("eventos.pinata.activo", "false");
             try {
                 comprobar(!PanelRed.despachar(op, Panel.EVENTOS, "lanzar", lanzarPinata(victima)) && !Pinata.EVENTO.enMarcha(), "se lanza un evento apagado");
             } finally {
-                ConfigDePrueba.fijar("eventos.pinata.activo", "true");
+                ConfigDePrueba.fijar("eventos.pinata.activo", antes);
             }
         });
         h.succeed();
@@ -769,10 +766,14 @@ public class Admins2Pruebas {
         comprobar(!Pinata.leerChuches("").isEmpty() && Pinata.leerChuches("nada que valga").equals(Pinata.leerChuches(Pinata.CHUCHES_BASE)), "sin nada válido no usa la de siempre");
         comprobar(Pinata.leerChuches(Pinata.CHUCHES_BASE).size() == 7, "la lista de siempre no se lee entera");
         comprobar(ConfigServidor.texto("eventos.pinata.chuches").equals(Pinata.CHUCHES_BASE), "la configuración no trae la lista");
-        comprobar(ConfigDePrueba.fijar("eventos.pinata.chuches", "minecraft:cookie") && ConfigServidor.texto("eventos.pinata.chuches").equals("minecraft:cookie"),
-                "no se puede cambiar una opción de texto");
-        comprobar(!ConfigDePrueba.fijar("eventos.pinata.chuches", "x".repeat(ConfigServidor.MAX_TEXTO + 1)), "admite un texto larguísimo");
-        ConfigDePrueba.fijar("eventos.pinata.chuches", Pinata.CHUCHES_BASE);
+        String antes = ConfigDePrueba.fijar("eventos.pinata.chuches", "minecraft:cookie");
+        try {
+            comprobar(Pinata.CHUCHES_BASE.equals(antes) && ConfigServidor.texto("eventos.pinata.chuches").equals("minecraft:cookie"),
+                    "no se puede cambiar una opción de texto, o no dice lo que valía: " + antes);
+            comprobar(ConfigDePrueba.fijar("eventos.pinata.chuches", "x".repeat(ConfigServidor.MAX_TEXTO + 1)) == null, "admite un texto larguísimo");
+        } finally {
+            ConfigDePrueba.fijar("eventos.pinata.chuches", antes);
+        }
         h.succeed();
     }
 

@@ -4,6 +4,7 @@
   "package": "com.miscelanea.mixin",
   "compatibilityLevel": "JAVA_17",
   "refmap": "miscelanea.refmap.json",
+  "plugin": "com.miscelanea.mixin.ComprobarMixins",
   "mixins": [
     "LivingEntityAireMixin",
     "LivingEntityGolpeAccessor",
@@ -14,6 +15,7 @@
     "TrackedEntityMixin",
     "ComandoListaMixin",
     "ConexionJugadorMixin",
+    "ConsultaMixin",
     "FuenteComandosMixin",
     "JugadorMixin",
     "JugadorServidorMixin",

@@ -217,7 +217,8 @@ public class LaberintoBlockEntity extends BlockEntity {
         Lazo.soltar(v, false);
         com.miscelanea.tortura.Grilletes.cadena(v, null);   // si no, la cadena tiraba de él hacia el científico
         BlockPos s = posSalida();
-        v.teleportTo(s.getX() + 0.5, s.getY(), s.getZ() + 0.5);
+        // entrar en el laberinto (lo mete el científico, al lado de la caja) no es un teletransporte del jugador
+        com.miscelanea.admin.eventos.carrera.Competicion.sinContar(v, () -> v.teleportTo(s.getX() + 0.5, s.getY(), s.getZ() + 0.5));
         v.addEffect(new MobEffectInstance(PocionesRegistro.ENANO.get(), DURACION + 200, 0, false, false, true));
         sujeto = v.getUUID();
         captor = cientifico.getUUID();
@@ -287,7 +288,7 @@ public class LaberintoBlockEntity extends BlockEntity {
             }
             // fuera, delante de la caja, antes de recoger el laberinto
             BlockPos f = worldPosition.relative(frente().getOpposite());
-            v.teleportTo(f.getX() + 0.5, f.getY(), f.getZ() + 0.5);
+            com.miscelanea.admin.eventos.carrera.Competicion.sinContar(v, () -> v.teleportTo(f.getX() + 0.5, f.getY(), f.getZ() + 0.5));
         }
         limpiar();
         sujeto = null;

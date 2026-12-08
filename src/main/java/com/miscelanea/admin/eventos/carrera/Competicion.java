@@ -22,6 +22,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.BossEvent;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -83,6 +84,8 @@ public abstract class Competicion implements Evento {
     private static final List<Competicion> TODAS = new ArrayList<>();
     /** A quien está llevando el propio evento (a la salida): ese teletransporte no cuenta. */
     private static ServerPlayer llevando;
+    /** A quién se estaba llevando antes de empezar un teletransporte al azar ({@link #empezarAlAzar}). */
+    private static ServerPlayer antesDelAzar;
 
     /** Uno del podio: quién y cuánto ha tardado desde el «¡Ya!». */
     public record Puesto(UUID id, String nombre, int tics) {}
@@ -311,10 +314,12 @@ public abstract class Competicion implements Evento {
         barra = new ServerBossEvent(textoBarra(), colorBarra(), BossEvent.BossBarOverlay.PROGRESS);
         Component titulo = Component.translatable("evento.miscelanea." + id() + ".titulo").withStyle(ChatFormatting.GOLD);
         Component sub = Component.translatable("evento.miscelanea.competir.participan", participantes.size(), minutos);
+        // si quien la lanza está en vanish, no se le nombra: la lanza «el staff»
+        Object quienLanza = Vanish.esta(quien) ? Component.translatable("evento.miscelanea.competir.staff") : lanzador;
         for (ServerPlayer j : Eventos.conectados.apply(s)) {
             barra.addPlayer(j);
             Eventos.titulo(j, titulo, sub, 10, 40, 10);
-            j.sendSystemMessage(Component.translatable("evento.miscelanea." + id() + ".empieza", lanzador, minutos).withStyle(ChatFormatting.GOLD));
+            j.sendSystemMessage(Component.translatable("evento.miscelanea." + id() + ".empieza", quienLanza, minutos).withStyle(ChatFormatting.GOLD));
             if (sinPremios)
                 j.sendSystemMessage(Component.translatable("evento.miscelanea.competir.sin_premios", Premio.minParticipantes()).withStyle(ChatFormatting.GRAY));
         }
@@ -496,13 +501,44 @@ public abstract class Competicion implements Evento {
 
     /** Teletransporta a alguien sin que cuente como trampa: lo hace el propio evento. */
     protected static void llevarSinContar(ServerPlayer j, Runnable llevar) {
+        sinContar(j, llevar);
+    }
+
+    /**
+     * Mueve a alguien sin que cuente como teletransporte para la búsqueda y la carrera: para lo que usa
+     * {@code teleportTo} sin ser de verdad un teletransporte del jugador (bajar de una tirolina o de una atracción,
+     * colocarse en la pista de baile, entrar y salir del laberinto del laboratorio...). Si no es un jugador, no hace
+     * nada especial: solo lo mueve.
+     */
+    public static void sinContar(Entity quien, Runnable mover) {
+        if (!(quien instanceof ServerPlayer j)) {
+            mover.run();
+            return;
+        }
         ServerPlayer antes = llevando;
         llevando = j;
         try {
-            llevar.run();
+            mover.run();
         } finally {
             llevando = antes;
         }
+    }
+
+    /**
+     * Para {@code TeletransporteAzarMixin}: mientras dura un teletransporte al azar (fruta coral), sus pasos por dentro
+     * ({@code teleportTo} para probar un sitio, y otro para volver si no cabe) no cuentan; cuenta el final
+     * ({@link #terminarAlAzar}), y solo si de verdad se ha movido.
+     */
+    public static void empezarAlAzar(ServerPlayer j) {
+        antesDelAzar = llevando;
+        llevando = j;
+    }
+
+    /** Se acaba el teletransporte al azar de {@link #empezarAlAzar}: si se ha movido de verdad, cuenta. */
+    public static void terminarAlAzar(ServerPlayer j, boolean movido) {
+        llevando = antesDelAzar;
+        antesDelAzar = null;
+        if (movido) teletransportado(j, "teletransporte");
     }
 
     /** @param j el jugador, o null si no está conectado (se le dice al volver) */

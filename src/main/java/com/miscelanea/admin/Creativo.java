@@ -7,6 +7,8 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.DoubleTag;
+import net.minecraft.nbt.FloatTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NumericTag;
 import net.minecraft.nbt.StringTag;
@@ -22,10 +24,12 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.PotionUtils;
 import net.minecraft.world.item.enchantment.Enchantment;
 
 import java.util.ArrayList;
@@ -38,7 +42,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BiConsumer;
+import java.util.function.Predicate;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -68,9 +74,17 @@ import net.minecraftforge.fml.common.Mod;
  *   <li>lo de las pestañas del creativo: el vuelo de un cohete (sin explosiones), el toque de un cuerno de cabra, el
  *       dibujo de un cuadro, el efecto corto de un estofado sospechoso y el nivel de un bloque de luz.</li>
  * </ul>
+ * <ul>
+ *   <li>y las <b>claves propias</b> que cada sistema apunta con {@link #permitirClave}, con su valor acotado: las de
+ *       Miscelánea (el color del láser, la munición y el estado de las armas, el número de GeckoLib...) están en
+ *       {@link CreativoMiscelanea}.</li>
+ * </ul>
  * Cualquier otra clave no pasa: ni botines ({@code LootTable}), ni atributos ({@code AttributeModifiers}), ni criaturas
  * por dentro ({@code EntityTag}, {@code Bees}, generadores), ni efectos a medida ({@code CustomPotionEffects}), ni lo
  * que añada otro mod. Tampoco una cabeza con dueño: no hace daño, pero no está en la lista blanca.
+ *
+ * <p><b>Vetos.</b> Aunque el objeto esté en la lista, no pasa si algún veto dice que no ({@link #vetar}): las pociones
+ * de admin de Miscelánea ({@link #pocionVetada}) y lo que enchufen otros sistemas. Se mira también lo que va dentro.
  *
  * <p><b>Usar también cuenta.</b> En creativo lo que se coloca o se usa no se gasta, así que con límite no se puede usar
  * ni colocar (sobre un bloque, al aire o sobre una entidad) lo que no pasaría ese examen ({@link #dejarUsar}): un
@@ -108,22 +122,181 @@ public final class Creativo {
     /** Los límites ya pasados a números de objeto, para mandarlos por la red sin rehacerlos cada vez. */
     private static final Map<LimiteCreativo, long[]> BITS = new WeakHashMap<>();
 
-    /**
-     * Las pociones que no se cogen con límite aunque la poción (el objeto) esté en la lista: las de admin de Miscelánea. Recibe
-     * el id de la botella ({@code nova3:espejismo}); lo pone {@code Pociones.registrar()}.
-     */
-    public static java.util.function.Predicate<String> pocionVetada = id -> false;
+    // ------------------------------------------------------------------ vetos y claves propias (enchufables)
 
-    /** Si esa botella está vetada (también con su id sin espacio de nombres, como lo lee el juego). */
-    private static boolean vetada(String id) {
-        ResourceLocation r = ResourceLocation.tryParse(id);
-        return r != null && pocionVetada.test(r.toString());
+    /**
+     * Lo que no se coge con límite aunque el objeto esté en la lista del rango. Cada sistema enchufa el suyo con
+     * {@link #vetar} (las pociones de Nova 3, cuando lleguen: {@code Creativo.vetar(Pociones::vetadaEnCreativo)}). Se
+     * mira en el objeto y en todo lo que lleva dentro (un cofre, una ballesta cargada, un estuche...).
+     */
+    private static final List<Predicate<ItemStack>> VETOS = new CopyOnWriteArrayList<>();
+
+    /** Los efectos de las pociones de admin de Miscelánea: las que no tienen receta ni salen de ningún sitio en supervivencia. */
+    public static final Set<String> EFECTOS_DE_ADMIN = Set.of("miscelanea:sed_de_sangre", "miscelanea:fantasma");
+
+    /**
+     * El veto de Miscelánea: lleva (en botella, arrojadiza, persistente, flecha, efecto suelto o estofado) un efecto de
+     * {@link #EFECTOS_DE_ADMIN}. Va por el id del efecto, que no cambia aunque cambie la clase que lo registra.
+     */
+    public static final Predicate<ItemStack> pocionVetada = Creativo::conEfectoDeAdmin;
+
+    static {
+        VETOS.add(pocionVetada);
     }
 
-    /** Si ese objeto lleva una poción vetada (para que el cliente no la enseñe en el creativo con límite). */
-    public static boolean conPocionVetada(ItemStack pila) {
+    /** Añade un veto: lo que cumpla eso no se coge con el creativo limitado de ningún rango. */
+    public static void vetar(Predicate<ItemStack> veto) {
+        VETOS.add(veto);
+    }
+
+    /** Si algún veto dice que no a ese objeto (sin mirar lo que lleva dentro: eso lo hace {@link #permitido}). */
+    public static boolean vetado(ItemStack pila) {
+        if (pila.isEmpty()) return false;
+        for (Predicate<ItemStack> v : VETOS) {
+            try {
+                if (v.test(pila)) return true;
+            } catch (RuntimeException e) {
+                // un veto que falla con datos raros dice que no: es lo seguro
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean conEfectoDeAdmin(ItemStack pila) {
         CompoundTag t = pila.getTag();
-        return t != null && t.get("Potion") instanceof StringTag p && vetada(p.getAsString());
+        if (t == null) return false;
+        if (t.get("Potion") instanceof StringTag) {
+            for (MobEffectInstance i : PotionUtils.getPotion(t).getEffects())
+                if (deAdmin(i.getEffect())) return true;
+        }
+        for (MobEffectInstance i : PotionUtils.getCustomEffects(t))
+            if (deAdmin(i.getEffect())) return true;
+        if (t.get("Effects") instanceof ListTag l)
+            for (Tag e : l)
+                if (e instanceof CompoundTag c && deAdmin(MobEffect.byId(c.getInt("EffectId")))) return true;
+        return false;
+    }
+
+    private static boolean deAdmin(MobEffect efecto) {
+        ResourceLocation id = efecto == null ? null : BuiltInRegistries.MOB_EFFECT.getKey(efecto);
+        return id != null && EFECTOS_DE_ADMIN.contains(id.toString());
+    }
+
+    /**
+     * Lo que puede valer una clave propia de un objeto ({@link #permitirClave}).
+     */
+    @FunctionalInterface
+    public interface Valor {
+        boolean vale(Tag valor, Examen examen);
+    }
+
+    /** Lo que se está mirando: el objeto, sus datos y el límite (para mirar los objetos que lleva dentro). */
+    public static final class Examen {
+        private final LimiteCreativo limite;
+        private final Item objeto;
+        private final CompoundTag datos;
+        private final int fondo;
+        private final int[] nodos;
+
+        private Examen(LimiteCreativo limite, Item objeto, CompoundTag datos, int fondo, int[] nodos) {
+            this.limite = limite;
+            this.objeto = objeto;
+            this.datos = datos;
+            this.fondo = fondo;
+            this.nodos = nodos;
+        }
+
+        public Item objeto() {
+            return objeto;
+        }
+
+        /** Todos los datos del objeto (por si lo que vale una clave depende de otra, como las balas de los encantamientos). */
+        public CompoundTag datos() {
+            return datos;
+        }
+
+        /** El objeto con sus datos (una copia: no se toca nada). */
+        public ItemStack pila() {
+            ItemStack p = new ItemStack(objeto);
+            p.setTag(datos.copy());
+            return p;
+        }
+
+        /** Si ese objeto está en la lista del rango. */
+        public boolean enLista(Item o) {
+            return o != null && o != Items.AIR && limite.objetos().contains(id(o));
+        }
+
+        /** Un objeto guardado dentro ({@code ItemStack.save}): tiene que estar en la lista y pasar el mismo examen. */
+        public boolean pila(Tag t) {
+            return t instanceof CompoundTag c && pilaInocua(limite, c, false, fondo + 1, nodos);
+        }
+    }
+
+    private record ClavePropia(Predicate<Item> objetos, String clave, Valor valor) {}
+
+    private static final List<ClavePropia> CLAVES = new CopyOnWriteArrayList<>();
+
+    /**
+     * Deja pasar una clave propia de algunos objetos (su estado, su color...) si vale lo que tiene que valer. Lo que no
+     * esté apuntado así (ni en la lista de siempre) no pasa: hay que acotar cada valor (sin números enormes y sin datos
+     * dentro que no se miren). Las de Miscelánea están en {@link CreativoMiscelanea}.
+     */
+    public static void permitirClave(Predicate<Item> objetos, String clave, Valor valor) {
+        CLAVES.add(new ClavePropia(objetos, clave, valor));
+    }
+
+    /** Un número entero (no decimal) entre esos dos. */
+    public static Valor entero(long min, long max) {
+        return (v, ex) -> v instanceof NumericTag n && !(v instanceof FloatTag) && !(v instanceof DoubleTag) && n.getAsLong() >= min && n.getAsLong() <= max;
+    }
+
+    /** Un número decimal (o entero) entre esos dos. */
+    public static Valor decimal(double min, double max) {
+        return (v, ex) -> v instanceof NumericTag n && Double.isFinite(n.getAsDouble()) && n.getAsDouble() >= min && n.getAsDouble() <= max;
+    }
+
+    /** Sí o no ({@code putBoolean}). */
+    public static final Valor SI_NO = entero(0, 1);
+
+    /** El id de un objeto que existe y está en la lista del rango (la munición que lleva un arma, por ejemplo). */
+    public static final Valor OBJETO_DE_LA_LISTA = (v, ex) -> {
+        if (!(v instanceof StringTag t) || t.getAsString().length() > 128) return false;
+        ResourceLocation r = ResourceLocation.tryParse(t.getAsString());
+        return r != null && ex.enLista(BuiltInRegistries.ITEM.getOptional(r).orElse(null));
+    };
+
+    /** Un texto de esos. */
+    public static Valor unoDe(Collection<String> textos) {
+        Set<String> valen = Set.copyOf(textos);
+        return (v, ex) -> v instanceof StringTag t && valen.contains(t.getAsString());
+    }
+
+    /** Una lista de como mucho {@code max} elementos que valgan cada uno lo que dice {@code cada}. */
+    public static Valor lista(int max, Valor cada) {
+        return (v, ex) -> {
+            if (!(v instanceof ListTag l) || l.size() > max) return false;
+            for (Tag t : l)
+                if (!cada.vale(t, ex)) return false;
+            return true;
+        };
+    }
+
+    /** Un objeto guardado dentro (ver {@link Examen#pila}). */
+    public static final Valor PILA = (v, ex) -> ex.pila(v);
+
+    /** Si alguna clave propia apuntada deja que ese objeto lleve esa clave con ese valor. */
+    private static boolean clavePropia(Examen ex, String clave, Tag v) {
+        for (ClavePropia c : CLAVES) {
+            if (!c.clave().equals(clave) || !c.objetos().test(ex.objeto())) continue;
+            try {
+                if (c.valor().vale(v, ex)) return true;
+            } catch (RuntimeException e) {
+                return false;
+            }
+        }
+        return false;
     }
 
     /** Por dónde salen los paquetes del juego que devuelven a un cliente a la realidad. Solo se cambia en las pruebas. */
@@ -158,6 +331,7 @@ public final class Creativo {
     }
 
     static void registrar() {
+        CreativoMiscelanea.registrar();
         // guardar el límite de un rango. Se contesta siempre: que se ha guardado, o por qué no
         PanelRed.alRecibir(Panel.RANGOS, "creativo", (j, b) -> {
             String id = "", motivo;
@@ -288,9 +462,29 @@ public final class Creativo {
     /** Si ese límite deja tener esa pila: el objeto tiene que estar en la lista y sus datos tienen que ser inocuos. */
     public static boolean permitido(LimiteCreativo limite, ItemStack pila) {
         if (pila.isEmpty()) return true;
-        if (!limite.objetos().contains(id(pila.getItem()))) return false;
+        if (!limite.objetos().contains(id(pila.getItem())) || vetado(pila)) return false;
         CompoundTag datos = pila.getTag();
         return datos == null || datosInocuos(limite, pila.getItem(), datos, 0, new int[1]);
+    }
+
+    /**
+     * Un objeto guardado dentro de otro ({@code ItemStack.save}: {@code id}, {@code Count}, {@code tag} y, en un
+     * contenedor, {@code Slot}): tiene que estar en la lista, no estar vetado y sus datos tienen que pasar el mismo examen.
+     */
+    private static boolean pilaInocua(LimiteCreativo limite, CompoundTag o, boolean conRanura, int fondo, int[] nodos) {
+        if (fondo > MAX_FONDO || ++nodos[0] > MAX_NODOS) return false;
+        if (!(conRanura ? soloClaves(o, "Slot", "id", "Count", "tag") : soloClaves(o, "id", "Count", "tag")) || !(o.get("id") instanceof StringTag id)
+                || !entre(o.get("Count"), 1, 64) || (o.contains("Slot") && !(o.get("Slot") instanceof NumericTag))) return false;
+        ResourceLocation r = ResourceLocation.tryParse(id.getAsString());
+        Item dentro = r == null ? Items.AIR : BuiltInRegistries.ITEM.getOptional(r).orElse(Items.AIR);
+        if (dentro == Items.AIR || !limite.objetos().contains(id(dentro))) return false;
+        if (o.contains("tag") && !(o.get("tag") instanceof CompoundTag)) return false;
+        ItemStack pila = new ItemStack(dentro);
+        if (o.get("tag") instanceof CompoundTag suyos) {
+            pila.setTag(suyos.copy());
+            if (!datosInocuos(limite, dentro, suyos, fondo, nodos)) return false;
+        }
+        return !vetado(pila);
     }
 
     /**
@@ -307,7 +501,7 @@ public final class Creativo {
             boolean vale = switch (clave) {
                 case "Damage", "RepairCost", "HideFlags" -> v instanceof NumericTag n && n.getAsInt() >= 0;
                 case "display" -> v instanceof CompoundTag c && nombreInocuo(c);
-                case "Potion" -> v instanceof StringTag t && existe(BuiltInRegistries.POTION, t.getAsString()) && !vetada(t.getAsString());
+                case "Potion" -> v instanceof StringTag t && existe(BuiltInRegistries.POTION, t.getAsString());
                 case "Enchantments", "StoredEnchantments" -> v instanceof ListTag l && encantamientosInocuos(l);
                 case "BlockEntityTag" -> v instanceof CompoundTag c && bloqueInocuo(limite, c, fondo, nodos);
                 // lo que ponen las pestañas del creativo en sus objetos
@@ -318,7 +512,7 @@ public final class Creativo {
                 case "Effects" -> objeto == Items.SUSPICIOUS_STEW && v instanceof ListTag l && estofadoInocuo(l);
                 case "BlockStateTag" -> objeto == Items.LIGHT && v instanceof CompoundTag c && c.size() == 1 && c.get("level") instanceof StringTag t
                         && t.getAsString().matches("[0-9]|1[0-5]");
-                default -> false;
+                default -> clavePropia(new Examen(limite, objeto, datos, fondo, nodos), clave, v);
             };
             if (!vale) return false;
         }
@@ -405,15 +599,8 @@ public final class Creativo {
         }
         if (c.contains("Items")) {
             if (!(c.get("Items") instanceof ListTag l) || l.size() > MAX_DENTRO) return false;
-            for (Tag t : l) {
-                if (++nodos[0] > MAX_NODOS) return false;
-                if (!(t instanceof CompoundTag o) || !soloClaves(o, "Slot", "id", "Count", "tag") || !(o.get("id") instanceof StringTag id)
-                        || !entre(o.get("Count"), 1, 64) || (o.contains("Slot") && !(o.get("Slot") instanceof NumericTag))) return false;
-                ResourceLocation r = ResourceLocation.tryParse(id.getAsString());
-                Item dentro = r == null ? Items.AIR : BuiltInRegistries.ITEM.getOptional(r).orElse(Items.AIR);
-                if (dentro == Items.AIR || !limite.objetos().contains(id(dentro))) return false;
-                if (o.contains("tag") && !(o.get("tag") instanceof CompoundTag suyos && datosInocuos(limite, dentro, suyos, fondo + 1, nodos))) return false;
-            }
+            for (Tag t : l)
+                if (!(t instanceof CompoundTag o) || !pilaInocua(limite, o, true, fondo + 1, nodos)) return false;
         }
         return true;
     }

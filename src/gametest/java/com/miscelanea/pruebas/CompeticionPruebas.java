@@ -101,9 +101,17 @@ public class CompeticionPruebas {
      * Un jugador de mentira que se mueve de verdad al teletransportarlo dentro del mismo mundo: los de Forge no (su
      * conexión de mentira no hace nada al teletransportar), y la carrera lleva a todos a la salida así.
      */
-    private static final class Movible extends FakePlayer {
+    private static class Movible extends FakePlayer {
+        /** Los mensajes del chat que le llegan. */
+        final List<Component> oido = new ArrayList<>();
+
         Movible(ServerLevel mundo, GameProfile perfil) {
             super(mundo, perfil);
+        }
+
+        @Override
+        public void sendSystemMessage(Component mensaje, boolean barra) {
+            oido.add(mensaje);
         }
 
         @Override
@@ -111,6 +119,44 @@ public class CompeticionPruebas {
             super.teleportTo(destino, x, y, z, giro, inclinacion);
             if (destino == level()) absMoveTo(x, y, z, giro, inclinacion);
         }
+    }
+
+    /** Un jugador de mentira que también se mueve con {@code teleportTo(x, y, z)} (lo usa el teletransporte al azar). */
+    private static final class MovibleDelTodo extends Movible {
+        MovibleDelTodo(ServerLevel mundo, GameProfile perfil) {
+            super(mundo, perfil);
+        }
+
+        @Override
+        public void teleportTo(double x, double y, double z) {
+            super.teleportTo(x, y, z);
+            absMoveTo(x, y, z, getYRot(), getXRot());
+        }
+    }
+
+    /** Llama a un método privado de una clase de Miscelánea (para probar el camino de verdad de algo que no es público). */
+    private static Object privado(Object o, String metodo, Class<?>[] tipos, Object... args) {
+        try {
+            java.lang.reflect.Method m = o.getClass().getDeclaredMethod(metodo, tipos);
+            m.setAccessible(true);
+            return m.invoke(o, args);
+        } catch (java.lang.reflect.InvocationTargetException e) {
+            throw new GameTestAssertException(metodo + " falla: " + e.getCause());
+        } catch (ReflectiveOperationException e) {
+            throw new GameTestAssertException("no se llega a " + metodo + ": " + e);
+        }
+    }
+
+    /** Si ese mensaje (o algo de dentro) es el texto de esa clave. */
+    private static boolean tiene(Component c, String clave) {
+        if (c.getContents() instanceof TranslatableContents t) {
+            if (t.getKey().equals(clave)) return true;
+            for (Object o : t.getArgs())
+                if (o instanceof Component dentro && tiene(dentro, clave)) return true;
+        }
+        for (Component hijo : c.getSiblings())
+            if (tiene(hijo, clave)) return true;
+        return false;
     }
 
     private static void mover(ServerPlayer j, Vec3 a) {
@@ -248,14 +294,8 @@ public class CompeticionPruebas {
             Busqueda.veLosCofres = veLosCofres;
             Premio.hoy = hoy;
             Canal.nuevoSegundo();
-            ConfigDePrueba.fijar("eventos.busqueda.espera", "120");
-            ConfigDePrueba.fijar("eventos.carrera.espera", "120");
-            ConfigDePrueba.fijar("eventos.competir.max_objetos", "16");
-            ConfigDePrueba.fijar("eventos.competir.max_dinero", "1000");
-            ConfigDePrueba.fijar("eventos.competir.premios", Premio.PERMITIDOS_BASE);
-            ConfigDePrueba.fijar("eventos.competir.min_participantes_premio", "3");
-            ConfigDePrueba.fijar("eventos.competir.max_dinero_dia", "3000");
-            ConfigDePrueba.fijar("eventos.busqueda.caliente_cada", "60");
+            // la configuración, como estaba antes de la prueba
+            ConfigDePrueba.restaurar();
             for (ServerPlayer j : conectados) {
                 j.getInventory().clearContent();
                 j.setHealth(j.getMaxHealth());
@@ -1080,6 +1120,184 @@ public class CompeticionPruebas {
                 comprobar(estado.readVarInt() == 0, "el panel ofrece dinero sin banco");
             } finally {
                 Premio.banco = antes;
+            }
+        });
+        h.succeed();
+    }
+
+    // ------------------------------------------------------------------ la revisión: lo que no es un teletransporte
+
+    /**
+     * Bajar de una tirolina (de postes o la del rifle) o de una atracción que ya no está, y ponerse en la pista de
+     * baile, mueven con {@code teleportTo} pero no son teletransportes: no dejan fuera. Uno de verdad, sí.
+     */
+    @GameTest(template = Pruebas.VACIA)
+    public static void moverseSinTeletransportarse(GameTestHelper h) {
+        ServerPlayer op = jugador(h, "op_sintp", 0, 0), ana = jugador(h, "ana_sintp", 1, 1), beto = jugador(h, "beto_sintp", 1, 1),
+                cris = jugador(h, "cris_sintp", 1, 1), dani = jugador(h, "dani_sintp", 1, 1), eva = jugador(h, "eva_sintp", 1, 1);
+        MinecraftServer s = h.getLevel().getServer();
+        ServerLevel l = h.getLevel();
+        BlockPos pista = new BlockPos(3, 2, 2);
+        montar(h, Set.of(op), List.of(op, ana, beto, cris, dani, eva), m -> {
+            try {
+                recorrido(h, op);
+                comprobar(despachar(op, "lanzar", lanzar(Carrera.ID, 5, false)), "no se lanza");
+                tics(s, Carrera.EVENTO, Competicion.CUENTA + 1);
+
+                // Ana llega al final de una tirolina de postes
+                com.miscelanea.tirolina.Polea polea = new com.miscelanea.tirolina.Polea(com.miscelanea.registry.ModEntities.POLEA.get(), l);
+                polea.preparar(h.absolutePos(new BlockPos(1, 5, 3)), h.absolutePos(new BlockPos(6, 5, 3)), 1.0F, 0.5F);
+                privado(polea, "llegar", new Class<?>[]{net.minecraft.world.entity.Entity.class, boolean.class, float.class}, ana, true, 0.5F);
+                comprobar(Carrera.EVENTO.activo(ana.getUUID()), "bajar de la tirolina deja fuera: " + Carrera.EVENTO.fuera(ana.getUUID()));
+
+                // Beto, al final de la tirolina del rifle
+                com.miscelanea.armasfuego.rifle.GanchoTirolina gancho = new com.miscelanea.armasfuego.rifle.GanchoTirolina(
+                        com.miscelanea.registry.ModEntities.GANCHO_TIROLINA.get(), l);
+                privado(gancho, "llegar", new Class<?>[]{net.minecraft.world.entity.Entity.class, Vec3.class, float.class}, beto, en(h, 3, 3).add(0, 3, 0), 0.5F);
+                comprobar(Carrera.EVENTO.activo(beto.getUUID()), "bajar de la tirolina del rifle deja fuera: " + Carrera.EVENTO.fuera(beto.getUUID()));
+
+                // Cris va sentado en una atracción que ya no existe: el asiento le baja al suelo
+                com.miscelanea.feria.AsientoFeria asiento = new com.miscelanea.feria.AsientoFeria(com.miscelanea.registry.ModEntities.ASIENTO_FERIA.get(), l);
+                Vec3 sitio = en(h, 5, 5);
+                asiento.setPos(sitio.x, sitio.y + 1.0D, sitio.z);
+                asiento.preparar(h.absolutePos(new BlockPos(5, 1, 5)), 0);
+                comprobar(cris.startRiding(asiento, true), "no se sube al asiento");
+                asiento.tickCount = 40;
+                asiento.tick();
+                comprobar(!cris.isPassenger(), "el asiento no le baja");
+                comprobar(Carrera.EVENTO.activo(cris.getUUID()), "bajar de una atracción deja fuera: " + Carrera.EVENTO.fuera(cris.getUUID()));
+
+                // Dani se pone en su sitio de la pista de baile
+                h.setBlock(pista, com.miscelanea.registry.ModBlocks.PISTA_BAILE.get().defaultBlockState()
+                        .setValue(com.miscelanea.baile.PistaBaileBlock.FACING, Direction.SOUTH));
+                Object be = l.getBlockEntity(h.absolutePos(pista));
+                comprobar(be instanceof com.miscelanea.baile.PistaBaileBlockEntity, "no hay pista de baile");
+                comprobar(Boolean.TRUE.equals(privado(be, "colocar", new Class<?>[]{ServerPlayer.class, int.class}, dani, 0)), "no hay sitio en la pista");
+                comprobar(Carrera.EVENTO.activo(dani.getUUID()), "ponerse en la pista de baile deja fuera: " + Carrera.EVENTO.fuera(dani.getUUID()));
+
+                // un teletransporte de verdad sigue contando
+                Vec3 lejos = en(h, 1, 40);
+                eva.teleportTo(l, lejos.x, lejos.y, lejos.z, 0.0F, 0.0F);
+                comprobar("teletransporte".equals(Carrera.EVENTO.fuera(eva.getUUID())), "un teletransporte de verdad ya no deja fuera");
+                Carrera.EVENTO.tic(s);
+                for (ServerPlayer j : List.of(ana, beto, cris, dani))
+                    comprobar(Carrera.EVENTO.activo(j.getUUID()), j.getGameProfile().getName() + " queda fuera tras el tic: " + Carrera.EVENTO.fuera(j.getUUID()));
+            } finally {
+                l.removeBlock(h.absolutePos(pista), false);
+            }
+        });
+        h.succeed();
+    }
+
+    /**
+     * Lo que parece un teletransporte y no lo es: una perla que cae en otra dimensión que su dueño (el juego no le
+     * lleva) y un teletransporte al azar que no encuentra sitio (el juego le deja donde estaba). Uno al azar que sí le
+     * mueve, cuenta.
+     */
+    @GameTest(template = Pruebas.VACIA)
+    public static void teletransportesQueNoLoSon(GameTestHelper h) {
+        ServerPlayer op = jugador(h, "op_notp", 0, 0), ana = jugador(h, "ana_notp", 1, 1), cris = jugador(h, "cris_notp", 1, 1);
+        ServerPlayer beto = new MovibleDelTodo(h.getLevel(), new GameProfile(UUID.nameUUIDFromBytes("competir_beto_notp".getBytes()), "beto_notp"));
+        mover(beto, en(h, 1, 1));
+        MinecraftServer s = h.getLevel().getServer();
+        ServerLevel l = h.getLevel(), nether = s.getLevel(Level.NETHER);
+        BlockPos piedra = new BlockPos(5, 2, 5), piedraArriba = new BlockPos(5, 3, 5);
+        montar(h, Set.of(op), List.of(op, ana, beto, cris), m -> {
+            try {
+                recorrido(h, op);
+                comprobar(despachar(op, "lanzar", lanzar(Carrera.ID, 5, false)), "no se lanza");
+                tics(s, Carrera.EVENTO, Competicion.CUENTA + 1);
+                // la perla de Ana cae en el Nether, y Ana está en el mundo normal
+                if (nether != null) {
+                    var perla = new ThrownEnderpearl(nether, ana) {
+                        void caer() {
+                            onHit(new BlockHitResult(position(), Direction.UP, blockPosition(), false));
+                        }
+                    };
+                    perla.caer();
+                    comprobar(Carrera.EVENTO.activo(ana.getUUID()), "una perla en otra dimensión deja fuera: " + Carrera.EVENTO.fuera(ana.getUUID()));
+                }
+                // Beto prueba a ir al azar a un sitio dentro de la piedra: el juego le devuelve
+                h.setBlock(piedra, net.minecraft.world.level.block.Blocks.STONE);
+                h.setBlock(piedraArriba, net.minecraft.world.level.block.Blocks.STONE);
+                Vec3 dentro = Vec3.atBottomCenterOf(h.absolutePos(piedraArriba)), antes = beto.position();
+                comprobar(!beto.randomTeleport(dentro.x, dentro.y, dentro.z, true), "cabe dentro de la piedra");
+                comprobar(beto.position().distanceTo(antes) < 0.01D, "no vuelve a donde estaba: " + beto.position());
+                comprobar(Carrera.EVENTO.activo(beto.getUUID()), "un teletransporte al azar que no mueve deja fuera: " + Carrera.EVENTO.fuera(beto.getUUID()));
+                // Cris, por debajo del mundo: ni lo intenta
+                comprobar(!cris.randomTeleport(cris.getX(), l.getMinBuildHeight() - 10, cris.getZ(), true), "va por debajo del mundo");
+                comprobar(Carrera.EVENTO.activo(cris.getUUID()), "un teletransporte al azar fallido deja fuera: " + Carrera.EVENTO.fuera(cris.getUUID()));
+                // y uno que sí le mueve, cuenta
+                Vec3 libre = en(h, 6, 1);
+                comprobar(beto.randomTeleport(libre.x, libre.y, libre.z, true), "no va a un sitio libre");
+                comprobar("teletransporte".equals(Carrera.EVENTO.fuera(beto.getUUID())), "un teletransporte al azar de verdad no deja fuera: " + Carrera.EVENTO.fuera(beto.getUUID()));
+            } finally {
+                l.removeBlock(h.absolutePos(piedra), false);
+                l.removeBlock(h.absolutePos(piedraArriba), false);
+            }
+        });
+        h.succeed();
+    }
+
+    /** {@code changeDimension} de verdad (el evento de Forge): en la carrera deja fuera; en la búsqueda, no. */
+    @GameTest(template = Pruebas.VACIA)
+    public static void cambiarDeDimensionDeVerdad(GameTestHelper h) {
+        ServerPlayer op = jugador(h, "op_dim", 0, 0), ana = jugador(h, "ana_dim", 1, 1), beto = jugador(h, "beto_dim", 1, 1),
+                cris = jugador(h, "cris_dim", 1, 1);
+        MinecraftServer s = h.getLevel().getServer();
+        ServerLevel nether = s.getLevel(Level.NETHER);
+        if (nether == null) {
+            h.succeed();
+            return;
+        }
+        montar(h, Set.of(op), List.of(op, ana, beto, cris), m -> {
+            try {
+                recorrido(h, op);
+                comprobar(despachar(op, "lanzar", lanzar(Carrera.ID, 5, false)), "no se lanza");
+                tics(s, Carrera.EVENTO, Competicion.CUENTA + 1);
+                ana.changeDimension(nether, new net.minecraftforge.common.util.ITeleporter() {});
+                comprobar(ana.level() == nether, "no ha cambiado de dimensión");
+                // antes del siguiente tic: lo ha avisado el evento de Forge, no la vigilancia
+                comprobar("dimension".equals(Carrera.EVENTO.fuera(ana.getUUID())), "cambiar de dimensión no deja fuera de la carrera: " + Carrera.EVENTO.fuera(ana.getUUID()));
+                comprobar(Carrera.EVENTO.activo(beto.getUUID()), "deja fuera a otro");
+            } finally {
+                if (ana.level() == nether) nether.removePlayerImmediately(ana, net.minecraft.world.entity.Entity.RemovalReason.CHANGED_DIMENSION);
+            }
+        });
+        h.succeed();
+    }
+
+    /** Si quien lanza la carrera está en vanish, el anuncio no le nombra: la lanza «el staff». */
+    @GameTest(template = Pruebas.VACIA)
+    public static void lanzadaPorElStaff(GameTestHelper h) {
+        ServerPlayer op = jugador(h, "op_staff", 0, 0), ana = jugador(h, "ana_staff", 1, 1), beto = jugador(h, "beto_staff", 1, 1),
+                cris = jugador(h, "cris_staff", 1, 1);
+        MinecraftServer s = h.getLevel().getServer();
+        DatosAdmin d = DatosAdmin.de(s);
+        montar(h, Set.of(op), List.of(op, ana, beto, cris), m -> {
+            try {
+                recorrido(h, op);
+                d.vanish(op.getUUID(), true);
+                comprobar(despachar(op, "lanzar", lanzar(Carrera.ID, 5, false)), "no se lanza en vanish");
+                boolean staff = false, nombre = false;
+                for (Component c : ((Movible) ana).oido) {
+                    staff |= tiene(c, "evento.miscelanea.competir.staff");
+                    nombre |= c.getString().contains("op_staff");
+                }
+                comprobar(staff && !nombre, "el anuncio nombra a quien la lanza en vanish (staff " + staff + ", nombre " + nombre + ")");
+                ConfigDePrueba.fijar("eventos.carrera.espera", "0");
+                comprobar(Carrera.EVENTO.parar(op), "no se para");
+                // sin vanish, sale su nombre
+                d.vanish(op.getUUID(), false);
+                ((Movible) ana).oido.clear();
+                comprobar(despachar(op, "lanzar", lanzar(Carrera.ID, 5, false)), "no se lanza sin vanish: " + m.motivo(op));
+                boolean suyo = false;
+                for (Component c : ((Movible) ana).oido)
+                    if (c.getContents() instanceof TranslatableContents t && t.getKey().equals("evento.miscelanea.carrera.empieza"))
+                        suyo |= "op_staff".equals(t.getArgs()[0]);
+                comprobar(suyo, "sin vanish no sale el nombre de quien la lanza");
+            } finally {
+                d.vanish(op.getUUID(), false);
             }
         });
         h.succeed();

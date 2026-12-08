@@ -17,13 +17,13 @@ public abstract class LogrosMixin {
     @Shadow
     private ServerPlayer player;
 
-    @Inject(method = "award", at = @At(value = "INVOKE",
+    @Inject(method = "award", require = 0, at = @At(value = "INVOKE",
             target = "Lnet/minecraft/server/players/PlayerList;broadcastSystemMessage(Lnet/minecraft/network/chat/Component;Z)V"))
     private void miscelanea$logroEnVanish(Advancement logro, String criterio, CallbackInfoReturnable<Boolean> cir) {
         if (Vanish.esta(player)) Vanish.callarSiguiente(player, false);
     }
 
-    @Inject(method = "award", at = @At(value = "INVOKE", shift = At.Shift.AFTER,
+    @Inject(method = "award", require = 0, at = @At(value = "INVOKE", shift = At.Shift.AFTER,
             target = "Lnet/minecraft/server/players/PlayerList;broadcastSystemMessage(Lnet/minecraft/network/chat/Component;Z)V"))
     private void miscelanea$logroEnVanishHecho(Advancement logro, String criterio, CallbackInfoReturnable<Boolean> cir) {
         Vanish.dejarDeCallar();

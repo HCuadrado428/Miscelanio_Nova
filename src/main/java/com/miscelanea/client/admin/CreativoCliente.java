@@ -1,6 +1,8 @@
 package com.miscelanea.client.admin;
 
 import com.miscelanea.Miscelanea;
+import com.miscelanea.admin.Creativo;
+import com.miscelanea.admin.LimiteCreativo;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -33,10 +35,18 @@ public final class CreativoCliente {
 
     /** Los objetos que este jugador puede coger en creativo, o null si no tiene límite. */
     private static volatile Set<Item> permitidos;
+    /** Lo mismo como límite, para hacer el mismo examen que el servidor ({@link Creativo#permitido}). */
+    private static volatile LimiteCreativo limite;
     /** De cada pestaña, la lista de objetos con la que se calculó si se esconde y el resultado. */
     private static final Map<CreativeModeTab, Object[]> ESCONDIDAS = new IdentityHashMap<>();
 
     static void poner(Set<Item> objetos) {
+        if (objetos == null) limite = null;
+        else {
+            Set<String> ids = new LinkedHashSet<>();
+            for (Item o : objetos) ids.add(Creativo.id(o));
+            limite = new LimiteCreativo(Set.of(), Set.copyOf(ids));
+        }
         permitidos = objetos;
         synchronized (ESCONDIDAS) {
             ESCONDIDAS.clear();
@@ -48,10 +58,13 @@ public final class CreativoCliente {
         return permitidos != null;
     }
 
-    /** Si este jugador puede coger eso en creativo. */
+    /**
+     * Si este jugador puede coger eso en creativo: el mismo examen que hace el servidor (la lista, los vetos y los
+     * datos que lleva), para que no se le enseñe nada que luego no se le deje coger.
+     */
     public static boolean permitido(ItemStack pila) {
-        Set<Item> p = permitidos;
-        return p == null || pila.isEmpty() || p.contains(pila.getItem()) && !com.miscelanea.admin.Creativo.conPocionVetada(pila);
+        LimiteCreativo l = limite;
+        return l == null || pila.isEmpty() || Creativo.permitido(l, pila);
     }
 
     /** Si esa pestaña del creativo no tiene nada que este jugador pueda coger: entonces no se le enseña. */

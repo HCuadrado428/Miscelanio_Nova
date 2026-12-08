@@ -371,7 +371,7 @@ Configuración en `[rave]` (alcance de la música). Las recetas están en el CHA
 
 ## Panel de admins
 
-Una pantalla para llevar el servidor sin escribir comandos (viene de Nova 3). Se abre con su tecla (**U** por defecto,
+Una pantalla para llevar el servidor sin escribir comandos (viene de Nova 3). Se abre con su tecla (**O** por defecto,
 se cambia en Controles → Miscelánea) y solo si eres **op** o tienes un **rango** que te dé alguna sección: a los demás
 la tecla no les hace nada. El servidor comprueba cada cosa que se pide desde el panel. Tiene el aspecto de las pantallas
 de opciones del juego; las secciones están en la fila de botones de arriba.
@@ -392,11 +392,18 @@ de opciones del juego; las secciones están en la fila de botones de arriba.
   ese rango (y no es op) no puede sacar del creativo nada más: lo comprueba el servidor en cada objeto, también por dentro
   (cofres con cosas) y al clonar con el clic central, y con límite tampoco usa ni coloca en creativo lo que no está en la
   lista. Solo pasan los datos que el creativo pone de por sí (desgaste, nombre, encantamientos hasta su máximo, las
-  pociones del juego, el vuelo de un cohete, el dibujo de un estandarte, cofres con objetos de la lista…); un cofre con
-  botín, un arma con atributos o una poción a medida, no. En su pantalla del creativo solo ve lo que puede coger. Si un
+  pociones del juego, el vuelo de un cohete, el dibujo de un estandarte, cofres con objetos de la lista…) y lo propio de
+  los objetos de Miscelánea, acotado: el color del láser, de la Medigun o de los muebles, el dibujo de las chapas y el
+  estado de las armas (munición hasta lo que cabe y de la que el rango puede coger, tiempos, calor, óxido, el arma del
+  estuche de violín…). Un cofre con botín, un arma con atributos o una poción a medida, no. Las **pociones de admin**
+  (sed de sangre y fantasma, que no tienen receta) no se cogen nunca con límite, tampoco en flechas ni dentro de un cofre.
+  Tampoco lo que guarda criaturas o efectos a medida (la mochila del Aspirafantasmas con capturas, las mezclas de Dream). En su pantalla del creativo solo ve lo que puede coger. Si un
   mod añade objetos a una pestaña marcada entera, hay que abrir el rango y guardar para que entren (el panel avisa).
 - **Vanish:** no sales en el tabulador, no se ve tu nombre encima, no se anuncia tu entrada ni tu salida, no cuentas en
-  la lista de servidores ni en `/list` ni al completar nombres, y tus muertes y logros no salen en el chat. **Tu cuerpo se
+  la lista de servidores, en `/list`, al completar nombres ni en la consulta del servidor (`enable-query`), y tus muertes
+  y logros no salen en el chat (tampoco las de equipos). Si matas a alguien, a quien no puede verte le sale «alguien» en
+  vez de tu nombre; tus récords del ranking y tus duelos no se anuncian, y si lanzas la búsqueda o la carrera la lanza
+  «el staff». En el móvil se te ve desconectado: no te pueden llamar ni mandar objetos. **Tu cuerpo se
   sigue viendo**: no es invisibilidad. Los op y quien tenga la sección te ven marcado con «(vanish)». Se guarda al salir.
   Tapa, no es un secreto total: lo que escribas en el chat se ve, `@a` te incluye y un cliente modificado puede saber que
   estás. Quien está en vanish tampoco sale en los **minimapas** de los demás (Xaero's, JourneyMap, VoxelMap, FTB Chunks):
@@ -410,11 +417,13 @@ de opciones del juego; las secciones están en la fila de botones de arriba.
   cantidad (el **dinero** del banco llegará con el móvil nuevo: hasta entonces el panel no lo ofrece). Con menos de 3
   participantes se juega sin premios. Juegan los conectados al lanzarla, menos quien la lanza, los que están en vanish,
   creativo o espectador y, en la búsqueda, los op y quien tiene la sección Eventos (saben dónde están los cofres). Queda
-  fuera quien se teletransporta (comandos, perlas, fruta coral: lo avisa el propio juego), se pone en creativo o entra en
+  fuera quien se teletransporta (comandos, perlas, fruta coral: lo avisa el propio juego; bajar de una tirolina o de una
+  atracción, ponerse en la pista de baile o entrar en el laberinto del laboratorio no cuentan), se pone en creativo o entra en
   vanish; en la carrera, también quien cambia de dimensión o muere. El **cofre del tesoro no tiene objeto** y no se puede
   conseguir ni romper en supervivencia. Solo una de las dos a la vez, con 2 minutos de espera entre una y la siguiente.
 - **Dónde se guarda:** `data/miscelanea_rangos.dat` (rangos, quién tiene cuál y quién está en vanish) y
-  `data/miscelanea_competicion.dat` (cofres y recorrido preparados), dentro del mundo.
+  `data/miscelanea_competicion.dat` (cofres y recorrido preparados), dentro del mundo. Si el de rangos no se puede leer
+  al arrancar, queda una copia al lado, no se escribe encima hasta reiniciar y a los op se les avisa al entrar.
 - **Configuración** (`serverconfig/miscelanea-server.toml`): `panel.<sección>.activa`, `creativo.por_rango.activo`,
   `eventos.<evento>.activo`, y en `[eventos]` la duración, los topes y las chuches de la piñata, el máximo de la cuenta
   atrás, los minutos, la espera, los premios permitidos y sus topes de la búsqueda y la carrera.

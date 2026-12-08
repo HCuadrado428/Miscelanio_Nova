@@ -154,6 +154,18 @@ estática, armas…) — **P12**.
 - **Vanish en el móvil:** la regla de los chats está en `Vanish.dejaAbrirChat`; la agenda y los chats nuevos la tienen
   que usar (y portar sus GameTests de `AdminPruebas` de Nova 3, que aquí no se traen sin el móvil).
 - **Bloquear acciones del panel** (congelados, para `nova-panel-2`): `PanelRed.bloquear(...)`.
+- **Vanish en el móvil viejo (arreglo mínimo):** `MovilServidor.alcanzable(quien, id)` hace que quien no puede ver a un
+  admin en vanish le vea desconectado en la agenda y no pueda llamarle ni mandarle objetos (`Llamadas`, `Banco.objeto`).
+  `nova-movil-1` sustituye ese móvil: la regla pasa a la agenda, las llamadas y el banco nuevos (y sus GameTests a
+  `RevisionPanelPruebas.movilVeDesconectadoAlDelVanish`).
+- **Creativo limitado y pociones:** `Creativo` tiene una lista de vetos enchufable. El de Miscelánea
+  (`Creativo.pocionVetada`) va por id de efecto (`miscelanea:sed_de_sangre`, `miscelanea:fantasma`), así que sigue valiendo
+  cuando `nova-pociones` sustituya las clases; al juntar las dos ramas basta una línea al registrar las pociones:
+  `Creativo.vetar(Pociones::vetadaEnCreativo);`. Las claves propias de los objetos (su estado, su color) se enchufan con
+  `Creativo.permitirClave(...)`; las de Miscelánea están en `admin/CreativoMiscelanea`.
+- **Moverse sin que cuente como teletransporte** para la búsqueda y la carrera: `Competicion.sinContar(entidad, () -> ...)`
+  alrededor del `teleportTo` (lo usan la tirolina, el gancho del rifle, los asientos de la feria, la pista de baile y el
+  laberinto). El anillo de Medianoche y la ocarina sí cuentan: son teletransportes de verdad.
 
 ### La base que deja `nova-base` (`com.miscelanea.base`)
 - `ArchivoSeguro`: copia `.bien` del último arranque sano y `.roto-<fecha>` si no se lee.

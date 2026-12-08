@@ -6984,5 +6984,8 @@
  "evento.miscelanea.competir.sin_premios": "Fewer than %s players: it's played, but without prizes.",
  "evento.miscelanea.competir.tu_puesto_tiempo": "Place %s! · %s",
  "evento.miscelanea.competir.fuera.desconectado": "You were offline for more than a minute: you are out.",
- "evento.miscelanea.competir.topes_sin_dinero": "Per place, up to %s items (no money yet)"
+ "evento.miscelanea.competir.topes_sin_dinero": "Per place, up to %s items (no money yet)",
+  "vanish.miscelanea.alguien": "someone",
+  "evento.miscelanea.competir.staff": "the staff",
+  "panel.miscelanea.rangos_rotos": "Admin panel: the ranks file (data/miscelanea_rangos.dat) could not be read at startup. Ranks, vanish and creative limits are empty and nothing is saved until restart. Check the server log to recover it."
 }

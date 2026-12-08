@@ -230,6 +230,19 @@ public final class MovilServidor {
         sync(p);
     }
 
+    /**
+     * El jugador con ese id, si está conectado y {@code quien} puede verle: quien está en vanish sale desconectado, no se
+     * le puede llamar ni mandar objetos, salvo para quien puede verle (otro admin). Arreglo mínimo para este móvil, que
+     * sustituirá el de Nova 3 ({@code nova-movil-1}), con su propia regla del vanish.
+     *
+     * @return el jugador, o null si no está o no se le puede ver
+     */
+    public static ServerPlayer alcanzable(ServerPlayer quien, UUID otro) {
+        ServerPlayer o = quien.server.getPlayerList().getPlayer(otro);
+        if (o == null) return null;
+        return !com.miscelanea.admin.Vanish.esta(otro) || com.miscelanea.admin.Vanish.puedeVer(quien) ? o : null;
+    }
+
     public static void sync(ServerPlayer p) {
         refrescarNombre(p);
         Llamadas.reenviar(p);
@@ -252,7 +265,7 @@ public final class MovilServidor {
                 b.writeUUID(o.id);
                 b.writeUtf(o.nombre);
                 b.writeUtf(o.numero);
-                b.writeBoolean(p.server.getPlayerList().getPlayer(o.id) != null);
+                b.writeBoolean(alcanzable(p, o.id) != null);
                 b.writeByte(yo.tonos.getOrDefault(o.id, -1));
             }
             b.writeVarInt(chats.size());
