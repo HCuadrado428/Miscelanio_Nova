@@ -1,9 +1,9 @@
 package com.miscelanea.client.rave;
 
 import com.miscelanea.Miscelanea;
-import com.miscelanea.client.movil.ClipCliente;
-import com.miscelanea.client.movil.MovilCaptura;
-import com.miscelanea.client.movil.NotasVozCliente;
+import com.miscelanea.client.movil.viejo.ClipCliente;
+import com.miscelanea.client.movil.viejo.MovilCaptura;
+import com.miscelanea.client.movil.viejo.NotasVozCliente;
 import com.miscelanea.rave.PantallaVideoBlockEntity;
 import com.miscelanea.rave.RaveRed;
 import com.mojang.blaze3d.platform.NativeImage;

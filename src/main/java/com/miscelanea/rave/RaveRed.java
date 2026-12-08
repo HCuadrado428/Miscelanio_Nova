@@ -89,7 +89,7 @@ public final class RaveRed {
                 if (p == null || p.distanceToSqr(m.pos.getX() + 0.5, m.pos.getY() + 0.5, m.pos.getZ() + 0.5) > 32 * 32) return;
                 if (!(p.level().getBlockEntity(m.pos) instanceof PantallaVideoBlockEntity be)) return;
                 if (m.clip < 0) be.poner(null, -1);
-                else if (com.miscelanea.movil.Clips.clipDe(p.server, p.getUUID(), m.clip) != null) be.poner(p.getUUID(), m.clip);
+                else if (com.miscelanea.movil.viejo.Clips.clipDe(p.server, p.getUUID(), m.clip) != null) be.poner(p.getUUID(), m.clip);
             });
             c.setPacketHandled(true);
         }
@@ -111,7 +111,7 @@ public final class RaveRed {
             c.enqueueWork(() -> {
                 if (p == null || p.distanceToSqr(m.pos.getX() + 0.5, m.pos.getY() + 0.5, m.pos.getZ() + 0.5) > 160 * 160 || !p.level().hasChunkAt(m.pos)) return;
                 if (!(p.level().getBlockEntity(m.pos) instanceof PantallaVideoBlockEntity be) || be.dueno() == null) return;
-                byte[] d = com.miscelanea.movil.Clips.clipDe(p.server, be.dueno(), be.clip());
+                byte[] d = com.miscelanea.movil.viejo.Clips.clipDe(p.server, be.dueno(), be.clip());
                 CANAL.send(net.minecraftforge.network.PacketDistributor.PLAYER.with(() -> p), new Video(be.dueno(), be.clip(), d == null ? new byte[0] : d));
             });
             c.setPacketHandled(true);

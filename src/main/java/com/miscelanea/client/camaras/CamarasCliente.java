@@ -112,7 +112,7 @@ public final class CamarasCliente {
     @Nullable
     public static NativeImage captura(int canal) {
         SenalCamara s = SENALES.get(canal);
-        return s == null || s.salida == null || s.total == 0 ? null : com.miscelanea.client.movil.MovilCaptura.descargar(s.salida);
+        return s == null || s.salida == null || s.total == 0 ? null : com.miscelanea.client.movil.viejo.MovilCaptura.descargar(s.salida);
     }
 
     /** Para las pruebas: cuántas cámaras me manda el servidor y cuántas secciones del mundo se ven desde esa. */

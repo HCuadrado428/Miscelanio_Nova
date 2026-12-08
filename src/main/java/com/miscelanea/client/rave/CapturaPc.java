@@ -1,7 +1,7 @@
 package com.miscelanea.client.rave;
 
 import com.miscelanea.Miscelanea;
-import com.miscelanea.movil.MovilVoz;
+import com.miscelanea.movil.viejo.MovilVoz;
 import com.miscelanea.rave.MesaDjBlockEntity;
 import com.miscelanea.rave.RaveRed;
 import net.minecraft.client.Minecraft;
