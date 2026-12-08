@@ -180,3 +180,15 @@ estática, armas…) — **P12**.
 - **P12.** ¿Qué objetos de Miscelánea no se pueden coger con el creativo limitado de un rango?
 - **P13.** El banco y los datos nuevos van en archivos nuevos (`miscelanea_banco_nova.dat`…) y los viejos se quedan
   para siempre: ¿se borran a mano pasado un tiempo, o se dejan?
+
+## Respuestas del dueño (2026-12-08) y decisiones
+- **P4 OmegaChips: sí.** El banco nuevo cuenta en chips (1 chip = 1 moneda de cobre) cuando OmegaChips está y en esmeraldas si no, igual que `movil/Dinero`. El saldo viejo se importa en las mismas unidades, sin conversión.
+- **Se conservan en el móvil nuevo** (P2, P3, P5, P6): notas de voz en los chats y sonido en los vídeos; filtros de la cámara y flash que deslumbra; tono general y por contacto y modo silencio; enviar un objeto desde el banco.
+- **P9, P10, P11 Pociones:** miedo, sedante y estática se quedan **las de Miscelánea** tal cual. Las de Nova 3 con esos nombres **no** se traen. Del resto de las tandas 1 y 3 se trae todo, sustituyendo a las de Miscelánea con el mismo nombre.
+- **P8 Pehkui y CPM: los dos se usan en el servidor.**
+  - Gigante y enano usan la escala de Pehkui cuando está (API `compileOnly`, sin dependencia obligatoria) y los mixins propios de Nova 3 cuando no. Nunca las dos a la vez.
+  - Las caras de CPM se mantienen en la agenda y las llamadas.
+- **P1 (decisión mía):** se quitan los números de teléfono. La agenda es automática, como en Nova 3.
+- **P7 (decisión mía):** caras de CPM cuando el jugador tiene modelo; si no, la cabeza de su piel.
+- **P12 (decisión mía):** el creativo limitado de los rangos no deja ningún objeto de Miscelánea fuera por defecto. El op elige pestañas u objetos sueltos, como en Nova 3.
+- **P13 (decisión mía):** los archivos viejos del móvil se dejan en disco. Cuando todo funcione, se dice en el README cómo borrarlos a mano.
