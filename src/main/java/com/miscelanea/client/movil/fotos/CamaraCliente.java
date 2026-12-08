@@ -138,8 +138,15 @@ public final class CamaraCliente {
 
     /** Al empezar a grabar un vídeo con el flash: la linterna encendida mientras dura (la apaga {@link #flashVideo}(false)). */
     static void flashVideo(boolean empieza) {
+        // sin conexión (al salir del servidor) no se manda nada: allí la linterna se apaga sola al irse
+        if (Minecraft.getInstance().getConnection() == null) {
+            linternaDeVideo = false;
+            return;
+        }
         if (empieza && flashToca() && !com.miscelanea.client.movil.apps.VistaLinterna.encendida) {
             linternaDeVideo = true;
+            // el fogonazo del principio (el servidor ya sabe que es un vídeo) y luego la linterna mientras dure
+            MovilCliente.accion(Fotos.CAMARA.id(), "flash", null);
             MovilCliente.accion(com.miscelanea.movil.linterna.Linterna.APP.id(), "poner", b -> b.writeBoolean(true));
         } else if (!empieza && linternaDeVideo) {
             linternaDeVideo = false;

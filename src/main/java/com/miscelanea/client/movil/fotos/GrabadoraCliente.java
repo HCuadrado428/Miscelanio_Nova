@@ -172,6 +172,8 @@ public final class GrabadoraCliente {
         inicioNs = 0;
         ultimoHueco = -1;
         grabando = true;
+        // el servidor sabe que hay un vídeo en marcha (el flash del principio deslumbra solo así)
+        MovilCliente.accion(Fotos.CAMARA.id(), "grabando", b -> b.writeBoolean(true));
         CamaraCliente.flashVideo(true);
         Miscelanea.LOGGER.info("[Vídeo] Empieza la grabación: {}x{} (visor {}x{}), hasta {} s, {} KB por fotograma", w, h, vw, vh, maxMs / 1000, presupuesto / 1024);
         return true;
@@ -264,6 +266,7 @@ public final class GrabadoraCliente {
         boolean sonido = conMicro;
         conMicro = false;
         CamaraCliente.flashVideo(false);
+        MovilCliente.accion(Fotos.CAMARA.id(), "grabando", b -> b.writeBoolean(false));
         recoger(true);
         // ya está todo leído: la tarjeta gráfica no tiene que guardar nada más
         liberar();
@@ -360,6 +363,8 @@ public final class GrabadoraCliente {
     static void cancelar() {
         if (conMicro) com.miscelanea.client.movil.voz.MicroCliente.tirar();
         conMicro = false;
+        // la linterna que hacía de flash del vídeo no se queda encendida
+        CamaraCliente.flashVideo(false);
         grabando = false;
         guardando = false;
         generacion++;

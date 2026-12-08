@@ -96,6 +96,8 @@ public final class Fotos {
     public static final String TIPO = "foto";
     /** Motivos de rechazo propios (además de los de {@link Subidas}). */
     public static final String LLENO = "lleno", DISCO = "disco", OCUPADO = "ocupado";
+    /** Por qué no se ha podido importar una foto que no es por los topes (no vale, o no se ha podido escribir). */
+    public static final String NO_VALE_IMPORTAR = "no_vale";
 
     // las opciones de la configuración
     public static final String POR_JUGADOR = "movil.fotos.por_jugador", MAX_KB = "movil.fotos.max_kb",
@@ -305,6 +307,8 @@ public final class Fotos {
 
     /** Ha llegado una foto entera de la cámara: se valida, se limpia, se guarda en su archivo y se apunta en el índice. */
     static void recibir(ServerPlayer j, byte[] datos, Consumer<String> fin) {
+        // ha llegado la foto: si su flash la esperaba, sale el fogonazo (un flash sin foto no deslumbra)
+        Flash.alLlegarFoto(j);
         MinecraftServer s = j.server;
         UUID dueno = j.getUUID();
         DatosFotos d = DatosFotos.de(s);
@@ -402,9 +406,18 @@ public final class Fotos {
      */
     public static void importar(MinecraftServer s, UUID dueno, byte[] jpeg, long cuando, boolean conTopeDelJugador,
                                 Consumer<DatosFotos.Foto> fin) {
+        importar(s, dueno, jpeg, cuando, conTopeDelJugador, (f, motivo) -> fin.accept(f));
+    }
+
+    /**
+     * Lo mismo, diciendo por qué no se ha guardado: {@link #LLENO} si no cabía (los topes), {@link #NO_VALE_IMPORTAR} si
+     * no valía o no se ha podido escribir (con la foto, null).
+     */
+    public static void importar(MinecraftServer s, UUID dueno, byte[] jpeg, long cuando, boolean conTopeDelJugador,
+                                java.util.function.BiConsumer<DatosFotos.Foto, String> fin) {
         DatosFotos d = DatosFotos.de(s);
         if (conTopeDelJugador ? cabe(d, dueno, jpeg.length) != null : d.totalBytes() + jpeg.length > maxTotal()) {
-            fin.accept(null);
+            fin.accept(null, LLENO);
             return;
         }
         String id = nuevoId(s, d);
@@ -417,7 +430,7 @@ public final class Fotos {
             }
             Limpia l = limpia;
             if (l == null) {
-                alHilo(s, () -> fin.accept(null));
+                alHilo(s, () -> fin.accept(null, NO_VALE_IMPORTAR));
                 return;
             }
             disco.execute(() -> {
@@ -437,11 +450,11 @@ public final class Fotos {
                     boolean cabe = conTopeDelJugador ? cabe(d2, dueno, l.foto().length) == null : d2.totalBytes() + l.foto().length <= maxTotal();
                     if (!bien || !cabe || d2.foto(id) != null) {
                         if (bien) borrarArchivos(s, id);
-                        fin.accept(null);
+                        fin.accept(null, bien && !cabe ? LLENO : NO_VALE_IMPORTAR);
                         return;
                     }
                     MINIS.put(id, l.mini());
-                    fin.accept(d2.nueva(id, dueno, cuando, l.foto().length, l.ancho(), l.alto()));
+                    fin.accept(d2.nueva(id, dueno, cuando, l.foto().length, l.ancho(), l.alto()), null);
                 });
             });
         });
