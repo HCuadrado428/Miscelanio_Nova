@@ -391,6 +391,8 @@ final class PasosFotos {
             // la foto de Ana queda arriba, fuera de la vista (debajo van las notas): su miniatura se pide como al verla
             FotosCliente.imagen(fotoDeAna, FotosCliente.Forma.MINI);
         });
+        // ya bajada, la primera vez que se pide se descomprime aparte: se pide antes de mirarla
+        sin("chat_mini", 10, () -> FotosCliente.imagen(fotoDeAna, FotosCliente.Forma.MINI));
         sin("chat_comprobar", 2, () -> {
             comprobar("al mandar el vídeo no se abre el chat", movil().vista() instanceof VistaChat);
             var conv = ChatsCliente.conversacion(chatAna);
