@@ -1,6 +1,6 @@
 package com.miscelanea.laboratorio;
 
-import com.miscelanea.pociones.PocionesRegistro;
+import com.miscelanea.pociones.Pociones;
 import com.miscelanea.voz.VozRegistro;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -21,8 +21,8 @@ public final class Sueros {
     public static final int SEGUNDOS = 60;
 
     /** Efecto de cada tipo, por orden: la clave de texto es {@code laboratorio.miscelanea.suero.<n>}. */
-    private static final List<Supplier<MobEffect>> EFECTOS = List.of(PocionesRegistro.GIGANTE, PocionesRegistro.ENANO, PocionesRegistro.ECOLOCALIZACION,
-            PocionesRegistro.ESPEJISMO, PocionesRegistro.NIEBLA_VIVIENTE, VozRegistro.HELIO, VozRegistro.TARTAMUDEO, VozRegistro.VENTILADOR, VozRegistro.BORRACHERA,
+    private static final List<Supplier<MobEffect>> EFECTOS = List.of(Pociones.GIGANTE::efecto, Pociones.ENANO::efecto, Pociones.ECOLOCALIZACION::efecto,
+            Pociones.ESPEJISMO::efecto, Pociones.NIEBLA_VIVIENTE::efecto, VozRegistro.HELIO, VozRegistro.TARTAMUDEO, VozRegistro.VENTILADOR, VozRegistro.BORRACHERA,
             com.miscelanea.glitch.GlitchRegistro.EFECTO, com.miscelanea.estatica.EstaticaRegistro.EFECTO);
 
     public static MobEffect efecto(int tipo) {

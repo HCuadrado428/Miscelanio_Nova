@@ -1,8 +1,7 @@
 package com.miscelanea.mixin;
 
-import com.miscelanea.client.pociones.Estados;
 import com.miscelanea.client.pociones.TamanoCliente;
-import com.miscelanea.client.tortura.efectos.FantasmaCliente;
+import com.miscelanea.client.pociones.VistaPociones;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
@@ -16,12 +15,12 @@ import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
 /**
- * Fantasma escondido (ver {@link FantasmaCliente}): el despachador dibuja la sombra, las llamas y la caja (F3+B) FUERA
- * del dibujo de la entidad, así que cancelar el evento de dibujo no basta. Se le hace creer que la entidad es
- * invisible y que no arde. require = 0: si cambia el método, solo se vería la sombra.
+ * Fantasma y camaleón (ver {@link VistaPociones}): el despachador dibuja la sombra, las llamas y la caja (F3+B) FUERA
+ * del dibujo de la entidad, así que cancelar el evento de dibujo no basta. Al que no se ve se le hace creer que es
+ * invisible (sin sombra) y, si se le ve poco, que no arde (las llamas delatarían dónde está); la sombra, tan visible
+ * como la criatura. require = 0: si cambia el método, solo se vería la sombra.
  * <p>
- * Además, el tamaño de la sombra redonda: a escala en los gigantes y enanos (la que se ve, ya suavizada) y ninguna en
- * quien es sombra (lleva su propia aura oscura en el suelo).
+ * Además, el tamaño de la sombra redonda: a escala en los gigantes y enanos (modo propio; con Pehkui lo hace Pehkui).
  */
 @Mixin(EntityRenderDispatcher.class)
 public abstract class EntityRenderDispatcherMixin {
@@ -29,25 +28,29 @@ public abstract class EntityRenderDispatcherMixin {
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;isInvisible()Z"), require = 0)
     private boolean miscelanea$fantasmaSombra(Entity e) {
         // un fantasma escondido no tiene sombra; cuando asoma, la normal
-        return e.isInvisible() || FantasmaCliente.oculto(e);
+        return e.isInvisible() || VistaPociones.alfa(e, net.minecraft.client.Minecraft.getInstance().getFrameTime()) <= 0.01F;
     }
 
     @Redirect(method = "render(Lnet/minecraft/world/entity/Entity;DDDFFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;displayFireAnimation()Z"), require = 0)
     private boolean miscelanea$fantasmaFuego(Entity e) {
-        return e.displayFireAnimation() && !FantasmaCliente.oculto(e);
+        return e.displayFireAnimation() && VistaPociones.alfa(e, net.minecraft.client.Minecraft.getInstance().getFrameTime()) >= VistaPociones.CON_CAPAS;
     }
 
     @ModifyArg(method = "render(Lnet/minecraft/world/entity/Entity;DDDFFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/entity/EntityRenderDispatcher;renderShadow(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;Lnet/minecraft/world/entity/Entity;FFLnet/minecraft/world/level/LevelReader;F)V"),
             index = 6, require = 0)
     private float miscelanea$tamanoSombra(PoseStack ps, MultiBufferSource buf, Entity e, float fuerza, float pt, LevelReader nivel, float radio) {
-        try {
-            float s = TamanoCliente.escalaVista(e, pt);
-            return s == 1F ? radio : Math.min(radio * s, 32F);
-        } catch (RuntimeException ex) {
-            return radio;
-        }
+        float s = TamanoCliente.escala(e);
+        return s == 1F ? radio : Math.min(radio * s, 32F);
+    }
+
+    /** Fantasma y camaleón: la sombra, tan visible como la criatura. */
+    @ModifyArg(method = "render(Lnet/minecraft/world/entity/Entity;DDDFFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/entity/EntityRenderDispatcher;renderShadow(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;Lnet/minecraft/world/entity/Entity;FFLnet/minecraft/world/level/LevelReader;F)V"),
+            index = 3, require = 0)
+    private float miscelanea$fuerzaSombra(PoseStack ps, MultiBufferSource buf, Entity e, float fuerza, float pt, LevelReader nivel, float radio) {
+        return fuerza * VistaPociones.alfa(e, pt);
     }
 
     /** Videoclip de la gramola: solo se ve a los que bailan en ella (ver VideoclipCliente). */

@@ -60,7 +60,7 @@ public class PocionControlesEntity extends ThrowableItemProjectile {
                 if (d >= RADIO * RADIO && v != directo) continue;
                 double k = v == directo ? 1.0 : 1.0 - Math.sqrt(d) / RADIO;
                 int t = (int) Math.max(100, total * k);
-                v.addEffect(new MobEffectInstance(BromasRegistro.CONTROLES.get(), t, 0, false, false, true), getOwner());
+                v.addEffect(new MobEffectInstance(com.miscelanea.pociones.Pociones.CONTROLES_CAMBIADOS.efecto(), t, 0, false, false, true), getOwner());
                 v.displayClientMessage(Component.translatable("msg.miscelanea.broma.controles.victima").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD), true);
                 n++;
             }

@@ -1,6 +1,6 @@
 package com.miscelanea.laboratorio;
 
-import com.miscelanea.pociones.PocionesRegistro;
+import com.miscelanea.pociones.Pociones;
 import com.miscelanea.tortura.Lazo;
 import com.miscelanea.tortura.aparatos.Aparatos;
 import net.minecraft.ChatFormatting;
@@ -218,7 +218,7 @@ public class LaberintoBlockEntity extends BlockEntity {
         com.miscelanea.tortura.Grilletes.cadena(v, null);   // si no, la cadena tiraba de él hacia el científico
         BlockPos s = posSalida();
         v.teleportTo(s.getX() + 0.5, s.getY(), s.getZ() + 0.5);
-        v.addEffect(new MobEffectInstance(PocionesRegistro.ENANO.get(), DURACION + 200, 0, false, false, true));
+        v.addEffect(new MobEffectInstance(Pociones.ENANO.efecto(), DURACION + 200, 0, false, false, true));
         sujeto = v.getUUID();
         captor = cientifico.getUUID();
         activo = true;
@@ -279,7 +279,7 @@ public class LaberintoBlockEntity extends BlockEntity {
                 cientifico.displayClientMessage(Component.translatable("laboratorio.miscelanea.muestra_obtenida", Component.translatable("item.miscelanea.muestra_miedo")), true);
         }
         if (v != null) {
-            v.removeEffect(PocionesRegistro.ENANO.get());
+            v.removeEffect(Pociones.ENANO.efecto());
             if ("llego".equals(resultado) && v instanceof Player pl) {
                 ItemStack queso = new ItemStack(LabRegistro.QUESO.get());
                 if (!pl.getInventory().add(queso)) pl.drop(queso, false);

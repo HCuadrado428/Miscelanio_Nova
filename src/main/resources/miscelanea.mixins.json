@@ -11,7 +11,15 @@
     "PillagerArmadoMixin",
     "ChunkMapAccessor",
     "ChunkMapMixin",
-    "TrackedEntityMixin"
+    "TrackedEntityMixin",
+    "EntidadOjosInvoker",
+    "EntidadPocionesMixin",
+    "EntidadVivaPocionesMixin",
+    "JugadorPocionesMixin",
+    "BloqueReboteMixin",
+    "ConexionPocionesMixin",
+    "InventarioPocionesMixin",
+    "ObjetoSueltoMixin"
   ],
   "client": [
     "CameraMixin",
@@ -35,7 +43,15 @@
     "GameRendererAccessor",
     "LevelRendererAccessor",
     "ClientChunkCacheMixin",
-    "ViewAreaMixin"
+    "ViewAreaMixin",
+    "TamanoDibujoMixin",
+    "CamaraTamanoMixin",
+    "PlanoCercanoMixin",
+    "EspejismoPielMixin",
+    "TermicaMixin",
+    "TermicaColorMixin",
+    "PantallaPocionesMixin",
+    "PostChainCargaMixin"
   ],
   "injectors": {
     "defaultRequire": 1

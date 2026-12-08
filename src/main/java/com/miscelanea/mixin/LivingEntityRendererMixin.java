@@ -1,6 +1,6 @@
 package com.miscelanea.mixin;
 
-import com.miscelanea.client.tortura.efectos.FantasmaCliente;
+import com.miscelanea.client.pociones.VistaPociones;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -20,9 +20,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * Justo antes de dibujar el modelo (después de TODAS las animaciones, también las propias de cada mob): pose de brazos
  * atados de los mobs humanoides con grilletes y su forcejeo en la ejecución de la trampa de oso. require = 0: si otra versión cambia el método, solo se pierde la pose.
  * <p>
- * Fantasma (ver {@link FantasmaCliente}): cuando asoma por el rabillo del ojo se dibuja translúcido y pálido (tipo de
- * dibujo translúcido, color azulado con la opacidad del fundido) y sin capas (armadura, objetos, flechas clavadas...).
- * También con require = 0: si falla, el fantasma asoma opaco y con todo puesto.
+ * Fantasma y camaleón (ver {@link VistaPociones}): si a una criatura se la ve menos de lo normal, se dibuja translúcida
+ * (tipo de dibujo translúcido, con la opacidad que toque) y, por debajo de {@link VistaPociones#CON_CAPAS}, sin capas
+ * (armadura, objetos, flechas clavadas...). Si no se la ve nada, ni se dibuja (lo corta VistaPociones). También con
+ * require = 0: si falla, se ve opaco y con todo puesto.
  */
 @Mixin(LivingEntityRenderer.class)
 public abstract class LivingEntityRendererMixin {
@@ -39,7 +40,7 @@ public abstract class LivingEntityRendererMixin {
         com.miscelanea.client.tortura.castigo.PoseCastigo.posar(((LivingEntityRenderer<?, ?>) (Object) this).getModel(), e, pt);
     }
 
-    /** Al empezar a dibujar cada entidad: se guarda cuál es, para los @ModifyArg del color del fantasma. */
+    /** Al empezar a dibujar cada entidad: se guarda cuál es, para los @ModifyArg de la opacidad. */
     @Inject(method = "render(Lnet/minecraft/world/entity/LivingEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
             at = @At("HEAD"), require = 0)
     private void miscelanea$empieza(LivingEntity e, float yaw, float pt, PoseStack ps, MultiBufferSource buf, int luz, CallbackInfo ci) {
@@ -47,14 +48,14 @@ public abstract class LivingEntityRendererMixin {
         miscelanea$pt = pt;
     }
 
-    /** Fantasma: tipo de dibujo translúcido (si el normal era nulo, sigue sin dibujarse: invisibilidad de vanilla). */
+    /** Fantasma y camaleón: tipo de dibujo translúcido (si el normal era nulo, sigue sin dibujarse: invisibilidad de vanilla). */
     @Redirect(method = "render(Lnet/minecraft/world/entity/LivingEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/entity/LivingEntityRenderer;getRenderType(Lnet/minecraft/world/entity/LivingEntity;ZZZ)Lnet/minecraft/client/renderer/RenderType;"),
             require = 0)
     @SuppressWarnings({"unchecked", "rawtypes"})
     private RenderType miscelanea$fantasmaTipo(LivingEntityRenderer r, LivingEntity e, boolean cuerpoVisible, boolean translucido, boolean brilla) {
         RenderType normal = getRenderType(e, cuerpoVisible, translucido, brilla);
-        if (normal == null || !FantasmaCliente.dibujoFantasma(e)) return normal;
+        if (normal == null || VistaPociones.alfa(e, miscelanea$pt) >= 1.0F) return normal;
         return RenderType.entityTranslucent(r.getTextureLocation(e));
     }
 
@@ -62,40 +63,24 @@ public abstract class LivingEntityRendererMixin {
     private static LivingEntity miscelanea$actual;
     private static float miscelanea$pt;
 
-    /* Fantasma: color pálido azulado y la opacidad del fundido (argumentos 4..7 = r, g, b, a de renderToBuffer).
+    /* Fantasma y camaleón: la opacidad (argumento 7 = a de renderToBuffer).
      * Con @ModifyArg y no @ModifyArgs: en Forge @ModifyArgs genera una clase sintética que el cargador no encuentra. */
-    @ModifyArg(method = "render(Lnet/minecraft/world/entity/LivingEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/model/EntityModel;renderToBuffer(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;IIFFFF)V"), index = 4, require = 0)
-    private float miscelanea$fantasmaRojo(float v) {
-        return miscelanea$actual != null && FantasmaCliente.dibujoFantasma(miscelanea$actual) ? 0.82F : v;
-    }
-
-    @ModifyArg(method = "render(Lnet/minecraft/world/entity/LivingEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/model/EntityModel;renderToBuffer(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;IIFFFF)V"), index = 5, require = 0)
-    private float miscelanea$fantasmaVerde(float v) {
-        return miscelanea$actual != null && FantasmaCliente.dibujoFantasma(miscelanea$actual) ? 0.92F : v;
-    }
-
-    @ModifyArg(method = "render(Lnet/minecraft/world/entity/LivingEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/model/EntityModel;renderToBuffer(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;IIFFFF)V"), index = 6, require = 0)
-    private float miscelanea$fantasmaAzul(float v) {
-        return miscelanea$actual != null && FantasmaCliente.dibujoFantasma(miscelanea$actual) ? 1.0F : v;
-    }
-
     @ModifyArg(method = "render(Lnet/minecraft/world/entity/LivingEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/model/EntityModel;renderToBuffer(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;IIFFFF)V"), index = 7, require = 0)
     private float miscelanea$fantasmaAlfa(float v) {
-        return miscelanea$actual != null && FantasmaCliente.dibujoFantasma(miscelanea$actual) ? Math.min(FantasmaCliente.alfa(miscelanea$actual, miscelanea$pt), v) : v;
+        if (miscelanea$actual == null) return v;
+        float a = VistaPociones.alfa(miscelanea$actual, miscelanea$pt);
+        return a < 1.0F ? Math.min(a, v) : v;
     }
 
-    /** Fantasma: sin capas (armadura, objetos en la mano, flechas, capa, élitros, collar...). */
+    /** Fantasma y camaleón poco visibles: sin capas (armadura, objetos en la mano, flechas, capa, élitros, collar...). */
     @Redirect(method = "render(Lnet/minecraft/world/entity/LivingEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/entity/layers/RenderLayer;render(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/world/entity/Entity;FFFFFF)V"),
             require = 0)
     @SuppressWarnings({"unchecked", "rawtypes"})
     private void miscelanea$fantasmaCapas(RenderLayer capa, PoseStack ps, MultiBufferSource buf, int luz, Entity e, float limb, float limbAmount,
                                           float pt, float edad, float cabezaYaw, float cabezaPitch) {
-        if (FantasmaCliente.dibujoFantasma(e)) return;
+        if (VistaPociones.alfa(e, pt) < VistaPociones.CON_CAPAS) return;
         capa.render(ps, buf, luz, e, limb, limbAmount, pt, edad, cabezaYaw, cabezaPitch);
     }
 }

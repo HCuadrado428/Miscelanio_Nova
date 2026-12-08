@@ -203,7 +203,7 @@ public class TanqueBlockEntity extends AparatoBlockEntity implements ConsolaLab 
             v.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 80, 0, false, false, false));
             if (nivel >= 1) {
                 v.addEffect(new MobEffectInstance(EfectosRegistro.MIEDO.get(), 60, nivel - 1, false, false, true));
-                v.addEffect(new MobEffectInstance(EfectosRegistro.FANTASMA.get(), 60, 0, false, false, true));
+                v.addEffect(new MobEffectInstance(com.miscelanea.pociones.Pociones.FANTASMA.efecto(), 60, 0, false, false, true));
             }
         }
         // ruidos que no están (solo los oye el sujeto)
