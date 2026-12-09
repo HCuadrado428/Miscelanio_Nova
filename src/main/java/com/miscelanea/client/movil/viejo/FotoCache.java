@@ -14,11 +14,9 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.Set;
 
-/** Texturas de las fotos que se han pedido al servidor (como mucho {@link #MAX}; se sueltan las menos usadas) y la del vídeo del otro. */
+/** Las texturas del vídeo de los demás de una videollamada del móvil de antes (las fotos ya son de {@code client.movil.fotos}). */
 public final class FotoCache {
     private FotoCache() {}
-
-    private static final int MAX = 48;
 
     public static final class Tex {
         final DynamicTexture t;
@@ -35,68 +33,6 @@ public final class FotoCache {
         public void soltar() {
             Minecraft.getInstance().getTextureManager().release(rl);
         }
-    }
-
-    private static final LinkedHashMap<String, Tex> MAPA = new LinkedHashMap<>(64, 0.75F, true);
-    /** Pedidas y cuándo (si el servidor no contesta en unos segundos se vuelven a pedir: antes se quedaban "cargando"). */
-    private static final Map<String, Long> PEDIDAS = new java.util.HashMap<>();
-    /** Las que el servidor dijo que no existen y cuándo (se vuelve a probar pasado un rato, por si acaban de subirse). */
-    private static final Map<String, Long> FALTAN = new java.util.HashMap<>();
-    private static final long ESPERA = 6000, REINTENTO = 15000;
-    private static int pedidasAhora;
-
-    private static String clave(int tipo, int id) {
-        return tipo + ":" + id;
-    }
-
-    /** La textura si ya está; si no, la pide (pocas a la vez) y devuelve null. */
-    public static Tex get(int tipo, int id) {
-        String k = clave(tipo, id);
-        Tex t = MAPA.get(k);
-        if (t != null) return t;
-        long ahora = net.minecraft.Util.getMillis();
-        // las que llevan mucho sin respuesta dejan sitio
-        if (!PEDIDAS.isEmpty()) {
-            PEDIDAS.values().removeIf(c -> ahora - c > ESPERA);
-            pedidasAhora = PEDIDAS.size();
-        }
-        Long f = FALTAN.get(k);
-        if (f != null && ahora - f < REINTENTO) return null;
-        if (PEDIDAS.containsKey(k) || pedidasAhora >= 6) return null;
-        FALTAN.remove(k);
-        PEDIDAS.put(k, ahora);
-        pedidasAhora++;
-        MovilRed.alServidor(MovilRed.C_FOTO_PEDIR, b -> {
-            b.writeByte(tipo);
-            b.writeVarInt(id);
-        });
-        return null;
-    }
-
-    public static boolean falta(int tipo, int id) {
-        return FALTAN.containsKey(clave(tipo, id));
-    }
-
-    public static void recibir(int tipo, int id, byte[] datos) {
-        String k = clave(tipo, id);
-        if (PEDIDAS.remove(k) != null) pedidasAhora = Math.max(0, pedidasAhora - 1);
-        NativeImage img = MovilCaptura.decodificar(datos);
-        if (img == null) {
-            FALTAN.put(k, net.minecraft.Util.getMillis());
-            return;
-        }
-        Tex viejo = MAPA.put(k, new Tex(img, tipo + "_" + id));
-        if (viejo != null) viejo.soltar();
-        while (MAPA.size() > MAX) {
-            Iterator<Map.Entry<String, Tex>> it = MAPA.entrySet().iterator();
-            it.next().getValue().soltar();
-            it.remove();
-        }
-    }
-
-    public static void olvidar(int tipo, int id) {
-        Tex t = MAPA.remove(clave(tipo, id));
-        if (t != null) t.soltar();
     }
 
     // ------------------------------------------------------------------ vídeo de los demás de la llamada
@@ -149,11 +85,6 @@ public final class FotoCache {
     }
 
     public static void limpiar() {
-        for (Tex t : MAPA.values()) t.soltar();
-        MAPA.clear();
-        PEDIDAS.clear();
-        FALTAN.clear();
-        pedidasAhora = 0;
         quitarVideos();
     }
 

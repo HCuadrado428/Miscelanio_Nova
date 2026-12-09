@@ -1,5 +1,6 @@
 package com.miscelanea.movil.viejo;
 
+import com.miscelanea.movil.voz.MovilVoz;
 import com.miscelanea.movil.MovilConfig;
 import com.miscelanea.movil.MovilItem;
 import com.miscelanea.movil.MovilRegistro;
@@ -502,7 +503,7 @@ public final class Llamadas {
         Llamada l = ACTUAL.get(u);
         if (l == null || !l.activa() || !l.dentro.contains(u) || !MovilConfig.video()) return;
         if (img.length > 0) {
-            if (img.length > MovilConfig.videoMaxBytes() || !Fotos.valida(img, MovilConfig.videoMaxBytes())) return;
+            if (img.length > MovilConfig.videoMaxBytes() || !imagenValida(img, MovilConfig.videoMaxBytes())) return;
             long ms = System.currentTimeMillis(), min = (long) (1000.0 / MovilConfig.videoFps() * 0.7);
             if (ms - l.ultVideo.getOrDefault(u, 0L) < min) return;
             l.ultVideo.put(u, ms);
@@ -515,5 +516,13 @@ public final class Llamadas {
                 b.writeByteArray(img);
             });
         }
+    }
+
+    /** ¿Parece una imagen JPEG o PNG de tamaño aceptable? (Una imagen del vídeo de una videollamada.) */
+    static boolean imagenValida(byte[] b, int max) {
+        if (b == null || b.length < 64 || b.length > max) return false;
+        boolean jpg = (b[0] & 0xFF) == 0xFF && (b[1] & 0xFF) == 0xD8;
+        boolean png = (b[0] & 0xFF) == 0x89 && b[1] == 'P' && b[2] == 'N' && b[3] == 'G';
+        return jpg || png;
     }
 }

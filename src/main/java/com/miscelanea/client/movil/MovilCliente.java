@@ -89,6 +89,14 @@ public final class MovilCliente {
         AL_CERRAR.add(que);
     }
 
+    /** Lo que se hace al final de cada tic del cliente (lo usan las apps que llevan cosas en marcha). */
+    private static final List<java.util.function.Consumer<Minecraft>> CADA_TIC = new ArrayList<>();
+
+    /** Algo que se hace al final de cada tic del cliente, con o sin el móvil abierto. */
+    public static void cadaTic(java.util.function.Consumer<Minecraft> que) {
+        CADA_TIC.add(que);
+    }
+
     /** Algo que se hace al salir del servidor (vaciar lo que se sabía). */
     public static void alSalir(Runnable que) {
         AL_SALIR.add(que);
@@ -183,6 +191,7 @@ public final class MovilCliente {
     public static void tic(TickEvent.ClientTickEvent e) {
         if (e.phase != TickEvent.Phase.END) return;
         Minecraft mc = Minecraft.getInstance();
+        for (java.util.function.Consumer<Minecraft> que : CADA_TIC) que.accept(mc);
         while (TECLA.consumeClick()) {
             if (mc.player == null || mc.screen != null) continue;
             ItemStack movil = elMovil(mc.player);

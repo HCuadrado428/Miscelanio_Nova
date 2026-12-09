@@ -16,7 +16,7 @@ import java.util.function.Supplier;
 public final class RaveRed {
     private RaveRed() {}
 
-    private static final String PROTOCOLO = "2";
+    private static final String PROTOCOLO = "3";
     public static final SimpleChannel CANAL = NetworkRegistry.newSimpleChannel(new ResourceLocation(Miscelanea.MOD_ID, "rave"),
             () -> PROTOCOLO, PROTOCOLO::equals, PROTOCOLO::equals);
 
@@ -71,31 +71,79 @@ public final class RaveRed {
         }
     }
 
-    /** Pantalla de vídeo: poner un vídeo de mi galería (id; -1 = quitarlo) en la pantalla cuyo origen es pos. */
-    public record PonerVideo(BlockPos pos, int clip) {
+    /**
+     * Pantalla de vídeo: poner un vídeo de mi galería del móvil (su id; vacío = quitarlo) en la pantalla cuyo origen es
+     * pos. Solo vale un vídeo mío (de la galería nueva, {@code movil.fotos}): los vídeos cortos del móvil de antes ya no se
+     * pueden poner.
+     */
+    public record PonerVideo(BlockPos pos, String video) {
         void encode(FriendlyByteBuf b) {
             b.writeBlockPos(pos);
-            b.writeVarInt(clip);
+            b.writeUtf(video, com.miscelanea.movil.fotos.Fotos.LARGO_ID);
         }
 
         static PonerVideo decode(FriendlyByteBuf b) {
-            return new PonerVideo(b.readBlockPos(), b.readVarInt());
+            return new PonerVideo(b.readBlockPos(), b.readUtf(com.miscelanea.movil.fotos.Fotos.LARGO_ID));
         }
 
         static void handle(PonerVideo m, Supplier<NetworkEvent.Context> ctx) {
             NetworkEvent.Context c = ctx.get();
             ServerPlayer p = c.getSender();
             c.enqueueWork(() -> {
-                if (p == null || p.distanceToSqr(m.pos.getX() + 0.5, m.pos.getY() + 0.5, m.pos.getZ() + 0.5) > 32 * 32) return;
-                if (!(p.level().getBlockEntity(m.pos) instanceof PantallaVideoBlockEntity be)) return;
-                if (m.clip < 0) be.poner(null, -1);
-                else if (com.miscelanea.movil.viejo.Clips.clipDe(p.server, p.getUUID(), m.clip) != null) be.poner(p.getUUID(), m.clip);
+                if (p != null) ponerVideo(p, m.pos, m.video);
             });
             c.setPacketHandled(true);
         }
     }
 
-    /** El cliente pide los datos del vídeo que enseña la pantalla de pos. */
+    /**
+     * Ese jugador pone (o quita, con "") un vídeo en la pantalla de pos: tiene que estar cerca y el vídeo tiene que ser
+     * suyo, de su galería nueva. Las pruebas lo llaman directamente. @return si ha cambiado la pantalla
+     */
+    public static boolean ponerVideo(ServerPlayer p, BlockPos pos, String video) {
+        if (p.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) > 32 * 32 || !p.level().hasChunkAt(pos)) return false;
+        if (!(p.level().getBlockEntity(pos) instanceof PantallaVideoBlockEntity be)) return false;
+        if (video.isEmpty()) {
+            be.poner(null, "");
+            return true;
+        }
+        var f = com.miscelanea.movil.fotos.Fotos.idValido(video) ? com.miscelanea.movil.fotos.DatosFotos.de(p.server).foto(video) : null;
+        if (f == null || !f.video() || !f.dueno.equals(p.getUUID())) return false;
+        be.poner(p.getUUID(), f.id);
+        return true;
+    }
+
+    /** Hasta dónde se manda el vídeo de una pantalla (y se sigue mandando mientras baja). */
+    public static final double DISTANCIA_VIDEO = 160.0D;
+
+    /**
+     * Alguien de cerca pide el vídeo de la pantalla de pos. Mientras baja se vuelve a mirar que la pantalla siga con ese
+     * vídeo, que siga en la galería y que quien lo pide siga cerca y en ese mundo. Las pruebas lo llaman directamente.
+     */
+    public static void pedirVideo(ServerPlayer p, BlockPos pos) {
+        if (!cerca(p, p.level(), pos) || !p.level().hasChunkAt(pos)) return;
+        if (!(p.level().getBlockEntity(pos) instanceof PantallaVideoBlockEntity be) || be.dueno() == null || be.video().isEmpty()) return;
+        var f = com.miscelanea.movil.fotos.DatosFotos.de(p.server).foto(be.video());
+        if (f == null || !f.video() || !f.dueno.equals(be.dueno())) {
+            com.miscelanea.movil.red.MovilRed.enviar(p, com.miscelanea.movil.fotos.Fotos.APP.id(), "no_hay", b -> b.writeUtf(be.video(), com.miscelanea.movil.fotos.Fotos.LARGO_ID));
+            return;
+        }
+        BlockPos donde = pos.immutable();
+        net.minecraft.world.level.Level mundo = p.level();
+        com.miscelanea.movil.fotos.Videos.mandar(p, f, () -> cerca(p, mundo, donde) && mundo.getBlockEntity(donde) instanceof PantallaVideoBlockEntity b2
+                && f.id.equals(b2.video()) && com.miscelanea.movil.fotos.DatosFotos.de(p.server).foto(f.id) == f);
+    }
+
+    private static boolean cerca(ServerPlayer p, net.minecraft.world.level.Level mundo, BlockPos pos) {
+        return !p.hasDisconnected() && p.level() == mundo
+                && p.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= DISTANCIA_VIDEO * DISTANCIA_VIDEO;
+    }
+
+    /**
+     * El cliente pide el vídeo que enseña la pantalla de pos: si sigue ahí (y en la galería de su dueño), sale leído del
+     * disco a trozos por la red del móvil ({@code Videos.mandar}), como cuando se ve en un chat; lo ve cualquiera que esté
+     * cerca, lleve o no móvil.
+     */
     public record PedirVideo(BlockPos pos) {
         void encode(FriendlyByteBuf b) {
             b.writeBlockPos(pos);
@@ -109,31 +157,8 @@ public final class RaveRed {
             NetworkEvent.Context c = ctx.get();
             ServerPlayer p = c.getSender();
             c.enqueueWork(() -> {
-                if (p == null || p.distanceToSqr(m.pos.getX() + 0.5, m.pos.getY() + 0.5, m.pos.getZ() + 0.5) > 160 * 160 || !p.level().hasChunkAt(m.pos)) return;
-                if (!(p.level().getBlockEntity(m.pos) instanceof PantallaVideoBlockEntity be) || be.dueno() == null) return;
-                byte[] d = com.miscelanea.movil.viejo.Clips.clipDe(p.server, be.dueno(), be.clip());
-                CANAL.send(net.minecraftforge.network.PacketDistributor.PLAYER.with(() -> p), new Video(be.dueno(), be.clip(), d == null ? new byte[0] : d));
+                if (p != null) pedirVideo(p, m.pos);
             });
-            c.setPacketHandled(true);
-        }
-    }
-
-    /** Servidor → cliente: los datos de un vídeo (de quién, cuál y el archivo; vacío si ya no existe). */
-    public record Video(java.util.UUID dueno, int clip, byte[] datos) {
-        void encode(FriendlyByteBuf b) {
-            b.writeUUID(dueno);
-            b.writeVarInt(clip);
-            b.writeByteArray(datos);
-        }
-
-        static Video decode(FriendlyByteBuf b) {
-            return new Video(b.readUUID(), b.readVarInt(), b.readByteArray(1_000_000));
-        }
-
-        static void handle(Video m, Supplier<NetworkEvent.Context> ctx) {
-            NetworkEvent.Context c = ctx.get();
-            c.enqueueWork(() -> net.minecraftforge.fml.DistExecutor.unsafeRunWhenOn(net.minecraftforge.api.distmarker.Dist.CLIENT, () -> () ->
-                    com.miscelanea.client.rave.VideosPantalla.recibir(m.dueno, m.clip, m.datos)));
             c.setPacketHandled(true);
         }
     }
@@ -206,7 +231,6 @@ public final class RaveRed {
         CANAL.messageBuilder(PedirVideo.class, 3, NetworkDirection.PLAY_TO_SERVER).encoder(PedirVideo::encode).decoder(PedirVideo::decode).consumerMainThread(PedirVideo::handle).add();
         CANAL.messageBuilder(Luces.class, 5, NetworkDirection.PLAY_TO_SERVER).encoder(Luces::encode).decoder(Luces::decode).consumerMainThread(Luces::handle).add();
         CANAL.messageBuilder(Puesto.class, 6, NetworkDirection.PLAY_TO_CLIENT).encoder(Puesto::encode).decoder(Puesto::decode).consumerMainThread(Puesto::handle).add();
-        CANAL.messageBuilder(Video.class, 4, NetworkDirection.PLAY_TO_CLIENT).encoder(Video::encode).decoder(Video::decode).consumerMainThread(Video::handle).add();
         CANAL.messageBuilder(QuitarAccesorio.class, 7, NetworkDirection.PLAY_TO_SERVER).encoder(QuitarAccesorio::encode).decoder(QuitarAccesorio::decode)
                 .consumerMainThread(QuitarAccesorio::handle).add();
     }

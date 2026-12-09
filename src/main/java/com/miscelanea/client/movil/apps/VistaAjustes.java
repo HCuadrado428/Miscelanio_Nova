@@ -18,16 +18,17 @@ import net.minecraftforge.fml.ModList;
 
 /**
  * La app Ajustes: el fondo de pantalla, el tono de llamada y el modo silencio (el tono de cada contacto se pone en su
- * ficha de la agenda). Todo lo guarda el servidor.
+ * ficha de la agenda), que guarda el servidor; y si los vídeos llevan el sonido del micro, que es de este ordenador
+ * ({@link com.miscelanea.client.movil.OpcionesMovil}).
  */
 public class VistaAjustes extends Vista {
 
-    private static final int MINI_W = 26, MINI_H = 45, MINI_Y = ARRIBA + 20, TONO_Y = MINI_Y + MINI_H + 12, SILENCIO_Y = TONO_Y + 22;
+    private static final int MINI_W = 26, MINI_H = 45, MINI_Y = ARRIBA + 20, TONO_Y = MINI_Y + MINI_H + 12, SILENCIO_Y = TONO_Y + 22, VIDEO_Y = SILENCIO_Y + 22;
     private static final String VERSION = ModList.get().getModContainerById(Miscelanea.MOD_ID)
             .map(m -> m.getModInfo().getVersion().toString()).orElse("?");
 
-    /** El glifo del altavoz. */
-    private static final int G_ALTAVOZ = 41;
+    /** El glifo del altavoz y el del micro. */
+    private static final int G_ALTAVOZ = 41, G_MICRO = 27;
 
     private SoundInstance muestra;
 
@@ -74,9 +75,15 @@ public class VistaAjustes extends Vista {
         boolean silencio = datos().getBoolean(Ajustes.SILENCIO);
         fila(g, SILENCIO_Y, Ui.dentro(mx, my, 6, SILENCIO_Y, W - 12, 18), G_ALTAVOZ, I18n.get("movil.miscelanea.ajustes.silencio"), W - 60, Ui.TEXTO);
         Ui.interruptor(g, W - 34, SILENCIO_Y + 3, silencio);
+        // los vídeos con el sonido del micro (es de este ordenador, no del servidor)
+        boolean conSonido = com.miscelanea.client.movil.OpcionesMovil.videoConSonido();
+        fila(g, VIDEO_Y, Ui.dentro(mx, my, 6, VIDEO_Y, W - 12, 18), G_MICRO, I18n.get("movil.miscelanea.ajustes.video_sonido"), W - 60, Ui.TEXTO);
+        Ui.interruptor(g, W - 34, VIDEO_Y + 3, conSonido);
         Ui.miniCentrado(g, Ui.cortarMini(I18n.get(silencio ? "movil.miscelanea.ajustes.silencio_si" : "movil.miscelanea.ajustes.silencio_no"), W - 12),
-                W / 2, SILENCIO_Y + 23, Ui.TEXTO2);
-        Ui.miniCentrado(g, Ui.cortarMini(I18n.get("movil.miscelanea.ajustes.tono_contacto"), W - 12), W / 2, SILENCIO_Y + 33, Ui.TEXTO2);
+                W / 2, VIDEO_Y + 23, Ui.TEXTO2);
+        Ui.miniCentrado(g, Ui.cortarMini(I18n.get("movil.miscelanea.ajustes.tono_contacto"), W - 12), W / 2, VIDEO_Y + 33, Ui.TEXTO2);
+        Ui.miniCentrado(g, Ui.cortarMini(I18n.get(conSonido ? "movil.miscelanea.ajustes.video_sonido_si" : "movil.miscelanea.ajustes.video_sonido_no"), W - 12),
+                W / 2, VIDEO_Y + 43, Ui.TEXTO2);
 
         Ui.miniCentrado(g, "MISCELANEA · " + VERSION, W / 2, H - ABAJO - 12, 0xFF59636D);
     }
@@ -103,6 +110,11 @@ public class VistaAjustes extends Vista {
             Ui.clic();
             boolean quiero = !datos().getBoolean(Ajustes.SILENCIO);
             MovilCliente.accion(Ajustes.APP.id(), "silencio", b -> b.writeBoolean(quiero));
+            return true;
+        }
+        if (Ui.dentro(mx, my, 6, VIDEO_Y, W - 12, 18)) {
+            Ui.clic();
+            com.miscelanea.client.movil.OpcionesMovil.ponerVideoConSonido(!com.miscelanea.client.movil.OpcionesMovil.videoConSonido());
             return true;
         }
         return false;
