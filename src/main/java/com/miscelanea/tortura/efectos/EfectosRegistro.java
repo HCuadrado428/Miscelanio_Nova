@@ -28,8 +28,8 @@ import java.util.List;
  * Registro de los "efectos" de la sala de juegos: el collar explosivo de Dead Money (con su detonador y los alicates
  * para desactivarlo) y la toxina del miedo del Espantapájaros (granada de gas, dardo y el efecto "miedo"). Va aparte de
  * los demás registros para no pisar otras ramas: basta con llamar a {@link #registrar(IEventBus)} desde el constructor
- * del mod. También el efecto "fantasma" y sus pociones (sin receta: solo en el creativo). Todo es solo de creativo
- * (sin recetas).
+ * del mod. Todo es solo de creativo (sin recetas). El fantasma, que también estaba aquí, es ahora el de
+ * {@code pociones.Pociones}.
  */
 public final class EfectosRegistro {
     private EfectosRegistro() {}
@@ -51,23 +51,7 @@ public final class EfectosRegistro {
 
     // ---- efectos
     public static final RegistryObject<MobEffect> MIEDO = EFFECTS.register("miedo", MiedoEffect::new);
-    public static final RegistryObject<MobEffect> FANTASMA = EFFECTS.register("fantasma", FantasmaEffect::new);
-
-    // ---- pociones de fantasma (3:00 / 8:00). Sin receta de alquimia: solo en el creativo. Las variantes arrojadiza,
-    // persistente y la flecha salen solas en las pestañas de vanilla (recorren el registro de pociones).
-    public static final RegistryObject<Potion> POCION_FANTASMA = POTIONS.register("fantasma",
-            () -> new Potion("fantasma", new MobEffectInstance(FANTASMA.get(), 3600)));
-    public static final RegistryObject<Potion> POCION_FANTASMA_LARGA = POTIONS.register("fantasma_largo",
-            () -> new Potion("fantasma", new MobEffectInstance(FANTASMA.get(), 9600)));
-
-    /** Las botellas de fantasma (normal, arrojadiza y persistente, cortas y largas) para la pestaña de combate. */
-    public static List<ItemStack> pocionesFantasma() {
-        List<ItemStack> l = new ArrayList<>();
-        for (Potion p : new Potion[]{POCION_FANTASMA.get(), POCION_FANTASMA_LARGA.get()})
-            for (Item i : new Item[]{Items.POTION, Items.SPLASH_POTION, Items.LINGERING_POTION})
-                l.add(PotionUtils.setPotion(new ItemStack(i), p));
-        return l;
-    }
+    // (el fantasma y sus pociones son ahora las de com.miscelanea.pociones.Pociones, con los mismos ids)
 
     // ---- entidades
     public static final RegistryObject<EntityType<GranadaMiedoEntity>> GRANADA_LANZADA = ENTITIES.register("granada_miedo",

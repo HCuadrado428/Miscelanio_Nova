@@ -161,7 +161,7 @@ public final class PruebasComando {
             l.setBlock(ch, Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, fr.getOpposite()), 3);
             if (l.getBlockEntity(ch) instanceof Container cont) {
                 int j = 0;
-                for (var b : com.miscelanea.movil.Dinero.monedas()) cont.setItem(j++, new ItemStack(b.item(), 64));
+                for (var b : com.miscelanea.banco.Dinero.monedas()) cont.setItem(j++, new ItemStack(b.item(), 64));
                 cont.setItem(j, new ItemStack(Items.EMERALD, 64));
             }
         } finally {

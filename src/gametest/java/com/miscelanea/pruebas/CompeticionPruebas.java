@@ -766,6 +766,90 @@ public class CompeticionPruebas {
         h.succeed();
     }
 
+    /**
+     * La junta con el banco nuevo del móvil ({@code Enchufes}): con el banco de verdad, el dinero de premio lo pone solo
+     * un op, con su tope diario, llega a la cuenta de quien gana y queda en el registro del banco con quien lanzó el evento.
+     */
+    @GameTest(template = Pruebas.VACIA)
+    public static void dineroAlBancoDeVerdad(GameTestHelper h) {
+        ServerPlayer op = jugador(h, "op_banco_real", 0, 0), ayudante = jugador(h, "ayudante_banco_real", 0, 1), ana = jugador(h, "ana_banco_real", 1, 1),
+                beto = jugador(h, "beto_banco_real", 2, 1), cris = jugador(h, "cris_banco_real", 1, 2);
+        MinecraftServer s = h.getLevel().getServer();
+        Premio.Banco real = Premio.banco;
+        comprobar(real != null, "el banco nuevo no está enchufado a los premios");
+        DatosAdmin datos = DatosAdmin.de(s);
+        Rango r = datos.crear("Ayudante banco real");
+        comprobar(r != null && datos.editar(r.id(), "Ayudante banco real", "AB", 12, List.of(Panel.EVENTOS)) && datos.asignar(ayudante.getUUID(), r.id()),
+                "no se crea el rango");
+        Consumer<String> registroBanco = com.miscelanea.banco.Banco.registro;
+        List<String> apuntes = new ArrayList<>();
+        try {
+            montar(h, Set.of(op), List.of(op, ayudante, ana, beto, cris), m -> {
+                Premio.banco = real;
+                com.miscelanea.banco.Banco.registro = apuntes::add;
+                ConfigDePrueba.fijar("eventos.busqueda.espera", "0");
+                ConfigDePrueba.fijar("eventos.competir.max_dinero_dia", "150");
+                Premio.hoy = () -> 9191L;
+                BlockPos uno = cofre(h, op, 3, 3);
+                cofre(h, op, 6, 6);
+                comprobar(!despachar(ayudante, "lanzar", lanzar(Busqueda.ID, 5, false, new P("", 0, 10))) && !Busqueda.EVENTO.enMarcha()
+                        && "evento.miscelanea.competir.premio_solo_op".equals(m.motivo(ayudante)), "un rango da dinero de premio: " + m.motivo(ayudante));
+                long antes = com.miscelanea.banco.Banco.saldo(s, ana.getUUID());
+                comprobar(despachar(op, "lanzar", lanzar(Busqueda.ID, 5, false, new P("", 0, 100))), "el op no puede lanzar con dinero: " + m.motivo(op));
+                tics(s, Busqueda.EVENTO, Competicion.CUENTA + 1);
+                mover(ana, Vec3.atBottomCenterOf(uno).add(1.2D, 0.0D, 0.0D));
+                Busqueda.EVENTO.tic(s);
+                comprobar(Busqueda.ENCONTRADO.equals(Busqueda.EVENTO.abrir(ana, uno)), "Ana no encuentra el cofre");
+                comprobar(com.miscelanea.banco.Banco.saldo(s, ana.getUUID()) == antes + 100,
+                        "el premio no llega al banco: " + com.miscelanea.banco.Banco.saldo(s, ana.getUUID()) + " (antes " + antes + ")");
+                comprobar(apuntes.stream().anyMatch(a -> a.contains("+100") && a.contains("Lo ha hecho")
+                        && a.contains(op.getGameProfile().getName())), "el banco no apunta quién da el premio: " + apuntes);
+                comprobar(Busqueda.EVENTO.parar(op), "no se para");
+                comprobar(!despachar(op, "lanzar", lanzar(Busqueda.ID, 5, false, new P("", 0, 60)))
+                        && "evento.miscelanea.competir.premio_dia".equals(m.motivo(op)), "el tope del día no cuenta lo pagado por el banco: " + m.motivo(op));
+                com.miscelanea.banco.Banco.mover(s, ana.getUUID(), -100, "deshacer la prueba");
+            });
+        } finally {
+            com.miscelanea.banco.Banco.registro = registroBanco;
+            datos.borrar(r.id());
+        }
+        h.succeed();
+    }
+
+    /**
+     * La junta con las pociones: crecer con la de gigante bajo un techo bajo te lleva al sitio libre de al lado, y eso
+     * no es un teletransporte: no deja fuera de la carrera.
+     */
+    @GameTest(template = Pruebas.VACIA)
+    public static void crecerNoEsTeletransporte(GameTestHelper h) {
+        ServerPlayer op = jugador(h, "op_crece", 0, 0), ana = jugador(h, "ana_crece", 1, 1), beto = jugador(h, "beto_crece", 1, 1),
+                cris = jugador(h, "cris_crece", 1, 1);
+        MinecraftServer s = h.getLevel().getServer();
+        // a la altura de la cabeza: crecido no cabe ni de pie, ni agachado, ni a gatas
+        BlockPos techo = new BlockPos(4, 3, 4);
+        montar(h, Set.of(op), List.of(op, ana, beto, cris), m -> {
+            try {
+                recorrido(h, op);
+                comprobar(despachar(op, "lanzar", lanzar(Carrera.ID, 5, false)), "no se lanza: " + m.motivo(op));
+                tics(s, Carrera.EVENTO, Competicion.CUENTA + 1);
+                h.setBlock(techo, net.minecraft.world.level.block.Blocks.STONE);
+                mover(ana, en(h, 4, 4));
+                Vec3 antes = ana.position();
+                ana.addEffect(new net.minecraft.world.effect.MobEffectInstance(com.miscelanea.pociones.Pociones.GIGANTE.efecto(), 400, 0));
+                com.miscelanea.pociones.TicPociones.tic(ana);
+                comprobar(!ana.position().equals(antes), "al crecer bajo el techo no se le lleva a un sitio libre (¿no crece?): " + ana.getBbHeight());
+                comprobar(Carrera.EVENTO.activo(ana.getUUID()), "crecer con la poción de gigante deja fuera de la carrera: " + Carrera.EVENTO.fuera(ana.getUUID()));
+                Carrera.EVENTO.tic(s);
+                comprobar(Carrera.EVENTO.activo(ana.getUUID()), "tras el tic queda fuera: " + Carrera.EVENTO.fuera(ana.getUUID()));
+            } finally {
+                ana.removeAllEffects();
+                com.miscelanea.pociones.TicPociones.tic(ana);
+                h.getLevel().removeBlock(h.absolutePos(techo), false);
+            }
+        });
+        h.succeed();
+    }
+
     /** Con menos participantes que el mínimo se juega sin premios; y quien gana justo al acabar ve su puesto en el título final. */
     @GameTest(template = Pruebas.VACIA)
     public static void pocosSinPremios(GameTestHelper h) {

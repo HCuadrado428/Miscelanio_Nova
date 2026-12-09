@@ -18,7 +18,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
  */
 @Mod.EventBusSubscriber(modid = Miscelanea.MOD_ID, bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class EfectosRed {
-    private static final String PROTOCOLO = "1";
+    private static final String PROTOCOLO = "2";
 
     public static final SimpleChannel CANAL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(Miscelanea.MOD_ID, "efectos"),
@@ -34,8 +34,6 @@ public final class EfectosRed {
                     .encoder(CollarPacket::encode).decoder(CollarPacket::new).consumerMainThread(CollarPacket::handle).add();
             CANAL.messageBuilder(SustoPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                     .encoder(SustoPacket::encode).decoder(SustoPacket::new).consumerMainThread(SustoPacket::handle).add();
-            CANAL.messageBuilder(FantasmaPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
-                    .encoder(FantasmaPacket::encode).decoder(FantasmaPacket::new).consumerMainThread(FantasmaPacket::handle).add();
         });
     }
 

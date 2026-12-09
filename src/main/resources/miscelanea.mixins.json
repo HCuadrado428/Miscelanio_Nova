@@ -13,6 +13,8 @@
     "ChunkMapAccessor",
     "ChunkMapMixin",
     "TrackedEntityMixin",
+    "ListaJugadoresInvoker",
+    "ServidorConfigViejaMixin",
     "ComandoListaMixin",
     "ConexionJugadorMixin",
     "ConsultaMixin",
@@ -25,7 +27,16 @@
     "PerlaMixin",
     "ServidorMixin",
     "TeletransporteAzarMixin",
-    "TeletransporteMixin"
+    "TeletransporteMixin",
+    "EntidadOjosInvoker",
+    "EntidadPocionesMixin",
+    "EntidadVivaPocionesMixin",
+    "JugadorPocionesMixin",
+    "BloqueReboteMixin",
+    "ConexionPocionesMixin",
+    "ObjetoSueltoMixin",
+    "CongelarMixin",
+    "CongelarMovimientoMixin"
   ],
   "client": [
     "CameraMixin",
@@ -57,7 +68,18 @@
     "SugerenciasMixin",
     "mapas.MapaEntidadMixin",
     "mapas.MapaMundoClienteMixin",
-    "mapas.MapaMundoMixin"
+    "mapas.MapaMundoMixin",
+    "TamanoDibujoMixin",
+    "CamaraTamanoMixin",
+    "PlanoCercanoMixin",
+    "EspejismoPielMixin",
+    "TermicaMixin",
+    "TermicaColorMixin",
+    "PantallaPocionesMixin",
+    "PostChainCargaMixin",
+    "EspejismoPuntuacionMixin",
+    "PoseSelfieMixin",
+    "BarrasJefeAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

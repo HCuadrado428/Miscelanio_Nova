@@ -46,14 +46,14 @@ public class SueroItem extends Item {
 
     @Override
     public ItemStack finishUsingItem(ItemStack s, Level l, LivingEntity e) {
-        if (!l.isClientSide) Sueros.aplicar(e, Sueros.tipo(s));
+        if (!l.isClientSide) Sueros.aplicar(e, Sueros.tipo(s), e);
         return vaciar(s, e);
     }
 
     @Override
     public InteractionResult interactLivingEntity(ItemStack s, Player p, LivingEntity v, InteractionHand h) {
         if (!p.level().isClientSide) {
-            Sueros.aplicar(v, Sueros.tipo(s));
+            Sueros.aplicar(v, Sueros.tipo(s), p);
             // el tubo vacío va al inventario, no a la mano: con el último suero, Minecraft vacía la mano después de esto y se
             // llevaba el tubo por delante
             if (!p.getAbilities().instabuild) {

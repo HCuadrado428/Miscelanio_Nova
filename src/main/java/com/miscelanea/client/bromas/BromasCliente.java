@@ -85,21 +85,7 @@ public final class BromasCliente {
         vuelta = Mth.clamp(vuelta + (boca ? 0.1F : -0.1F), 0F, 1F);
     }
 
-    // ------------------------------------------------------------------ controles cambiados
-    @SubscribeEvent(priority = EventPriority.LOW)
-    public static void movimiento(MovementInputUpdateEvent e) {
-        Minecraft mc = Minecraft.getInstance();
-        if (e.getEntity() != mc.player || !mc.player.hasEffect(BromasRegistro.CONTROLES.get())) return;
-        Input in = e.getInput();
-        boolean b = in.up;
-        in.up = in.down;
-        in.down = b;
-        b = in.left;
-        in.left = in.right;
-        in.right = b;
-        in.forwardImpulse = -in.forwardImpulse;
-        in.leftImpulse = -in.leftImpulse;
-    }
+    // (los controles cambiados, en client.pociones.ControlesCliente)
 
     // ------------------------------------------------------------------ pantalla del revés
     @SubscribeEvent(priority = EventPriority.LOW)

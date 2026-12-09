@@ -79,21 +79,26 @@ Un smartphone de verdad dentro del juego. Se abre con **clic derecho** o con su 
 
 | App | Qué hace |
 |---|---|
-| **Chats** | Mensajes privados y de grupo, con fotos y notas de voz (mantén pulsado el micro) |
-| **Teléfono** | Llamadas y videollamadas con Simple Voice Chat, a cualquier distancia. Llamadas de grupo (hasta 4, con el teléfono de la cabecera del chat de grupo), llamada en espera (coges la nueva y la otra espera; tocas la tarjeta para cambiar), número oculto (tecla #31# del teclado o en Ajustes: te ven como «Desconocido»), botón de mudo, manos libres (se guarda el móvil y la llamada sigue mientras te mueves y juegas, con una tarjeta arriba a la derecha; en videollamada se manda lo que ves; clic derecho con el móvil o su tecla te devuelve a la llamada) y un tono distinto para cada contacto (en su ficha). En las de grupo se marca en verde quién habla |
-| **Agenda** | Contactos con número propio y si están conectados |
-| **Cámara y galería** | Fotos y selfies en vertical o en horizontal (botón del móvil tumbado o tecla R: el móvil gira en la pantalla). Zoom con la rueda (hasta x4), temporizador de 3 o 10 s, filtros (blanco y negro, sepia, antigua, viva, visión nocturna, 8 bits, Game Boy y térmica), flash de verdad (ilumina el sitio y deslumbra a quien esté delante mirándote; también automático) y vídeos cortos de hasta 10 s con sonido (si hay Simple Voice Chat) que se ven en la galería y se pueden mandar por chat. Las fotos apaisadas se ven giradas a pantalla completa. Todo se guarda en el servidor |
-| **Minegram** | La red social del servidor: publicaciones con pie de foto, me gusta (doble clic), comentarios, seguidores, perfiles y notificaciones |
-| **Ubicación** | Compartir dónde estás en tiempo real durante 15, 30 o 60 minutos |
-| **Mapa y GPS** | Mapa de lo explorado, puntos guardados, amigos que comparten ubicación y una flecha de navegación en el HUD |
+| **Chats** | Mensajes entre dos y de grupo (hasta 16 personas por grupo; quien lo crea añade y quita gente, cualquiera se sale; si sale quien lo creó, el grupo pasa al que más tiempo lleva en él; quien entra en un grupo ve los mensajes de antes). Los mensajes llegan aunque el otro esté desconectado y los ve al volver; si alguien no lleva el móvil encima, su chat se pone en gris hasta que lo recupera. Con el móvil guardado, un mensaje nuevo sale en un aviso arriba de la pantalla |
+| **Teléfono** | Llamadas y videollamadas con Simple Voice Chat, a cualquier distancia. Llamadas de grupo (hasta 4), llamada en espera (coges la nueva y la otra espera; tocas la tarjeta para cambiar), número oculto (tecla #31# del teclado), botón de mudo y manos libres (se guarda el móvil y la llamada sigue mientras te mueves y juegas, con una tarjeta arriba a la derecha; en videollamada se manda lo que ves; clic derecho con el móvil o su tecla te devuelve a la llamada). En las de grupo se marca en verde quién habla. También se llama desde la ficha de un contacto de la agenda o desde la cabecera de su chat |
+| **Agenda** | Salen solos los jugadores que llevan un móvil encima (o lo llevaban al salir del servidor), primero los conectados. Tocando a alguien se abre su ficha: escribirle, llamarle, videollamada, un Bizum, compartirle tu ubicación, su Minegram y **su tono de llamada** |
+| **Cámara y galería** | Fotos con zoom (rueda, hasta x4), filtros (blanco y negro, sepia, antigua, viva, visión nocturna, 8 bits, Game Boy, térmica…) y flash (tecla F: apagado, encendido o automático; ilumina el sitio y deslumbra a quien esté delante mirándote). Selfie con la mano o con el **palo selfie** (R y P). Vídeos de hasta 15 s (V), con sonido si hay Simple Voice Chat. En la galería se ven, se borran y se mandan a un chat. Todo se guarda en el servidor |
+| **Minegram** | La red social del servidor: publicar fotos y vídeos con pie, me gusta, comentarios, seguidores, perfiles, buscar gente y avisos |
+| **Mapa y GPS** | Mapa de lo explorado (en el Nether, solo la cueva en la que estás), puntos guardados, compartir tu ubicación 15, 30 o 60 minutos y una flecha de GPS arriba en la pantalla |
+| **Cámaras** | Las cámaras de vigilancia de tu dimensión, desde donde estés |
 | **Banco** | Saldo, Bizum, enviar objetos e historial (ver abajo) |
-| **Reloj** | Hora y alarma |
-| **Linterna** | Ilumina de verdad con luces invisibles que se quitan solas |
-| **Ajustes** | Tono de llamada (seis, entre ellos el Gran Vals y una bocina de payaso), ocultar tu número y otras opciones |
+| **Reloj** | Hora del juego y una alarma, que hace sonar el servidor (la oyen también los de al lado; en modo silencio solo vibra) |
+| **Linterna** | Ilumina de verdad con luces invisibles que se quitan solas, y los demás ven el haz. Sigue encendida mientras lleves el móvil encima |
+| **Ayuda** | Pedir ayuda a los admins o reportar a alguien (300 letras, con una foto o un vídeo tuyo si quieres; tu posición va sola). En «Mis reportes», el estado y la respuesta. Sin móvil: `/ayuda <texto>` |
+| **Ajustes** | Fondo de pantalla, tono de llamada (seis, entre ellos el Gran Vals y una bocina de payaso) y modo silencio. El tono de cada contacto se pone en su ficha de la agenda |
 
-El móvil no tiene batería: funciona siempre. Los nombres salen como los ve el juego (si usas Fake Name, con el nombre falso) y, con Customizable Player Models, las caras de los jugadores que tengas cerca son la cabeza de su modelo. En la pantalla de inicio hay una tarjeta con la hora, el día, la luna y el tiempo que hace. Durante una llamada puedes salir a otras apps; la pastilla verde de arriba te devuelve a la llamada. Si cierras el móvil con una llamada en marcha, al volver a abrirlo se abre directamente en la llamada.
+El móvil no tiene batería: funciona siempre. Los nombres salen como los ve el juego (si usas Fake Name, con el nombre falso). Las caras de la agenda y los chats son la cabeza de la piel de cada uno o, con Customizable Player Models, la de su modelo (cada juego la sube sola al servidor de vez en cuando, y los demás la ven aunque esté lejos o desconectado). En la pantalla de inicio hay una tarjeta con la hora, el día, la luna y el tiempo que hace. Durante una llamada puedes salir a otras apps; la pastilla verde de arriba te devuelve a la llamada. Si cierras el móvil con una llamada en marcha, al volver a abrirlo se abre directamente en la llamada.
 
-Los mensajes, fotos y publicaciones se guardan en el servidor. El mapa explorado se guarda en el cliente, en `config/miscelanea_movil_mapa/`.
+Los mensajes, ajustes, fotos y publicaciones se guardan en el servidor (los del móvil nuevo en `data/miscelanea_movil_nova.dat` y `data/miscelanea_chats_nova.dat`). El mapa explorado se guarda en el cliente, en la carpeta `miscelanea_movil_mapa_nova/` del juego. Cada app se puede apagar en la configuración del servidor (`movil.<app>.activa`).
+
+**Del móvil de antes** se traen solos, una vez, el fondo, el tono (el general y los de cada contacto), el modo silencio y la alarma de cada uno. Los chats viejos no se traen (siguen en `data/miscelanea_movil.dat`, sin tocar). Las **fotos de la galería de antes** se traen solas, una vez, a la galería nueva (las viejas no se borran) y los marcos ya colgados siguen enseñando su foto; los clips de vídeo de antes no se traen. A los chats se mandan fotos, vídeos y **notas de voz** (con Simple Voice Chat).
+
+**Palo selfie:** pepita de hierro, dos palos y un hilo (pepita arriba, palos en columna, hilo al lado del de abajo). Con él encima, la cámara del selfie se aleja para salir de cuerpo entero.
 
 ---
 
@@ -111,14 +116,18 @@ El banco guarda el dinero de cada jugador en el servidor.
   | Diamante | 729 | 2916 |
 
 - **Sin OmegaChips**, el dinero son esmeraldas (1) y bloques de esmeralda (9).
+- Una moneda o un bloque con nombre de yunque, o encantado, no cuenta como dinero.
 
 **Dónde se mueve el dinero**
 
-- **Cajero automático** (bloque): ingresa y retira **sin límite**. Tiene teclado, un botón por moneda para sumar su valor, "Ingresar todo" y "Retirar todo", y muestra el saldo desglosado en monedas. Al retirar te da el mínimo de monedas posible, y si pagas de más te devuelve el cambio.
-- **Desde el móvil**, lejos de un cajero, solo se puede mover un poco: por defecto 81 por operación y 729 al día. Se cambia en la configuración.
-- **Bizum**: transferencias a cualquier contacto, con concepto y notificación. También funciona aunque el otro no esté conectado.
-- **Enviar objetos**: pasa un objeto de tu inventario a otro jugador conectado.
-- **Fichas de recreativa**: se compran en el cajero con el saldo (por defecto 9 cada una) y sirven para las recreativas y la feria.
+- **Cajero automático** (bloque): el único sitio donde el dinero pasa del inventario al saldo y al revés. Teclado, "Ingresar todo" y "Retirar todo". Al ingresar coge primero lo que más vale y te devuelve el cambio; al retirar te da el mínimo de monedas posible y, si no te cabe todo, solo lo que cabe (nada va al suelo). En **creativo** no funciona. Hay que estar delante (a 5 bloques como mucho).
+- **Bizum** (app Banco o ficha de un contacto): transferencias a cualquiera de tu agenda, con concepto y aviso, aunque no esté conectado. Por defecto, como mucho 100.000 por Bizum y 500.000 al día (se cambia en la configuración: `banco.bizum.*`).
+- **Enviar objetos** (el botón de la caja, al lado del Bizum): pasa un objeto de tu inventario a otro jugador conectado que lleve móvil. Si no le cabe, no se envía nada. En creativo no se puede.
+- **Fichas de recreativa**: se compran en el cajero con el saldo (por defecto 9 cada una: `banco.cajero.precio_ficha`), tecleando cuántas (de 1 a 64), y sirven para las recreativas y la feria.
+
+Cada movimiento queda en el historial de la app (los 200 últimos, por páginas) y en el registro del servidor (`[Banco] ...`). El banco va en su propio archivo (`data/miscelanea_banco_nova.dat`), que se escribe en cuanto cambia algo; si un día no se puede leer, los cajeros y el Bizum se cierran hasta reiniciar (en vez de empezar con todo a cero) y a los admins se les avisa al entrar.
+
+**El saldo del banco de antes** (`data/miscelanea_banco.dat`) se pasa solo al nuevo la primera vez que arranca el servidor con esta versión, en las mismas unidades (chips o esmeraldas). Sale como «Traspaso» («Del banco anterior») en el historial; el historial viejo no se trae. El archivo viejo no se toca ni se borra; al lado queda la marca `miscelanea_banco.dat.importado` (no la borres: sin ella se volvería a sumar). Volver a una versión anterior del mod duplica los saldos.
 
 Receta del cajero: lingotes de hierro, panel de cristal, redstone y un lingote de oro. Cada movimiento queda en el historial de la app y en el registro del servidor (`[Banco] ...`).
 
@@ -266,12 +275,14 @@ La **poción de estática** (solo de creativo) te convierte en un ser de ruido d
 
 ## Pociones y efectos
 
-Casi todos los efectos tienen poción normal, arrojadiza, persistente y flecha. El **caldero de mezclas** combina varios efectos en un frasco.
+Casi todos los efectos tienen poción normal, arrojadiza, persistente y flecha (y muchas, larga y fuerte). El **caldero de mezclas** combina varios efectos en un frasco. Las marcadas *(admins)* no tienen receta: solo de creativo o con `/miscelanea pocion dar`.
 
-- **Relaciones:** Cupido (atrae a los afectados entre sí) y Enemigo (se hacen daño al acercarse).
-- **Cuerpo:** Gigante, Enano, Helio, Ventilador y Borrachera.
-- **Mente:** Miedo, Espejismo, Tartamudeo y Sed de sangre. El Miedo también llega con la granada de gas (deja una nube de humo verde) y con el dardo, y trae los sustos del Espantapájaros, con su saco de arpillera por cabeza, que también se puede llevar puesto.
-- **Sigilo:** Fantasma *(creativo: eres invisible y solo apareces de golpe, tal cual, por el rabillo del ojo de los demás)*, Ecolocalización (con Simple Voice Chat, los jugadores solo se ven mientras hablan, y tu voz también hace ondas) y Niebla viviente.
+- **Cuerpo:** Gigante (×2, fuerte ×3, nivel III ×4; +25 % de velocidad; pisotón al caer de altura; llega más lejos) y Enano (×½, fuerte ×⅓, nivel III ×¼; +35 % de velocidad; cabe por huecos de un bloque). Nunca te dejan atascado: si no cabes, te llevan a un sitio libre o esperan; dentro de un aparato no cambias de tamaño. Con **Pehkui** instalado, el tamaño va por Pehkui (se elige al arrancar el servidor). También Helio, Ventilador y Borrachera.
+- **Relaciones:** Cupido (los afectados se atraen; agachado te resistes) y Enemigo (se hacen daño al acercarse). Entre jugadores, solo con PvP y con tope.
+- **Movimiento:** Rebote, Luna (poca gravedad), Pies de hielo y Burbuja (flotas; un golpe la revienta sin daño).
+- **Mente:** Miedo, Espejismo *(admins: te ven como otro jugador, con su nombre y su puntuación)*, Tartamudeo, Sed de sangre *(admins: pantalla roja, 50 de daño a puño limpio, con tope contra jugadores)* y Mareo. El Miedo también llega con la granada de gas (deja una nube de humo verde) y con el dardo, y trae los sustos del Espantapájaros, con su saco de arpillera por cabeza, que también se puede llevar puesto.
+- **Sigilo:** Fantasma *(admins: solo te ven de reojo, azulado)*, Camaleón *(admins: quieto, casi invisible)*, Huellas, Ecolocalización (todo negro y ves en ondas lo que suena; agáchate para dar una palmada; con Simple Voice Chat, quien habla también hace ondas) y Niebla viviente (Silent Hill: niebla gris, ceniza, grano y sirena; se contagia a los jugadores a 12 bloques si hay PvP; los monstruos no te ven de lejos). Imán: atrae lo suelto cercano que ves, nunca lo de otro jugador.
+- **Pantalla:** Sepia (la fuerte, en blanco y negro), Ciego al color y Visión térmica *(admins: ves a los seres vivos a través de las paredes)*. Con shaders de Oculus se apagan.
 - **Rol** *(creativo)*:
   - Esencia y Veneno de Dream. El veneno mata al instante, con su propia animación.
   - Anillo de medianoche: mantén clic derecho para ir a The Midnight.
@@ -279,24 +290,34 @@ Casi todos los efectos tienen poción normal, arrojadiza, persistente y flecha. 
   - Muestra de glitch.
   - Estática (ver la sección anterior).
 
+Los efectos molestos que te echa otro jugador solo te afectan con el PvP del servidor encendido. Cada poción tiene su interruptor en la configuración del servidor (`pociones.<nombre>.activa`).
+
 ---
 
-**Se pueden hacer en el soporte para pociones** (sobre una poción rara; la redstone las alarga; la pólvora y el aliento de dragón, como siempre):
+**Se pueden hacer en el soporte para pociones** (sobre una poción rara; la redstone las alarga, el polvo de piedra luminosa las potencia si tienen fuerte; la pólvora y el aliento de dragón, como siempre):
 
 | Ingrediente | Poción |
 | --- | --- |
-| Seta roja | Gigante |
-| Seta marrón (o Gigante + ojo de araña fermentado) | Enano |
+| Seta roja | Gigante (fuerte) |
+| Seta marrón (o Gigante + ojo de araña fermentado) | Enano (fuerte) |
 | Fragmento de eco | Ecolocalización |
 | Tinta de calamar | Niebla viviente |
-| Fragmento de amatista | Espejismo |
+| Pétalos rosas (Cupido) y Cupido + ojo de araña fermentado (Enemigo) | Cupido / Enemigo (fuertes) |
+| Bola de slime | Rebote |
+| Calcita | Luna |
+| Hielo compacto | Pies de hielo (fuerte) |
+| Pepino de mar | Burbuja |
+| Patata venenosa (y Mareo + ojo de araña fermentado: Controles cambiados) | Mareo (fuerte) |
+| Barro | Huellas |
+| Hierro en bruto | Imán (fuerte: más alcance) |
+| Tinte marrón | Sepia (fuerte: blanco y negro) |
+| Tinte gris claro | Ciego al color |
 | Pluma | Helio |
 | Bola de nieve | Ventilador |
 | Trigo | Borrachera |
 | Granos de cacao | Tartamudeo |
-| Pétalos rosas (Cupido) y Cupido + ojo de araña fermentado (Enemigo) | Cupido / Enemigo |
 
-Sed de sangre y Fantasma siguen siendo solo de creativo.
+Espejismo, Sed de sangre, Fantasma, Camaleón y Visión térmica son solo de admins (sin receta).
 
 ## Bromas
 
@@ -320,7 +341,7 @@ En la pestaña **Tortura**: estaciones donde un cautivo hace de sujeto de prueba
 - **Para medir y anotar:** *cuaderno de laboratorio* (lee las fichas), *pulsómetro* (pulso y miedo de quien tocas), *cronómetro* y *portapapeles* (pone "Sujeto N" a cada jugador).
 - **Estaciones** (solo creativo): *centrífuga* (silla en un brazo que gira, con QTE para aguantar), *cámara de temperatura* (cabina de cristal con termostato de -3 a +3), *tanque de privación sensorial* (oscuridad y ruidos que solo oye el sujeto) y *laberinto de la rata* (un laberinto que se construye solo; el sujeto, encogido, tiene que llegar al queso esquivando baldosas con descarga).
 - **Muestras:** al acabar un experimento, con un *tubo de ensayo* en el inventario, sale una muestra (de mareo, de frío, de calor o de miedo).
-- **Mezclas:** en la *mesa de mezclas* dos ingredientes (muestras, queso o sueros) dan un *suero sin etiquetar* con uno de nueve efectos, siempre el mismo para cada pareja. El *analizador* lo identifica y lo apunta en el cuaderno.
+- **Mezclas:** en la *mesa de mezclas* dos ingredientes (muestras, queso o sueros) dan un *suero sin etiquetar* con uno de nueve efectos, siempre el mismo para cada pareja. El *analizador* lo identifica y lo apunta en el cuaderno. Ninguno es de los «solo admins» (el que daba espejismo da ahora mareo); inyectado a otro jugador, un suero molesto solo le afecta con PvP.
 - **Con receta en supervivencia:** el instrumental (cuaderno, pulsómetro, cronómetro, portapapeles, tubo de ensayo, escáner de anomalías), la ropa (gafas, bata y pantalón) y lo de decorar y equipar el laboratorio: cristal de observación, cartel de biopeligro, taquilla, microscopio, probetas, frigorífico de muestras, puerta de cuarentena y alarma. Las estaciones y las máquinas de sueros son de creativo.
 - **Destilador térmico:** convierte el suavis seco (de The Midnight, cocinado) en sedante clase M con fuego debajo; con una botella de cristal se saca la Poción de sedante.
 
@@ -383,6 +404,9 @@ de opciones del juego; las secciones están en la fila de botones de arriba.
 | **Vanish** | Un interruptor para ti (ver abajo) | Op, o un rango que la dé |
 | **Mundo** | Hora (amanecer, mediodía, atardecer, medianoche) y clima (despejado, lluvia, tormenta) | Op, o un rango que la dé |
 | **Eventos** | Piñata, aviso a todos, cuenta atrás, búsqueda del tesoro y carrera (ver abajo) | Op, o un rango que la dé |
+| **Moderar** | Buscar a un jugador; congelar, silenciar, ver su inventario y su cofre de ender, ir y traer, historial (quitar objetos: solo op) | Op, o un rango que la dé |
+| **Reportes** | Los reportes de la app Ayuda y de `/ayuda`: atender, ir allí, responder y cerrar, reabrir | Op, o un rango que la dé |
+| **Móvil** | Del móvil de un jugador: chats y notas de voz, banco (y ajustar el saldo), fotos y vídeos, Minegram, llamadas, quitarle el móvil, «Lecturas» | Solo op |
 
 - **Rangos:** son del mod (no hace falta LuckPerms). Hasta 32; un jugador tiene como mucho uno. La **etiqueta** del rango
   sale delante del nombre en el chat, en el tabulador y encima de la cabeza, sin tocar los equipos del marcador. Un rango
@@ -396,14 +420,19 @@ de opciones del juego; las secciones están en la fila de botones de arriba.
   los objetos de Miscelánea, acotado: el color del láser, de la Medigun o de los muebles, el dibujo de las chapas y el
   estado de las armas (munición hasta lo que cabe y de la que el rango puede coger, tiempos, calor, óxido, el arma del
   estuche de violín…). Un cofre con botín, un arma con atributos o una poción a medida, no. Las **pociones de admin**
-  (sed de sangre y fantasma, que no tienen receta) no se cogen nunca con límite, tampoco en flechas ni dentro de un cofre.
+  (espejismo, sed de sangre, fantasma, camaleón y visión térmica, que no tienen receta) no se cogen nunca con límite, en
+  ninguna forma (botella, arrojadiza, persistente, flecha, estofado) ni dentro de un cofre.
   Tampoco lo que guarda criaturas o efectos a medida (la mochila del Aspirafantasmas con capturas, las mezclas de Dream). En su pantalla del creativo solo ve lo que puede coger. Si un
   mod añade objetos a una pestaña marcada entera, hay que abrir el rango y guardar para que entren (el panel avisa).
 - **Vanish:** no sales en el tabulador, no se ve tu nombre encima, no se anuncia tu entrada ni tu salida, no cuentas en
   la lista de servidores, en `/list`, al completar nombres ni en la consulta del servidor (`enable-query`), y tus muertes
   y logros no salen en el chat (tampoco las de equipos). Si matas a alguien, a quien no puede verte le sale «alguien» en
   vez de tu nombre; tus récords del ranking y tus duelos no se anuncian, y si lanzas la búsqueda o la carrera la lanza
-  «el staff». En el móvil se te ve desconectado: no te pueden llamar ni mandar objetos. **Tu cuerpo se
+  «el staff». En el móvil sigues en la agenda de los demás, pero
+  desconectado (los op y quien tenga la sección te ven conectado): nadie te abre un chat nuevo, no te pueden llamar ni
+  mandar objetos, y coger o soltar el móvil no se nota. Tú sí puedes abrir chats, y los que ya tenías siguen funcionando.
+  Con las pociones, en vanish no cuentas para cupido, enemigo ni el pisotón, ni te disfrazas con el espejismo ni nadie se
+  disfraza de ti, y la visión térmica, las huellas y la niebla contagiada no te delatan. **Tu cuerpo se
   sigue viendo**: no es invisibilidad. Los op y quien tenga la sección te ven marcado con «(vanish)». Se guarda al salir.
   Tapa, no es un secreto total: lo que escribas en el chat se ve, `@a` te incluye y un cliente modificado puede saber que
   estás. Quien está en vanish tampoco sale en los **minimapas** de los demás (Xaero's, JourneyMap, VoxelMap, FTB Chunks):
@@ -414,19 +443,34 @@ de opciones del juego; las secciones están en la fila de botones de arriba.
 - **Búsqueda del tesoro y carrera:** en «Preparar», la búsqueda apunta **cofres del tesoro** (hasta 10) donde miras (no
   aparecen hasta el «¡Ya!» y se quitan al acabar) y la carrera marca la **salida**, hasta 8 **puntos de control** y la
   **meta** donde estás. En «Premios», para los tres primeros, un objeto de la lista de la configuración con tope de
-  cantidad (el **dinero** del banco llegará con el móvil nuevo: hasta entonces el panel no lo ofrece). Con menos de 3
+  cantidad y/o **dinero del banco del móvil** (solo si lo da un op; con tope por puesto y por día para cada op, y el banco
+  apunta en el registro quién lo ha dado). Con menos de 3
   participantes se juega sin premios. Juegan los conectados al lanzarla, menos quien la lanza, los que están en vanish,
   creativo o espectador y, en la búsqueda, los op y quien tiene la sección Eventos (saben dónde están los cofres). Queda
   fuera quien se teletransporta (comandos, perlas, fruta coral: lo avisa el propio juego; bajar de una tirolina o de una
   atracción, ponerse en la pista de baile o entrar en el laberinto del laboratorio no cuentan), se pone en creativo o entra en
   vanish; en la carrera, también quien cambia de dimensión o muere. El **cofre del tesoro no tiene objeto** y no se puede
   conseguir ni romper en supervivencia. Solo una de las dos a la vez, con 2 minutos de espera entre una y la siguiente.
-- **Dónde se guarda:** `data/miscelanea_rangos.dat` (rangos, quién tiene cuál y quién está en vanish) y
-  `data/miscelanea_competicion.dat` (cofres y recorrido preparados), dentro del mundo. Si el de rangos no se puede leer
+- **Moderar:** **congelar** (no se mueve ni hace nada: ni bloques, ni objetos, ni contenedores, ni nada del mod —armas,
+  ganchos, ocarina, poderes, juegos—; se le baja de las atracciones y tirolinas y no se puede subir a nada; la pista de
+  baile, el laberinto y los portales no le mueven; solo puede hablar por `/msg` o pedir `/ayuda`), **silenciar** 5 min,
+  30 min, 1 h, 1 día o hasta quitarlo (ni chat, ni `/msg` ni `/me`, ni chats del móvil, notas de voz, Minegram, carteles o
+  libros; no llama ni coge llamadas), ver el **inventario** y el **cofre de ender** de solo lectura, **ir** y **traer**, y
+  el **historial**. Nadie castiga a un op ni a sí mismo, y lo que puso un op solo lo quita un op.
+- **Móvil (solo op):** todo lo que se mira de otro (chats, notas de voz, fotos, vídeos, banco, llamadas) queda en
+  «Lecturas», también lo de los op, y el jugador no se entera. **Quitar el móvil** apaga linterna, selfie, ubicación,
+  subidas y grabaciones hasta que se devuelva.
+- **Reportes:** desde la app **Ayuda** del móvil (o con `/ayuda <texto>`) un jugador pide ayuda o reporta a alguien, con
+  una foto o un vídeo. A los admins que pueden verlo les llega un aviso en el chat que abre el panel en ese reporte. El
+  reportado nunca ve el suyo; uno contra un admin, solo los op.
+- **Dónde se guarda:** `data/miscelanea_rangos.dat` (rangos, quién tiene cuál y quién está en vanish),
+  `data/miscelanea_competicion.dat` (cofres y recorrido preparados), `data/miscelanea_moderacion.dat` (castigos y
+  registro) y `data/miscelanea_reportes.dat`, dentro del mundo. Si el de rangos no se puede leer
   al arrancar, queda una copia al lado, no se escribe encima hasta reiniciar y a los op se les avisa al entrar.
 - **Configuración** (`serverconfig/miscelanea-server.toml`): `panel.<sección>.activa`, `creativo.por_rango.activo`,
   `eventos.<evento>.activo`, y en `[eventos]` la duración, los topes y las chuches de la piñata, el máximo de la cuenta
-  atrás, los minutos, la espera, los premios permitidos y sus topes de la búsqueda y la carrera.
+  atrás, los minutos, la espera, los premios permitidos y sus topes de la búsqueda y la carrera; en `[moderacion]` los
+  topes del registro, de las lecturas y del ajuste de saldo, y en `[reportes]` los topes de los reportes.
 
 ## Comandos
 
@@ -439,7 +483,12 @@ Todos empiezan por `/miscelanea`. Menos `ranking`, todos necesitan nivel de oper
 | `banco <jugador> ver` · `dar <n>` · `quitar <n>` | Ver o cambiar el saldo del banco |
 | `voz <jugadores> poner <voz>` · `quitar <voz>` · `limpiar` | Voces con efecto fijas (por ejemplo, con estática), sin necesidad de poción |
 | `heridas poner <jugador> <parte> <tipo> <gravedad>` · `heridas curar <jugador>` | Heridas visibles para rol |
-| `espejismo <jugador> <objetivo>` | El jugador ve a otro con el aspecto del objetivo |
+| `espejismo <jugador> <objetivo>` | Los demás ven al jugador con el aspecto del objetivo (le pone el espejismo 3 minutos si no lo llevaba) |
+| `pocion dar <objetivos> <poción> [segundos] [nivel]` · `pocion quitar <objetivos> [poción]` | Dar o quitar las pociones nuevas (también las de admin); una poción apagada en la configuración no se da |
+
+Y dos sueltos, sin `/miscelanea`: **`/ayuda <texto>`** (cualquiera: manda un reporte a los admins, como la app Ayuda del
+móvil; vale también sin móvil, congelado o silenciado) y **`/reportes [n]`** (quien tenga la sección Reportes del panel:
+abre el panel en ese reporte; es lo que hace el clic en el aviso del chat).
 
 ---
 
@@ -450,6 +499,8 @@ Todo está en **`serverconfig/miscelanea-server.toml`**, dentro de la carpeta de
 Se puede activar o desactivar cada sistema por separado y ajustar sus números: daños y enfriamientos de armas y poderes, costes de Señal, límites del banco y del móvil, bromas y sala de juegos, radios, duraciones, etc. Cada opción lleva un comentario en español que explica qué hace.
 
 Si actualizas el mod con un archivo de configuración ya creado, se mantienen tus valores. Para recuperar un valor por defecto nuevo, borra esa línea y Forge la vuelve a escribir.
+
+Las opciones del móvil de antes (`[movil.banco]`, `[movil.linterna]`, `historial_mensajes`, `[movil.minegram] activada`…) pasan solas a las nuevas la primera vez que arranca esta versión; el archivo de antes queda copiado en `miscelanea-server.toml.movil-viejo` y el registro del servidor dice qué se ha traído y qué ya no existe.
 
 ---
 
@@ -469,7 +520,7 @@ Además:
 
 - El daño de las armas y de la estática atraviesa en parte la armadura y la Protección, para que siga contando contra equipo muy fuerte.
 - Los jefes (dragón, wither y la etiqueta `forge:bosses`) reciben menos efectos; se ajusta en la configuración.
-- Con **Pehkui** (el mod de tamaños que usa Customizable Player Models), quien entra en un aparato de la sala de juegos, una cápsula del laboratorio, el cepo, la jaula o una atracción de la feria pasa a talla normal mientras está dentro y recupera la suya al salir. Se ajusta en la configuración (`[pehkui]`: `ajustar_talla`, `ajustar_en_feria` y `talla`).
+- Con **Pehkui** (el mod de tamaños que usa Customizable Player Models), quien entra en un aparato de la sala de juegos, una cápsula del laboratorio, el cepo, la jaula o una atracción de la feria pasa a talla normal mientras está dentro y recupera la suya al salir. Mientras está dentro, gigante y enano no le cambian el tamaño. Se ajusta en la configuración (`[pehkui]`: `ajustar_talla`, `ajustar_en_feria` y `talla`).
 - Los contactos y el Bizum se guardan por el identificador interno de cada jugador (UUID), así que cambiarse el nombre (Fakename) no los rompe.
 
 ---

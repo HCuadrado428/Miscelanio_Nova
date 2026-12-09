@@ -52,7 +52,7 @@ final class PasosPanel {
 
     /** Cambia una clave suelta de la configuración del servidor (solo para esta prueba; no se escribe en el archivo). */
     @SuppressWarnings({"unchecked", "rawtypes"})
-    private static void fijar(String clave, Object valor) {
+    static void fijar(String clave, Object valor) {
         try {
             java.lang.reflect.Field f = com.miscelanea.ConfigServidor.class.getDeclaredField("CLAVES");
             f.setAccessible(true);
@@ -643,8 +643,9 @@ final class PasosPanel {
         });
         paso("272_busqueda_premios", 15, () -> {
             VistaBusqueda v = (VistaBusqueda) eventosCompeticion().elegir(Busqueda.ID);
-            // sin banco todavía (llega con el móvil nuevo): solo objetos
-            v.premio(0, "minecraft:diamond", 3, 0);
+            // con el banco del móvil enchufado (Enchufes), el panel ofrece también dinero
+            PruebaCI.comprobar("el panel no ofrece dinero de premio", VistaBusqueda.ESTADO.maxDinero > 0);
+            v.premio(0, "minecraft:diamond", 3, 250);
             v.premio(1, "minecraft:gold_ingot", 5, 0);
             v.premio(2, "minecraft:cookie", 8, 0);
             v.pestana(1);

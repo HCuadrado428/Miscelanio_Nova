@@ -2,135 +2,122 @@ package com.miscelanea.client.movil;
 
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Mth;
 
 /**
- * Una pantalla de una app del móvil. Coordenadas locales a la pantalla del móvil (0..{@link #W}, 0..{@link #H}); la barra
- * de estado ocupa las primeras {@link #BARRA} filas y la barra de inicio las últimas {@link #ABAJO}.
+ * Una pantalla dentro del móvil: la de inicio, la de una app, una subpantalla de una app...
+ *
+ * <p>Las coordenadas son las de la pantalla del móvil, de (0,0) a ({@link #W},{@link #H}). Arriba, los primeros
+ * {@link #ARRIBA} píxeles son de la barra de estado (y de la cabecera, si la vista tiene {@link #titulo()}); abajo, los
+ * últimos {@link #ABAJO} son de la barra para volver al inicio. Lo demás es de la vista.
  */
-abstract class Vista {
-    static final int W = MovilScreen.SW, H = MovilScreen.SH, BARRA = 11, CAB = 20, ABAJO = 8;
-    /** Pantalla con el móvil girado (vistas horizontales). */
-    static final int HW = MovilScreen.SH, HH = MovilScreen.SW;
-    MovilScreen m;
-    /** Desplazamiento vertical de la lista (0 = arriba) y su máximo. */
-    double scroll, scrollMax;
+public abstract class Vista {
 
-    abstract void dibujar(GuiGraphics g, int mx, int my, float pt);
+    public static final int W = MovilScreen.SW, H = MovilScreen.SH;
+    /** Alto de la barra de estado. */
+    public static final int ESTADO = 11;
+    /** Alto de la cabecera de una app (debajo de la barra de estado). */
+    public static final int CABECERA = 19;
+    /** Dónde empieza el contenido de una vista con cabecera. */
+    public static final int ARRIBA = ESTADO + CABECERA;
+    /** Lo que hay que dejar libre abajo. */
+    public static final int ABAJO = 12;
 
-    /** Toque (al soltar sin arrastrar). */
-    boolean clic(double x, double y) {
+    /** El móvil en el que está abierta. Lo pone {@link MovilScreen} antes de {@link #alAbrir()}. */
+    protected MovilScreen movil;
+
+    /** El título de la cabecera (con su flecha de volver), o null si la vista se dibuja entera ella sola. */
+    public Component titulo() {
+        return null;
+    }
+
+    /** Un botón a la derecha de la cabecera: su glifo ({@code Ui.G_*}), o -1 si no hay. */
+    public int glifoCabecera() {
+        return -1;
+    }
+
+    /** Han tocado el botón de la cabecera. */
+    public void clicCabecera() {}
+
+    /** Un segundo botón en la cabecera, a la izquierda del primero (solo si hay primero): su glifo, o -1. */
+    public int glifoCabecera2() {
+        return -1;
+    }
+
+    /** Han tocado el segundo botón de la cabecera. */
+    public void clicCabecera2() {}
+
+    public void alAbrir() {}
+
+    public void alCerrar() {}
+
+    /** 20 veces por segundo mientras está a la vista. */
+    public void tic() {}
+
+    public abstract void dibujar(GuiGraphics g, int mx, int my, float parcial);
+
+    /** @return si el clic era para algo de la vista */
+    public boolean clic(double mx, double my, int boton) {
+        return false;
+    }
+
+    public boolean rueda(double mx, double my, double cuanto) {
+        return false;
+    }
+
+    public boolean tecla(int codigo, int escaneo, int modificadores) {
+        return false;
+    }
+
+    /** Una letra escrita con el teclado. */
+    public boolean letra(char letra, int modificadores) {
+        return false;
+    }
+
+    /** El ratón se mueve con un botón pulsado (dx, dy: cuánto se ha movido, en píxeles del móvil). */
+    public boolean arrastre(double mx, double my, int boton, double dx, double dy) {
+        return false;
+    }
+
+    public boolean soltar(double mx, double my, int boton) {
+        return false;
+    }
+
+    /** Si ahora mismo se está escribiendo texto: entonces la tecla del móvil escribe su letra en vez de guardarlo. */
+    public boolean escribiendo() {
         return false;
     }
 
     /**
-     * Al bajar el botón. Si devuelve true, la vista se queda con el gesto: recibe {@link #soltar} al levantarlo (y no hay
-     * clic ni desplazamiento). Para botones de "mantener pulsado" (grabar una nota de voz).
+     * Un hueco en la pantalla del móvil por el que se ve el mundo tal como lo dibuja el juego (el visor de la cámara):
+     * {@code {x, y, ancho, alto}} en coordenadas de la vista, o null si no hay. Con hueco, la pantalla del móvil no
+     * oscurece el fondo ni pinta la carcasa ahí, y el HUD del juego no se dibuja. La vista no debe rellenarlo.
      */
-    boolean pulsar(double x, double y) {
+    public int[] hueco() {
+        return null;
+    }
+
+    /**
+     * Si el ratón mueve la cabeza del jugador (como una mira: sin puntero) en vez de mover el puntero. Entonces los
+     * movimientos llegan a {@link #mirar} y los clics a {@link #clicMira}; el clic derecho sigue siendo «atrás».
+     */
+    public boolean mira() {
         return false;
     }
 
-    void soltar(double x, double y) {}
+    /** Con {@link #mira()}: el ratón se ha movido esos píxeles (del puntero, como al girar jugando). */
+    public void mirar(double dx, double dy) {}
 
-    void arrastrar(double x, double y, double dx, double dy) {
-        scroll = Mth.clamp(scroll - dy, 0, Math.max(0, scrollMax));
-    }
-
-    void rueda(double d) {
-        scroll = Mth.clamp(scroll - d * 14, 0, Math.max(0, scrollMax));
-    }
-
-    boolean tecla(int key, int scan, int mods) {
+    /** Con {@link #mira()}: un clic (de cualquier botón menos el derecho). */
+    public boolean clicMira(int boton) {
         return false;
     }
 
-    boolean caracter(char c) {
+    /**
+     * Se llama al principio de cada fotograma, antes de dibujar el móvil, con el {@code GuiGraphics} sin mover (en
+     * coordenadas de la interfaz del juego). Si devuelve true, en este fotograma no se dibuja el móvil: la vista se
+     * encarga (la cámara, al hacer la foto).
+     */
+    public boolean fotogramaPropio(GuiGraphics g) {
         return false;
-    }
-
-    /** Hay un campo de texto activo (las letras no cierran el móvil). */
-    boolean escribiendo() {
-        return false;
-    }
-
-    void tick() {}
-
-    void abierta() {}
-
-    void cerrada() {}
-
-    /** Quiere el móvil girado (pantalla de {@link #HW}x{@link #HH}, sin barra de estado ni de inicio). */
-    boolean horizontal() {
-        return false;
-    }
-
-    /** Quiere la cámara del juego en tercera persona de frente (selfie). */
-    boolean quiereFrontal() {
-        return false;
-    }
-
-    /** Barra de estado con texto oscuro (para fondos claros). */
-    boolean barraOscura() {
-        return false;
-    }
-
-    /** Color de fondo bajo la barra de estado (0 = transparente). */
-    int fondoBarra() {
-        return Ui.CABECERA;
-    }
-
-    static String t(String clave, Object... args) {
-        return Component.translatable("movil.miscelanea." + clave, args).getString();
-    }
-
-    /** Cabecera con flecha atrás y título. */
-    void cabecera(GuiGraphics g, String titulo, int mx, int my) {
-        Ui.rect(g, 0, 0, W, BARRA + CAB, Ui.CABECERA);
-        boolean sobre = Ui.dentro(mx, my, 0, BARRA, 18, CAB);
-        if (sobre) Ui.circulo(g, 9, BARRA + 10, 7, 0x22FFFFFF);
-        Ui.glifo(g, Ui.G_ATRAS, 5, BARRA + 6, Ui.TEXTO);
-        Ui.texto(g, Ui.cortar(titulo, W - 44), 20, BARRA + 6, Ui.TEXTO);
-        Ui.rect(g, 0, BARRA + CAB, W, 1, Ui.LINEA);
-    }
-
-    boolean clicAtras(double x, double y) {
-        if (Ui.dentro(x, y, 0, BARRA, 18, CAB)) {
-            MovilCliente.clic();
-            m.atras();
-            return true;
-        }
-        return false;
-    }
-
-    /** Fondo liso de la app. */
-    void fondo(GuiGraphics g) {
-        Ui.rect(g, 0, 0, W, H, Ui.FONDO);
-    }
-
-    /** Recorta lo que se dibuje a la franja [y0, y1) de la pantalla. */
-    void recortar(GuiGraphics g, int y0, int y1) {
-        m.recortar(g, 0, y0, W, y1);
-    }
-
-    void soltarRecorte(GuiGraphics g) {
-        g.disableScissor();
-    }
-
-    /** Barra de desplazamiento fina a la derecha. */
-    void barraScroll(GuiGraphics g, int y0, int y1) {
-        if (scrollMax <= 0) return;
-        int alto = y1 - y0, largo = Math.max(10, (int) (alto * alto / (alto + scrollMax)));
-        int y = y0 + (int) ((alto - largo) * (scroll / scrollMax));
-        Ui.redondo(g, W - 3, y, 2, largo, 1, 0x40FFFFFF);
-    }
-
-    /** Hora o fecha corta de un instante real (hoy: hh:mm; otro día: dd/mm). */
-    static String cuando(long t) {
-        java.util.Calendar c = java.util.Calendar.getInstance(), h = java.util.Calendar.getInstance();
-        c.setTimeInMillis(t);
-        boolean hoy = c.get(java.util.Calendar.YEAR) == h.get(java.util.Calendar.YEAR) && c.get(java.util.Calendar.DAY_OF_YEAR) == h.get(java.util.Calendar.DAY_OF_YEAR);
-        return hoy ? String.format("%02d:%02d", c.get(java.util.Calendar.HOUR_OF_DAY), c.get(java.util.Calendar.MINUTE))
-                : String.format("%02d/%02d", c.get(java.util.Calendar.DAY_OF_MONTH), c.get(java.util.Calendar.MONTH) + 1);
     }
 }

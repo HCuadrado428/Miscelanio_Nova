@@ -48,11 +48,11 @@
         }
       }
     },
-    "espejismo": {
+    "mareo": {
       "trigger": "minecraft:effects_changed",
       "conditions": {
         "effects": {
-          "miscelanea:espejismo": {}
+          "miscelanea:mareo": {}
         }
       }
     },

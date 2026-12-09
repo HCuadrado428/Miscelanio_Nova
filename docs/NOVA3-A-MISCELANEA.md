@@ -23,6 +23,9 @@ No se toca `mod_version`. Encadenadas cuando una dependa de otra (ajustado por `
    linterna; borra el móvil viejo y saca de él la prueba vieja (ver «La prueba en el juego vieja»).
 3. `nova-movil-2` — cámara/selfie/palo, fotos (con la importación de la galería), vídeos, Minegram, mapa/ubicación,
    marco de fotos y app Cámaras (vigilancia) enchufada al móvil nuevo.
+   **Hecho así:** también trae las notas de voz (`movil.voz.NotasVoz`, adjunto `voz` de los chats nuevos) y el sonido
+   de los vídeos (`.vid` versión 2, MVZ al final), los filtros viejos y el flash que deslumbra; los clips `.mvd` no se
+   traen. El puente viejo (`AppsViejas`, `MovilServidor`, `PuenteViejo`) queda **solo para las llamadas**.
 4. `nova-movil-3` — llamadas y videollamadas (Simple Voice Chat, que Miscelánea ya usa) y, si el dueño quiere, notas
    de voz y sonido en los vídeos.
 5. `nova-panel-1` — panel de admins: jugadores, rangos, creativo limitado, vanish, mundo, eventos (piñata, carrera,
@@ -213,3 +216,155 @@ estática, armas…) — **P12**.
 - **P7 (decisión mía):** caras de CPM cuando el jugador tiene modelo; si no, la cabeza de su piel.
 - **P12 (decisión mía):** el creativo limitado de los rangos no deja ningún objeto de Miscelánea fuera por defecto. El op elige pestañas u objetos sueltos, como en Nova 3.
 - **P13 (decisión mía):** los archivos viejos del móvil se dejan en disco. Cuando todo funcione, se dice en el README cómo borrarlos a mano.
+
+## Lo que deja `nova-movil-1` (para `nova-movil-2` y `nova-movil-3`)
+Hecho: la base de apps de Nova 3 (`movil.Apps`, `movil.red.MovilRed` sobre `base.Canal` «movil», `movil.datos.DatosMovil`
+en `miscelanea_movil_nova.dat`, `client.movil.MovilScreen`/`Vista`/`AppsCliente`/`ui.Ui`), agenda y chats
+(`miscelanea_chats_nova.dat`), banco y cajero (`banco.*`, `miscelanea_banco_nova.dat`, canal «cajero»), reloj, ajustes
+(fondo, tono general y por contacto, silencio) y linterna (`LuzBlock` «luz_linterna»). Caras de CPM rehechas
+(`movil.Caras` + `client.movil.CarasCliente`: se piden una a una, nunca todas al entrar).
+
+**Lo viejo que queda enchufado** (`movil.viejo` y `client.movil.viejo`, se borra al sustituirlo):
+- `AppsViejas` (común) + `PuenteViejo` (cliente): llamadas (2), cámara (6), fotos (7), Minegram (8), mapa (9) y cámaras de
+  vigilancia (30) salen en el inicio nuevo con los ids que usarán al rehacerse; al tocarlas se abre la pantalla vieja
+  (`viejo.MovilScreen(vista)`), y su «inicio» vuelve al móvil nuevo. La rama que rehaga una app quita su línea de los dos.
+- Ficha de contacto (`VistaContacto.registrarBoton`): llamar, videollamada, ubicación y Minegram los pone `PuenteViejo`.
+  Cabecera de los chats entre dos (`VistaChat.registrarBotonPrivado`): llamar. Con una llamada en marcha, el móvil se abre
+  en ella (`MovilCliente.desvio`). La pose de mirar el móvil (`AnimMovil`, `MovilManoLayer`) sigue siendo la vieja,
+  enganchada con `MovilCliente.mientrasAbierto/alCerrar`.
+- El canal viejo (`viejo.MovilRed`, `viejo.MovilServidor`) solo atiende ya fotos, clips, llamadas, Minegram, ubicación,
+  pose y flash. Su `S_SYNC` manda 0 chats y el tono/silencio/fondo/alarma de los Ajustes nuevos (`Ajustes.alCambiar`
+  lo reenvía); `Llamadas.timbre` usa el tono de `Ajustes` (el del contacto si lo tiene). El flash pone la luz con
+  `Linterna.destello` y deslumbra como antes.
+- **Desactivado hasta `nova-movil-3`:** las notas de voz (iban en los chats viejos; `C_VOZ_TROZO` se ignora), la llamada de
+  grupo desde un chat (pedía el id de un chat viejo), «ocultar siempre mi número» (estaba en los Ajustes viejos; el #31#
+  del teclado sigue) y los números de teléfono (el teclado del Teléfono viejo aún llama por número: P1 dice quitarlos al
+  rehacer las llamadas).
+- **Desactivado hasta `nova-movil-2`:** mandar una foto o un vídeo de la galería a un chat (avisa «vuelve en la próxima
+  versión»). Los chats nuevos ya enseñan un adjunto cualquiera como texto («Foto», «Vídeo», «Nota de voz»): las fotos
+  nuevas solo tienen que ponerle `tipo=foto` y dibujarlo en `VistaChat`.
+- Los chats viejos siguen dentro de `miscelanea_movil.dat` (la clase `viejo.MovilDatos` los lee y los vuelve a escribir
+  igual); no se importan.
+- La prueba en el juego vieja está en `client/prueba/PruebaVieja.java` (`-Dmiscelanea.prueba=true`), sin los pasos del
+  inicio y de los Ajustes viejos; sus pasos de cámara, galería y llamadas siguen ahí. Para poder sacarla del paquete, lo
+  de `client.movil.viejo` es todo `public`.
+
+### Arreglos de la revisión de `nova-movil-1` (decisiones)
+- **Canal viejo** (`viejo.MovilServidor.seAtiende`): cada paquete tiene su app (`APP_DE`); no se atiende sin móvil, con el
+  móvil bloqueado o retenido, ni con su app apagada. Se atienden siempre colgar, dejar de compartir la ubicación, dejar la
+  pose y pedir la foto de un marco (los marcos se ven sin móvil). Minegram tiene un solo interruptor (`movil.minegram.activa`).
+- **Configuración vieja** (`movil.ConfigViejaMovil` + `mixin.ServidorConfigViejaMixin` al empezar `MinecraftServer.runServer`,
+  antes de que Forge corrija el archivo): copia `miscelanea-server.toml.movil-viejo`, se trae solo lo que el admin había
+  cambiado (lo que está como venía de fábrica en 1.3.2 se deja con el valor nuevo de fábrica) y marca `.movil-viejo.traido`.
+- **Dinero:** una pieza es dinero salvo que tenga nombre de yunque o esté encantada; otros datos no cambian su valor (no se ha
+  podido ver el jar de OmegaChips: es de código cerrado y no hay red a Modrinth desde la nube).
+- **Grupos:** quien entra lee el historial de antes de entrar (decisión, `DatosChats.meter`).
+- `ConfigServidor.fijar` solo con la marca de pruebas (`forge.enabledGameTestNamespaces` con `miscelanea`).
+
+## Hecho en `nova-pociones`
+- Paquetes `com.miscelanea.pociones` (común) y `com.miscelanea.client.pociones` (cliente). Lo que tiene evento de
+  Forge va por eventos (`PocionesEventos`); el resto, por mixins sin MixinExtras (Miscelánea no lo lleva: `@Inject`,
+  `@ModifyArg` y `@ModifyVariable`; ningún `@Redirect` nuevo: lo que suelta un jugador al morir se marca con
+  `LivingDropsEvent` a `LOWEST` y la cadena de shaders rota se cierra con un `@Inject` en el `catch` de `PostChain.load`).
+- **Ids:** se conservan los de Miscelánea (efectos y botellas `_largo`, `long_`/`strong_` de cupido y enemigo,
+  `fantasma`, `fantasma_largo`, `mareo`); las botellas nuevas, `_largo`/`_fuerte`. No hace falta `MissingMappingsEvent`.
+- **Borrado** lo que se sustituye: `effect/` (cupido y enemigo), el viejo `pociones/` y `client/pociones/` (estado por
+  paquete, niebla con sirena, reventón con sangre, viñeta), el fantasma de `tortura/efectos` (efecto, paquete y cliente),
+  el efecto de controles de `bromas` (la broma sigue y lanza el nuevo), la poción de mareo con náusea de `ModPotions`
+  (el destilador da la nueva) y los sonidos `pociones_berserk`, `pociones_reventar` y `pociones_sirena`. El ojo de la
+  ecolocalización vieja con Simple Voice Chat se conserva (`EcoCliente.habla/hablaYo/hablando/yoHablando`: lo usan el
+  plugin de voz y las llamadas del móvil viejo).
+- **Pehkui** (`maven.modrinth:pehkui:3.8.2+1.20.1-forge`, `compileOnly` + `runtimeOnly` solo para las pruebas): con él,
+  una escala propia `miscelanea:pocion` que multiplica `pehkui:width` y `pehkui:height`; sin él, los mixins de Nova 3.
+  `Tamanos.modo()`; nunca los dos (GameTest `nuncaLasDosEscalasALaVez`). El modo **se fija al arrancar el servidor**
+  (`ServerAboutToStartEvent`; cambiar `usar_pehkui` en marcha no hace nada hasta reiniciar) y va en el estado de cada
+  criatura con tamaño (bit 30 de `ESTADO`): el cliente usa ese y no el suyo. La escala de Pehkui se vuelve a poner al
+  clonar, al entrar y al cambiar de dimensión, y se corrige cada segundo. Las GameTests de tamaño se pasan en los dos
+  modos (las `...Propio` fuerzan los mixins) y la prueba en el juego va dos veces (`nova.yml`: sin Pehkui en
+  `prueba-<rama>` y con Pehkui en el cliente en `prueba-<rama>-pehkui`).
+- **Revisión** (arreglos y lo que el dueño quiere conservar de Miscelánea): alcance = el de siempre + lo que suben los
+  ojos (el servidor de Forge 47 valida con `canReach(pos, 1.5)` y `canReach(criatura, 3.0)` desde los ojos), con
+  tope 10/8; gigante hasta ×4 (nivel III) con +25 %/+35 % de velocidad; niebla viviente de Miscelánea (dañina, sirena,
+  ceniza, grano, contagio a 12 bloques solo con PvP y sin vanish); sed de sangre con viñeta roja, golpe de música y 50 a
+  puño (topes contra jugadores a `LOWEST`); fantasma con tinte azulado; espejismo también en la puntuación de debajo del
+  nombre; el laboratorio sin pociones de admin (suero 3 y tanque: mareo); dentro de un aparato no cambia el tamaño; se
+  limpian una vez las claves viejas de `getPersistentData`.
+- **Ganchos para `nova-panel-1`** (hasta entonces: nadie en vanish; admin = op 2):
+  - `Pociones.enVanish` y `Pociones.esAdmin` (servidor): vanish no cuenta para cupido, enemigo ni pisotón, ni se
+    disfraza ni nadie se disfraza de él; nadie se disfraza de un admin.
+  - `Pociones.vetadaEnCreativo(ItemStack)`: el creativo limitado de los rangos tiene que llamarla. Veta las botellas,
+    arrojadizas, persistentes y flechas de las «solo admins», los efectos sueltos y el estofado sospechoso con esos efectos.
+  - `VistaPociones.veVanish` y `VistaPociones.ocultaPorVanish` (cliente): quien ve el vanish ve los nombres del fantasma
+    y el camaleón; la térmica y las huellas no revelan a quien está en vanish.
+
+## Junta 1 (`nova-junta-1`): `nova-movil-1` + `nova-panel-1` + `nova-pociones`
+Sale de `nova-movil-1` y se fusionan (merge, sin rebase) `nova-panel-1` y `nova-pociones`.
+
+**Choques y cómo se han juntado:**
+- **Móvil viejo:** el panel tocaba `movil.Banco`, `movil.Llamadas` y `movil.MovilServidor` (su `alcanzable` con el vanish);
+  `nova-movil-1` ya los había movido a `movil.viejo` (y borrado el banco viejo) con el vanish por los ganchos de la agenda.
+  Se queda la versión del móvil; `RevisionPanelPruebas.movilVeDesconectadoAlDelVanish` prueba ahora `viejo.Llamadas.alcanzable`
+  con los ganchos de verdad (en el móvil viejo el vanish es «desconectado» para todos, también para otro admin).
+- **`ConfigServidor`:** queda un solo `fijar` (el de `nova-movil-1`: en memoria, en `FIJADAS`, solo con la marca de pruebas
+  `forge.enabledGameTestNamespaces`). El de `nova-pociones` (que escribía el archivo con `set`) se quita y `PocionesComun.conClave`
+  usa el de la base (al acabar, `fijar(clave, null)`). `ConfigDePrueba` del panel (que tocaba `cachedValue` por reflexión) pasa
+  a ser una capa fina sobre `ConfigServidor.fijar` (nuevo `ConfigServidor.deFabrica` para saber el tipo). Las claves se definen
+  las tres: `Movil.definirClaves`, `PanelConfig.definir`, `Pociones.definirClaves`. `PasosPanel.fijar` sigue con `cachedValue`:
+  en la prueba en el juego no está la marca de pruebas.
+- **`miscelanea.mixins.json`, `Pasos`, idiomas, CHANGELOG, README y este diseño:** se juntan las partes (los idiomas, sin
+  claves repetidas con valores distintos). Capturas: móvil 100–139, panel 200–299, pociones 300–344, junta 400–419.
+- **`EcoCliente`:** el de `nova-pociones` (rehecho); el móvil solo le había cambiado el paquete de `MovilCaptura`, que el nuevo
+  ya no usa. **`LaberintoBlockEntity`:** `Competicion.sinContar` del panel alrededor del `teleportTo` y el efecto de enano de
+  las pociones nuevas.
+- **Mixins sobre lo mismo:** `PlayerRenderer.renderNameTag` lo tocan el vanish (`NombreSobreCabezaMixin`, cancela en `HEAD`)
+  y el espejismo (`EspejismoPuntuacionMixin`, apunta en `HEAD` y cambia un argumento): se llevan bien en cualquier orden.
+  `ServerGamePacketListenerImpl`, `MinecraftServer` y `PlayerList` tienen dos mixins cada uno, en métodos distintos.
+  `LivingEntityMixin` es el de antes con los cambios de las pociones (no lo toca el panel).
+
+**Enchufado** (`com.miscelanea.Enchufes`, al preparar el mod, y `client.EnchufesCliente`), cada cosa con su GameTest
+(`JuntaPruebas`, `CompeticionPruebas.dineroAlBancoDeVerdad` y `crecerNoEsTeletransporte`):
+- `Premio.banco` → `Banco.mover(..., autor)`: solo un op, con tope por puesto y diario (lo mira el panel), apuntado con su autor.
+- Vanish ↔ móvil, con las reglas de Nova 3: `Chats.permisoAbrir.and(Vanish::dejaAbrirChat)`,
+  `Agenda.verConectado.and(no está en vanish o puede verle)`, `Agenda.comoDesconectado.or(Vanish.esta)`.
+- Vanish ↔ pociones: `Pociones.enVanish.or(Vanish.esta)`, `Pociones.esAdmin` = op o un rango con alguna sección;
+  `VistaPociones.veVanish` = `Etiquetas.clienteVeVanish`, `ocultaPorVanish` = jugador en `Etiquetas.CLIENTE_VANISH` para quien no lo ve.
+- `Creativo.vetar(Pociones::vetadaEnCreativo)`; fuera la lista doble de `Creativo` (`EFECTOS_DE_ADMIN`/`pocionVetada`):
+  ahora también espejismo, camaleón y visión térmica.
+- Gancho de más: el sitio libre al que lleva crecer con la de gigante (`Tamanos.mover`) va dentro de `Competicion.sinContar`.
+- `PanelRed.bloquear` no tiene aún quien lo use (los congelados son de `nova-panel-2`).
+
+## Hecho en `nova-panel-2` (moderación, sección Móvil y reportes)
+Sale de `nova-junta-1` y fusiona (merge) `nova-movil-2`: choques solo de añadir (CHANGELOG, `Pasos.definir`, idiomas y
+mixins), juntados. Se enchufa en `Enchufes` (`Moderacion.registrar()` y luego `Reportes.registrar()`) y en
+`EnchufesCliente` (`ModeracionCliente`, `ReportesCliente`, que registra la app Ayuda). Claves en `PanelConfig`
+(`panel.moderar/moviles/reportes.activa`, `[moderacion]`, `[reportes]`) y la app en `Movil.cargarApps` (`movil.ayuda.activa`).
+Datos en `data/miscelanea_moderacion.dat` y `data/miscelanea_reportes.dat`, los dos sobre `base.DatosGuardados`.
+Capturas: moderación 500–530, reportes 540–562.
+
+**Lo de Nova 3, igual:** buscar, congelar (`CongelarMixin` en `ServerGamePacketListenerImpl`, sin MixinExtras), silenciar,
+inventario de solo lectura (`MenuSoloLectura`), quitar objetos (solo op, `guardar` sin `Inventory.add`), ir y traer,
+historial, lecturas en su propia cola, banco con motivo/tope/nunca a uno mismo, fotos y vídeos (`ver_video`), Minegram,
+quitar el móvil (linterna, ubicación, selfie, subidas, bajadas, vídeos en cola y la grabación del cliente), reportes con
+foto o vídeo, avisos con tope global, foto conservada hasta cerrar, «atender» con confirmación y `/ayuda` + `/reportes`.
+
+**Cambios por ser Forge:** comandos por `CommandEvent`, chat por `ServerChatEvent`, portales por
+`EntityTravelToDimensionEvent` (en vez de `ComandosMixin`, `ServerMessageEvents` y `CongelarJugadorMixin`).
+`Canal.bloqueadoPuedePedir` (lo pone `PanelRed`): a un admin congelado se le atienden solo las acciones `pedir_*`.
+
+**Lo propio de Miscelánea:**
+- `base.FiltroRed`: todos los paquetes del mod que llegan de un cliente (los de `ModNetwork` y de los canales de cada
+  sistema, menos `CanalPacket` y el canal viejo del móvil) pasan por `FiltroRed.filtrar`: a un congelado no se le atiende
+  ninguno (armas, ganchos, ocarina, Llave Espada, Estática, juegos, aparatos...).
+- `CongelarMovimientoMixin` (`ServerPlayer.teleportTo(DDD)`, `teleportTo(ServerLevel,...,FF)`, `teleportRelative`): nada
+  del servidor mueve a un congelado (pista de baile, laberinto, perlas) salvo `Moderacion.moverComoAdmin` (ir, traer).
+  El `/tp` de un admin usa la forma con movimientos relativos y sigue funcionando.
+- Un congelado no se sube a nada (`EntityMountEvent`); al congelarle se le baja con el sitio de bajada de cada atracción
+  y, si queda en el aire, se le deja en el suelo de debajo.
+- Teléfono viejo: `viejo.MovilServidor.puedeLlamar` (ni congelado ni silenciado) y `puedeContestar` (silenciado no);
+  silenciar o quitar el móvil cuelga la llamada (`viejo.Llamadas.colgar`).
+- Notas de voz: un op las escucha desde Móvil → Chats (`oir_nota`, apuntado como lectura una vez cada 10 min;
+  `NotasVoz.mandarSinMirar`, `NotasVozCliente.alternarComo`).
+- Historial de llamadas: `Moviles.historialLlamadas`, que por ahora lee el registro del teléfono viejo
+  (`historialViejo`). **Gancho para `nova-movil-3`:** cambiarlo con una línea por el historial de las llamadas nuevas
+  (mismo formato: `n`, `g`, `t`, `v`, `c`, `d`) y llamar a `Moderacion.apuntarLlamada` al acabar cada llamada (la cola
+  de llamadas del registro ya existe).

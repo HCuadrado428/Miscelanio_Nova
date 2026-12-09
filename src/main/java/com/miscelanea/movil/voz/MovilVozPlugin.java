@@ -1,6 +1,5 @@
 package com.miscelanea.movil.voz;
 
-import com.miscelanea.movil.MovilVoz;
 import de.maxhenkel.voicechat.api.ForgeVoicechatPlugin;
 import de.maxhenkel.voicechat.api.Group;
 import de.maxhenkel.voicechat.api.VoicechatConnection;

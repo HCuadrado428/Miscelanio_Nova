@@ -17,7 +17,7 @@ public final class TorturaRed {
         ch.messageBuilder(QteFinPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(QteFinPacket::encode).decoder(QteFinPacket::new).consumerMainThread(QteFinPacket::handle).add();
         ch.messageBuilder(QteResultadoPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
-                .encoder(QteResultadoPacket::encode).decoder(QteResultadoPacket::new).consumerMainThread(QteResultadoPacket::handle).add();
+                .encoder(QteResultadoPacket::encode).decoder(QteResultadoPacket::new).consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(QteResultadoPacket::handle)).add();
         ch.messageBuilder(EstadoCautivoPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(EstadoCautivoPacket::encode).decoder(EstadoCautivoPacket::new).consumerMainThread(EstadoCautivoPacket::handle).add();
         // ejecución de la trampa de oso (va el último para no mover los ids de los demás)
@@ -32,7 +32,7 @@ public final class TorturaRed {
                 .consumerMainThread(com.miscelanea.tortura.castigo.EsquivaPacket::handle).add();
         ch.messageBuilder(com.miscelanea.tortura.castigo.BolaLanzarPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(com.miscelanea.tortura.castigo.BolaLanzarPacket::encode).decoder(com.miscelanea.tortura.castigo.BolaLanzarPacket::new)
-                .consumerMainThread(com.miscelanea.tortura.castigo.BolaLanzarPacket::handle).add();
+                .consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(com.miscelanea.tortura.castigo.BolaLanzarPacket::handle)).add();
         return id;
     }
 }

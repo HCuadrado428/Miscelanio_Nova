@@ -25,7 +25,8 @@ import static com.miscelanea.client.prueba.PruebaCI.sin;
  * número para que salgan ordenadas; cada sistema usa su rango:
  * <ul>
  *   <li>00–09: escenario; 10–19: peluches;</li>
- *   <li>100–199: móvil; 200–299: panel de admins; 300–399: pociones (los reparte cada rama al llegar).</li>
+ *   <li>100–199: móvil (100–139 la base y sus apps; 140–179 la cámara, las fotos, los vídeos, Minegram, el mapa y lo
+ *       conservado de Miscelánea); 200–299: panel de admins; 300–399: pociones (los reparte cada rama al llegar).</li>
  * </ul>
  */
 final class Pasos {
@@ -38,7 +39,14 @@ final class Pasos {
     static void definir() {
         escenario();
         peluches();
+        PasosMovil.definir();
         PasosPanel.definir();
+        PasosPociones.definir();
+        PasosJunta.definir();
+        PasosFotos.definir();
+        PasosModeracion.definir();
+        PasosModeracion.videos();
+        PasosReportes.definir();
     }
 
     /** El origen del escenario: el bloque donde está de pie el jugador. */

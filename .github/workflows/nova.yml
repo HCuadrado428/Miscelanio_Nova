@@ -36,7 +36,7 @@ jobs:
           ./gradlew build --no-daemon --stacktrace 2>&1 | tee build.log
       - name: Bajar las dependencias para jugar
         run: |
-          mkdir -p mods opcionales
+          mkdir -p mods opcionales pehkui
           cp build/libs/miscelanea-*.jar mods/
           bajar() {  # bajar <slug> <carpeta>: la última versión para Forge 1.20.1 en Modrinth
             url=$(curl -sf "https://api.modrinth.com/v2/project/$1/version?loaders=%5B%22forge%22%5D&game_versions=%5B%22${MC}%22%5D" \
@@ -46,13 +46,16 @@ jobs:
           bajar geckolib mods
           bajar playeranimator mods
           bajar simple-voice-chat opcionales
-          ls -la mods opcionales
+          # Pehkui solo para la segunda prueba en el juego (gigante y enano por su escala)
+          bajar pehkui pehkui
+          ls -la mods opcionales pehkui
       - uses: actions/upload-artifact@v4
         with:
           name: mods
           path: |
             mods
             opcionales
+            pehkui
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -126,6 +129,9 @@ jobs:
           echo stop >&3
           for i in $(seq 1 90); do grep -q 'All dimensions are saved' servidor.log && break; sleep 1; done
           grep -q 'All dimensions are saved' servidor.log && echo "Parado bien" || echo "::warning::El servidor no terminó de pararse"
+          # los mixins: uno que no aplica, un enganche del vanish que no se ha puesto (ComprobarMixins) o un aviso de Mixin
+          echo "== Avisos de los mixins =="; grep -iE "(WARN|ERROR).*mixin|mixin.*(WARN|ERROR)|el enganche" servidor.log | head -40 || true
+          if grep -qiE "MixinApplyError|InvalidInjectionException|Mixin apply.*failed|el enganche .* no se ha aplicado" servidor.log; then echo "::error::Un mixin no se ha aplicado en el servidor"; exit 1; fi
           if grep -E '(ERROR|FATAL).*' servidor.log | grep -i -q 'miscelanea'; then echo "::error::Errores de Miscelánea en el servidor"; grep -E '(ERROR|FATAL)' servidor.log | grep -i miscelanea; exit 1; fi
           if ! grep -q 'Done (' servidor.log; then echo "::error::El servidor no llegó a arrancar"; tail -80 servidor.log; exit 1; fi
           if ls crash-reports/*.txt >/dev/null 2>&1; then echo "::error::Hay informe de crash"; cat crash-reports/*.txt | head -120; exit 1; fi
@@ -139,15 +145,20 @@ jobs:
 
   # Abre el juego de verdad sin monitor (Xvfb + gráficos por software) con MC-Runtime-Test, que crea un mundo; dentro,
   # client/prueba/PruebaCI recorre los pasos de cada sistema sacando capturas (solo con -Dmiscelanea.prueba.nova=true).
+  # Dos veces: sin Pehkui y con Pehkui (sus capturas y su registro, en prueba-<rama>-pehkui).
   cliente:
-    name: Probar en el juego
+    name: Probar en el juego${{ matrix.con == 'pehkui' && ' (con Pehkui)' || '' }}
     needs: compilar
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        con: ['', 'pehkui']
     permissions:
       contents: write
     env:
-      RAMA: prueba-${{ github.ref_name }}
+      RAMA: prueba-${{ github.ref_name }}${{ matrix.con != '' && format('-{0}', matrix.con) || '' }}
     steps:
       - uses: actions/setup-java@v4
         with:
@@ -160,6 +171,7 @@ jobs:
         run: |
           mkdir -p run/mods
           cp mods/*.jar opcionales/*.jar run/mods/ 2>/dev/null || true
+          if [ "${{ matrix.con }}" = "pehkui" ]; then cp pehkui/*.jar run/mods/ || { echo "::error::No está el jar de Pehkui"; exit 1; }; fi
           ls run/mods
           # en castellano, como se juega, y con una ventana algo mayor para que las capturas se lean bien
           printf 'lang:es_es\noverrideWidth:1280\noverrideHeight:720\n' > run/options.txt

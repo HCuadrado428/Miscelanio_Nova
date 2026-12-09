@@ -14,7 +14,8 @@ import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
 
 /**
- * Registro del móvil: el objeto, su receta de tinte, sus sonidos (generados por código, sin copyright) y su canal de red.
+ * Registro del móvil: el objeto, el cajero, la luz de la linterna, la receta de tinte y sus sonidos (generados por
+ * código, sin copyright). Las apps se registran en {@link Movil#registrar()}.
  * Basta con {@link #registrar(IEventBus)} desde el constructor del mod.
  */
 public final class MovilRegistro {
@@ -26,12 +27,19 @@ public final class MovilRegistro {
 
     public static final DeferredRegister<net.minecraft.world.level.block.Block> BLOQUES = DeferredRegister.create(ForgeRegistries.BLOCKS, Miscelanea.MOD_ID);
     /** Cajero automático del Banco. */
-    public static final RegistryObject<net.minecraft.world.level.block.Block> CAJERO = BLOQUES.register("cajero",
-            () -> new CajeroBlock(net.minecraft.world.level.block.state.BlockBehaviour.Properties.of().mapColor(net.minecraft.world.level.material.MapColor.METAL)
+    public static final RegistryObject<com.miscelanea.banco.CajeroBlock> CAJERO = BLOQUES.register("cajero",
+            () -> new com.miscelanea.banco.CajeroBlock(net.minecraft.world.level.block.state.BlockBehaviour.Properties.of().mapColor(net.minecraft.world.level.material.MapColor.METAL)
                     .strength(3.5F, 1200F).sound(net.minecraft.world.level.block.SoundType.METAL).noOcclusion().requiresCorrectToolForDrops().lightLevel(st -> 6)));
     public static final RegistryObject<Item> CAJERO_ITEM = ITEMS.register("cajero",
             () -> new net.minecraft.world.item.BlockItem(CAJERO.get(), new Item.Properties().rarity(Rarity.UNCOMMON)));
+    /** La luz invisible de la linterna del móvil (y del flash de la cámara). No tiene objeto. */
+    public static final RegistryObject<com.miscelanea.movil.linterna.LuzBlock> LUZ = BLOQUES.register("luz_linterna",
+            () -> new com.miscelanea.movil.linterna.LuzBlock(net.minecraft.world.level.block.state.BlockBehaviour.Properties.of().replaceable()
+                    .noCollission().noOcclusion().noLootTable().instabreak().pushReaction(net.minecraft.world.level.material.PushReaction.DESTROY)
+                    .lightLevel(s -> s.getValue(com.miscelanea.movil.linterna.LuzBlock.FUERZA))));
     public static final RegistryObject<Item> MOVIL = ITEMS.register("movil", () -> new MovilItem(new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON)));
+    /** El palo selfie: hace falta llevarlo encima para el selfie con palo de la cámara (receta: pepita de hierro, dos palos y un hilo). */
+    public static final RegistryObject<Item> PALO_SELFIE = ITEMS.register("palo_selfie", com.miscelanea.movil.fotos.PaloSelfie::nuevo);
     public static final RegistryObject<RecipeSerializer<MovilTinteReceta>> TINTE =
             RECETAS.register("movil_tinte", () -> new SimpleCraftingRecipeSerializer<>(MovilTinteReceta::new));
 
@@ -59,7 +67,10 @@ public final class MovilRegistro {
         ITEMS.register(bus);
         SONIDOS.register(bus);
         RECETAS.register(bus);
-        MovilRed.registrar();
+        // el canal del móvil de antes, para lo que aún no se ha rehecho (las llamadas)
+        com.miscelanea.movil.viejo.MovilRed.registrar();
+        com.miscelanea.movil.viejo.MovilServidor.enganchar();
+        Movil.registrar();
     }
 
     public static boolean esMovil(ItemStack s) {

@@ -16,7 +16,7 @@ import java.util.function.Supplier;
 public final class RaveRed {
     private RaveRed() {}
 
-    private static final String PROTOCOLO = "2";
+    private static final String PROTOCOLO = "3";
     public static final SimpleChannel CANAL = NetworkRegistry.newSimpleChannel(new ResourceLocation(Miscelanea.MOD_ID, "rave"),
             () -> PROTOCOLO, PROTOCOLO::equals, PROTOCOLO::equals);
 
@@ -71,15 +71,19 @@ public final class RaveRed {
         }
     }
 
-    /** Pantalla de vídeo: poner un vídeo de mi galería (id; -1 = quitarlo) en la pantalla cuyo origen es pos. */
-    public record PonerVideo(BlockPos pos, int clip) {
+    /**
+     * Pantalla de vídeo: poner un vídeo de mi galería del móvil (su id; vacío = quitarlo) en la pantalla cuyo origen es
+     * pos. Solo vale un vídeo mío (de la galería nueva, {@code movil.fotos}): los vídeos cortos del móvil de antes ya no se
+     * pueden poner.
+     */
+    public record PonerVideo(BlockPos pos, String video) {
         void encode(FriendlyByteBuf b) {
             b.writeBlockPos(pos);
-            b.writeVarInt(clip);
+            b.writeUtf(video, com.miscelanea.movil.fotos.Fotos.LARGO_ID);
         }
 
         static PonerVideo decode(FriendlyByteBuf b) {
-            return new PonerVideo(b.readBlockPos(), b.readVarInt());
+            return new PonerVideo(b.readBlockPos(), b.readUtf(com.miscelanea.movil.fotos.Fotos.LARGO_ID));
         }
 
         static void handle(PonerVideo m, Supplier<NetworkEvent.Context> ctx) {
@@ -88,14 +92,22 @@ public final class RaveRed {
             c.enqueueWork(() -> {
                 if (p == null || p.distanceToSqr(m.pos.getX() + 0.5, m.pos.getY() + 0.5, m.pos.getZ() + 0.5) > 32 * 32) return;
                 if (!(p.level().getBlockEntity(m.pos) instanceof PantallaVideoBlockEntity be)) return;
-                if (m.clip < 0) be.poner(null, -1);
-                else if (com.miscelanea.movil.Clips.clipDe(p.server, p.getUUID(), m.clip) != null) be.poner(p.getUUID(), m.clip);
+                if (m.video.isEmpty()) {
+                    be.poner(null, "");
+                    return;
+                }
+                var f = com.miscelanea.movil.fotos.Fotos.idValido(m.video) ? com.miscelanea.movil.fotos.DatosFotos.de(p.server).foto(m.video) : null;
+                if (f != null && f.video() && f.dueno.equals(p.getUUID())) be.poner(p.getUUID(), f.id);
             });
             c.setPacketHandled(true);
         }
     }
 
-    /** El cliente pide los datos del vídeo que enseña la pantalla de pos. */
+    /**
+     * El cliente pide el vídeo que enseña la pantalla de pos: si sigue ahí (y en la galería de su dueño), sale leído del
+     * disco a trozos por la red del móvil ({@code Videos.mandar}), como cuando se ve en un chat; lo ve cualquiera que esté
+     * cerca, lleve o no móvil.
+     */
     public record PedirVideo(BlockPos pos) {
         void encode(FriendlyByteBuf b) {
             b.writeBlockPos(pos);
@@ -110,30 +122,16 @@ public final class RaveRed {
             ServerPlayer p = c.getSender();
             c.enqueueWork(() -> {
                 if (p == null || p.distanceToSqr(m.pos.getX() + 0.5, m.pos.getY() + 0.5, m.pos.getZ() + 0.5) > 160 * 160 || !p.level().hasChunkAt(m.pos)) return;
-                if (!(p.level().getBlockEntity(m.pos) instanceof PantallaVideoBlockEntity be) || be.dueno() == null) return;
-                byte[] d = com.miscelanea.movil.Clips.clipDe(p.server, be.dueno(), be.clip());
-                CANAL.send(net.minecraftforge.network.PacketDistributor.PLAYER.with(() -> p), new Video(be.dueno(), be.clip(), d == null ? new byte[0] : d));
+                if (!(p.level().getBlockEntity(m.pos) instanceof PantallaVideoBlockEntity be) || be.dueno() == null || be.video().isEmpty()) return;
+                var f = com.miscelanea.movil.fotos.DatosFotos.de(p.server).foto(be.video());
+                if (f == null || !f.video() || !f.dueno.equals(be.dueno())) {
+                    com.miscelanea.movil.red.MovilRed.enviar(p, com.miscelanea.movil.fotos.Fotos.APP.id(), "no_hay", b -> b.writeUtf(be.video(), com.miscelanea.movil.fotos.Fotos.LARGO_ID));
+                    return;
+                }
+                BlockPos pos = m.pos.immutable();
+                com.miscelanea.movil.fotos.Videos.mandar(p, f, () -> p.level().getBlockEntity(pos) instanceof PantallaVideoBlockEntity b2 && f.id.equals(b2.video())
+                        && com.miscelanea.movil.fotos.DatosFotos.de(p.server).foto(f.id) == f);
             });
-            c.setPacketHandled(true);
-        }
-    }
-
-    /** Servidor → cliente: los datos de un vídeo (de quién, cuál y el archivo; vacío si ya no existe). */
-    public record Video(java.util.UUID dueno, int clip, byte[] datos) {
-        void encode(FriendlyByteBuf b) {
-            b.writeUUID(dueno);
-            b.writeVarInt(clip);
-            b.writeByteArray(datos);
-        }
-
-        static Video decode(FriendlyByteBuf b) {
-            return new Video(b.readUUID(), b.readVarInt(), b.readByteArray(1_000_000));
-        }
-
-        static void handle(Video m, Supplier<NetworkEvent.Context> ctx) {
-            NetworkEvent.Context c = ctx.get();
-            c.enqueueWork(() -> net.minecraftforge.fml.DistExecutor.unsafeRunWhenOn(net.minecraftforge.api.distmarker.Dist.CLIENT, () -> () ->
-                    com.miscelanea.client.rave.VideosPantalla.recibir(m.dueno, m.clip, m.datos)));
             c.setPacketHandled(true);
         }
     }
@@ -200,15 +198,14 @@ public final class RaveRed {
     }
 
     static void registrar() {
-        CANAL.messageBuilder(Dj.class, 0, NetworkDirection.PLAY_TO_SERVER).encoder(Dj::encode).decoder(Dj::decode).consumerMainThread(Dj::handle).add();
-        CANAL.messageBuilder(Audio.class, 1, NetworkDirection.PLAY_TO_SERVER).encoder(Audio::encode).decoder(Audio::decode).consumerMainThread(Audio::handle).add();
-        CANAL.messageBuilder(PonerVideo.class, 2, NetworkDirection.PLAY_TO_SERVER).encoder(PonerVideo::encode).decoder(PonerVideo::decode).consumerMainThread(PonerVideo::handle).add();
-        CANAL.messageBuilder(PedirVideo.class, 3, NetworkDirection.PLAY_TO_SERVER).encoder(PedirVideo::encode).decoder(PedirVideo::decode).consumerMainThread(PedirVideo::handle).add();
-        CANAL.messageBuilder(Luces.class, 5, NetworkDirection.PLAY_TO_SERVER).encoder(Luces::encode).decoder(Luces::decode).consumerMainThread(Luces::handle).add();
+        CANAL.messageBuilder(Dj.class, 0, NetworkDirection.PLAY_TO_SERVER).encoder(Dj::encode).decoder(Dj::decode).consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(Dj::handle)).add();
+        CANAL.messageBuilder(Audio.class, 1, NetworkDirection.PLAY_TO_SERVER).encoder(Audio::encode).decoder(Audio::decode).consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(Audio::handle)).add();
+        CANAL.messageBuilder(PonerVideo.class, 2, NetworkDirection.PLAY_TO_SERVER).encoder(PonerVideo::encode).decoder(PonerVideo::decode).consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(PonerVideo::handle)).add();
+        CANAL.messageBuilder(PedirVideo.class, 3, NetworkDirection.PLAY_TO_SERVER).encoder(PedirVideo::encode).decoder(PedirVideo::decode).consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(PedirVideo::handle)).add();
+        CANAL.messageBuilder(Luces.class, 5, NetworkDirection.PLAY_TO_SERVER).encoder(Luces::encode).decoder(Luces::decode).consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(Luces::handle)).add();
         CANAL.messageBuilder(Puesto.class, 6, NetworkDirection.PLAY_TO_CLIENT).encoder(Puesto::encode).decoder(Puesto::decode).consumerMainThread(Puesto::handle).add();
-        CANAL.messageBuilder(Video.class, 4, NetworkDirection.PLAY_TO_CLIENT).encoder(Video::encode).decoder(Video::decode).consumerMainThread(Video::handle).add();
         CANAL.messageBuilder(QuitarAccesorio.class, 7, NetworkDirection.PLAY_TO_SERVER).encoder(QuitarAccesorio::encode).decoder(QuitarAccesorio::decode)
-                .consumerMainThread(QuitarAccesorio::handle).add();
+                .consumerMainThread(com.miscelanea.base.FiltroRed.filtrar(QuitarAccesorio::handle)).add();
     }
 
     /** Desde el cliente: quitarme la pulsera o el collar con la mano vacía. */
