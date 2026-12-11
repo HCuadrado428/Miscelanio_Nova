@@ -1,5 +1,7 @@
 package com.miscelanea.movil.llamadas;
 
+import net.minecraft.world.item.ItemStack;
+
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -29,6 +31,14 @@ public final class Llamada {
         long entro = -1;
         /** El último fotograma de su cámara de atrás que se ha reenviado (para la prueba en el juego). */
         byte[] ultimoFotograma;
+        /**
+         * Lo que llevaba en la cabeza la última vez que se miró (con la cámara de delante) y a quién de la llamada se le
+         * ha mandado ya: en las caras solo viaja cuando cambia, o a quien aún no lo tiene.
+         */
+        ItemStack casco = ItemStack.EMPTY;
+        final Set<UUID> cascoVisto = new HashSet<>();
+        /** El último estado que se le mandó, sin lo que depende del reloj (para no repetírselo si lo pide y no ha cambiado). */
+        EstadoLlamada enviado;
 
         Miembro(UUID id, String nombre, int estado) {
             this.id = id;
@@ -57,6 +67,8 @@ public final class Llamada {
     final Set<UUID> ocupadoAvisado = new HashSet<>();
     /** Los que tienen puesta su parte en la regla de la voz por esta llamada (para cambiar solo la suya). */
     Set<UUID> vozPuesta = new HashSet<>();
+    /** Si quien llama podía escribir en los chats al empezar (por si ya no está cuando toque apuntar la perdida en el chat). */
+    boolean podiaEscribir = true;
 
     Llamada(int id, UUID quien, int chat, String grupo, boolean video, long creada) {
         this.id = id;

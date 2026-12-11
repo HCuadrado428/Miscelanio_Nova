@@ -7649,5 +7649,6 @@
  "movil.miscelanea.llamadas.fin.no_puedes": "Ahora no puedes llamar",
  "key.miscelanea.llamada": "Coger / colgar llamada",
  "movil.miscelanea.llamadas.fin.sin_cobertura": "Fuera de cobertura",
- "movil.miscelanea.adjunto.llamada": "Llamada"
+ "movil.miscelanea.adjunto.llamada": "Llamada perdida",
+ "movil.miscelanea.adjunto.videollamada": "Videollamada perdida"
 }

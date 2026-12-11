@@ -102,6 +102,14 @@ public final class ChatsCliente {
         });
     }
 
+    /**
+     * Cómo se dice el aviso de una llamada perdida que hay en un chat. El servidor lo escribe sin texto (solo con su
+     * adjunto {@code llamada}): se dice aquí, en el idioma de cada uno.
+     */
+    public static String llamadaPerdida(boolean video) {
+        return adjunto(video ? "videollamada" : "llamada");
+    }
+
     /** Cómo se dice lo que lleva pegado un mensaje (una foto, una nota de voz...) cuando no lleva texto. */
     public static String adjunto(String tipo) {
         String clave = "movil.miscelanea.adjunto." + tipo;
@@ -184,7 +192,8 @@ public final class ChatsCliente {
             if (!avisar || viendo(chat)) return;
             Resumen r = CHATS.get(chat);
             boolean grupo = r != null && r.grupo();
-            String texto = m.texto().isEmpty() && !m.tipoAdjunto().isEmpty() ? adjunto(m.tipoAdjunto()) : m.texto();
+            String texto = m.tipoAdjunto().equals("llamada") ? llamadaPerdida(m.adjunto().getBoolean("video"))
+                    : m.texto().isEmpty() && !m.tipoAdjunto().isEmpty() ? adjunto(m.tipoAdjunto()) : m.texto();
             AvisoChat.mostrar(grupo ? r.nombre() : m.nombre(), grupo ? m.nombre() + ": " + texto : texto);
             sonarAviso();
         });

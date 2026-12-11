@@ -28,6 +28,14 @@ public record EstadoLlamada(int id, boolean video, int chat, String nombre, UUID
         return null;
     }
 
+    /**
+     * Lo mismo sin lo que cambia solo con el reloj (lo que lleva en curso y lo que le queda sonando): para saber si dos
+     * estados dicen lo mismo.
+     */
+    public EstadoLlamada sinReloj() {
+        return new EstadoLlamada(id, video, chat, nombre, quien, msEnCurso < 0 ? -1 : 0, 0, vozServidor, presupuesto, gente);
+    }
+
     public void escribir(FriendlyByteBuf b) {
         b.writeVarInt(id);
         b.writeBoolean(video);

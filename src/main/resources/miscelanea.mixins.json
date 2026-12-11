@@ -37,7 +37,6 @@
     "ObjetoSueltoMixin",
     "CongelarMixin",
     "CongelarMovimientoMixin",
-    "ConexionJuegoAccessor",
     "CanalAccessor"
   ],
   "client": [

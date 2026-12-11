@@ -4,7 +4,6 @@ import com.miscelanea.ConfigServidor;
 import com.miscelanea.Miscelanea;
 import com.miscelanea.logros.LogrosMiscelanea;
 import com.miscelanea.mixin.CanalAccessor;
-import com.miscelanea.mixin.ConexionJuegoAccessor;
 import com.miscelanea.movil.AppMovil;
 import com.miscelanea.movil.Apps;
 import com.miscelanea.movil.Movil;
@@ -57,11 +56,13 @@ import java.util.function.Predicate;
  *
  * <p>Lo que puede pedir un cliente (app {@code llamadas}): {@code llamar} a alguien, {@code llamar_grupo} a un chat de
  * grupo, {@code coger}, {@code colgar} (o rechazar, si le está sonando), silenciar su {@code micro}, cambiar su
- * {@code camara}, mandar un {@code fotograma} de su cámara de atrás y marcar las perdidas como {@code visto}.
+ * {@code camara}, mandar un {@code fotograma} de su cámara de atrás, marcar las perdidas como {@code visto} y pedir
+ * otra vez el {@code estado} de su llamada (solo se le manda si ha cambiado desde el último que recibió).
  *
  * <p>Lo que recibe: el {@code estado} de su llamada cada vez que cambia, el {@code fin} con su motivo, unas veces por
- * segundo las {@code caras} de los demás (giro de cabeza, si hablan, lo que llevan en la cabeza y el color de su cielo:
- * con eso su móvil dibuja a cada uno en local, sin vídeo) y los {@code fotograma} de quien tiene la cámara de atrás.
+ * segundo las {@code caras} de los demás (giro de cabeza, si hablan y el color de su cielo; lo que llevan en la cabeza,
+ * solo cuando cambia: con eso su móvil dibuja a cada uno en local, sin vídeo) y los {@code fotograma} de quien tiene la
+ * cámara de atrás.
  * El historial va en sus datos guardados del móvil ({@code h}: lista, la más nueva primero; {@code sin_ver}).
  *
  * <p>De Miscelánea se conservan: el tono de cada contacto y el modo silencio de Ajustes, la cobertura (opcional: por
@@ -170,7 +171,8 @@ public final class Llamadas {
      */
     public static Predicate<ServerPlayer> canalLibre = j -> {
         if (j.connection == null) return false;
-        Connection c = ((ConexionJuegoAccessor) j.connection).miscelanea$conexion();
+        // (en Forge, connection es público: lo abre su access transformer y lo usa su propio NetworkHooks)
+        Connection c = j.connection.connection;
         Channel canal = c == null ? null : ((CanalAccessor) c).miscelanea$canal();
         // sin canal (un jugador de mentira) no hay nada que se pueda atascar
         return canal == null || canal.isWritable();
@@ -217,9 +219,10 @@ public final class Llamadas {
         MovilRed.alRecibir(app, "camara", (j, b) -> camara(j, b.readVarInt()));
         MovilRed.alRecibir(app, "fotograma", (j, b) -> fotograma(j, b.readByteArray(MAX_FOTOGRAMA)));
         MovilRed.alRecibir(app, "visto", (j, b) -> visto(j));
+        // pedir otra vez el estado: solo se manda si ha cambiado desde el último que se le mandó
         MovilRed.alRecibir(app, "estado", (j, b) -> {
             Llamada l = DE.get(j.getUUID());
-            if (l != null) enviarEstado(j.server, l, j.getUUID());
+            if (l != null) enviarEstado(j.server, l, j.getUUID(), true);
         });
         // al entrar: su historial y si hay videollamadas en este servidor
         Movil.alEntrar(app, j -> {
@@ -306,8 +309,9 @@ public final class Llamadas {
     // ------------------------------------------------------------------ las reglas
 
     /**
-     * Si {@code a} puede llamar a {@code b} por las reglas de los chats: a un admin en vanish solo si él tiene chat
-     * contigo (las mismas que {@link Chats#permisoAbrir}, que llevará el vanish, o que ya haya un chat entre los dos).
+     * Si {@code a} puede llamar a {@code b} por las reglas de los chats: las mismas que {@link Chats#permisoAbrir}, o
+     * que ya haya un chat entre los dos. Que haya chat no basta para que le suene a un admin en vanish: eso lo mira
+     * {@link #alcanzable}.
      */
     public static boolean permitido(ServerPlayer a, UUID b) {
         if (!permisoLlamar.test(a, b)) return false;
@@ -315,20 +319,22 @@ public final class Llamadas {
     }
 
     /**
-     * Si ese jugador puede estar en una llamada ahora: lleva el móvil, no lo tiene quitado ni retenido por un admin y
-     * nada más se lo impide ({@link #puedeUsar}).
+     * Si ese jugador puede estar en una llamada ahora: la app Teléfono está activa en el servidor (si se apaga a mitad
+     * de una, ya no se atiende ni colgar: el repaso saca a todos), lleva el móvil, no lo tiene quitado ni retenido por un
+     * admin y nada más se lo impide ({@link #puedeUsar}).
      */
     public static boolean puedeEstar(ServerPlayer j) {
-        return j != null && !j.hasDisconnected() && Movil.tieneMovil(j) && !MovilRed.CANAL.bloqueado.test(j) && !MovilRed.retenido.test(j)
-                && puedeUsar.test(j);
+        return j != null && !j.hasDisconnected() && Apps.activa(APP.id()) && Movil.tieneMovil(j) && !MovilRed.CANAL.bloqueado.test(j)
+                && !MovilRed.retenido.test(j) && puedeUsar.test(j);
     }
 
     /**
-     * Ese jugador si se le puede llamar ahora desde {@code a}: está, lleva móvil, nada se lo impide y {@link #permitido}.
-     * Si no, null: desde fuera no se distingue por qué (de un admin en vanish no se sabe ni que está conectado).
+     * Ese jugador si se le puede llamar ahora desde {@code a}: {@code a} le ve conectado, lleva móvil, nada se lo impide
+     * y {@link #permitido}. Si no, null: desde fuera no se distingue por qué. A un admin en vanish no le suena aunque
+     * ya tuvieran chat (si sonara, quien llama sabría que está conectado): la misma regla que en la llamada de grupo.
      */
     public static ServerPlayer alcanzable(ServerPlayer a, UUID b) {
-        if (b == null || b.equals(a.getUUID()) || !permitido(a, b)) return null;
+        if (b == null || b.equals(a.getUUID()) || !permitido(a, b) || !Agenda.seVeConectado(a, b)) return null;
         ServerPlayer jb = Agenda.conectado(b);
         return puedeEstar(jb) ? jb : null;
     }
@@ -417,13 +423,18 @@ public final class Llamadas {
 
     /**
      * {@code a} llama a {@code b}. Si no se puede, a {@code a} le llega el {@code fin} con el motivo (ocupado, no
-     * disponible, fuera de cobertura...) y se apunta en su historial.
+     * disponible, fuera de cobertura...) y se apunta en su historial. Una petición que no tiene sentido (a sí mismo)
+     * también contesta con un fin, para que su móvil no se quede en «Llamando…».
      *
      * @return la llamada, o null si no ha empezado a sonar
      */
     public static Llamada llamar(ServerPlayer a, UUID b, boolean video) {
-        if (!Apps.activa(APP.id()) || DE.containsKey(a.getUUID()) || b == null || b.equals(a.getUUID())) return null;
+        if (!Apps.activa(APP.id()) || yaEnUna(a)) return null;
         MinecraftServer s = a.server;
+        if (b == null || b.equals(a.getUUID())) {
+            fin(s, a.getUUID(), FIN_NO_PUEDES, "");
+            return null;
+        }
         video = video && videoActivo();
         String nombreB = DatosChats.de(s).nombre(b);
         if (!puedeEmpezar(a, nombreB)) return null;
@@ -467,11 +478,15 @@ public final class Llamadas {
      * @return la llamada, o null si no ha empezado a sonar
      */
     public static Llamada llamarGrupo(ServerPlayer a, int chat, boolean video) {
-        if (!Apps.activa(APP.id()) || DE.containsKey(a.getUUID())) return null;
+        if (!Apps.activa(APP.id()) || yaEnUna(a)) return null;
         MinecraftServer s = a.server;
         video = video && videoActivo();
         Chat c = DatosChats.de(s).chat(chat);
-        if (c == null || !c.grupo || !c.es(a.getUUID())) return null;
+        if (c == null || !c.grupo || !c.es(a.getUUID())) {
+            // no existe o no es suyo (no se distingue): que su móvil no se quede en «Llamando…»
+            fin(s, a.getUUID(), FIN_NO_PUEDES, "");
+            return null;
+        }
         if (!puedeEmpezar(a, c.nombre)) return null;
         long ahora = reloj.getAsLong();
         if (!dejaIntentar(a.getUUID(), pareja(a.getUUID(), c.id), ahora)) {
@@ -499,6 +514,17 @@ public final class Llamadas {
     }
 
     /**
+     * Si {@code a} ya está en una llamada (o le está sonando una). Si pide otra es que su móvil no lo sabía: se le
+     * vuelve a decir cuál es la suya (un fin le cerraría la pantalla de la que tiene).
+     */
+    private static boolean yaEnUna(ServerPlayer a) {
+        Llamada l = DE.get(a.getUUID());
+        if (l == null) return false;
+        enviarEstado(a.server, l, a.getUUID());
+        return true;
+    }
+
+    /**
      * Si {@code a} puede empezar una llamada ahora ({@link #puedeLlamar} y {@link #puedeEstar}). Si no, y lleva el
      * móvil, le llega {@link #FIN_NO_PUEDES} (sin móvil no hay pantalla de llamada que cerrar).
      */
@@ -513,6 +539,7 @@ public final class Llamadas {
         Llamada.Miembro yo = meter(l, a, Llamada.DENTRO);
         yo.entro = ahora;
         yo.camara = video ? Llamada.CAM_DELANTERA : Llamada.CAM_NO;
+        l.podiaEscribir = Chats.puedeEscribir.test(a);
         LLAMADAS.put(l.id, l);
         return l;
     }
@@ -600,17 +627,26 @@ public final class Llamadas {
     }
 
     /**
-     * Mira si ese jugador puede seguir en su llamada (lleva el móvil, nada se lo impide, sigue teniendo permiso, está
-     * a tiro de alguien y, si es de grupo, sigue en el grupo); si no, le saca. Se hace cada segundo con todos los que
-     * están en una llamada.
+     * Mira si ese jugador puede seguir en su llamada (la app sigue activa, lleva el móvil, nada se lo impide, sigue
+     * teniendo permiso, está a tiro de alguien y, si es de grupo, sigue en el grupo); si no, le saca (se le dice que se
+     * ha cortado). Y si se han apagado las videollamadas en mitad de una, le apaga la cámara: la llamada sigue con voz.
+     * Se hace cada segundo con todos los que están en una llamada.
      * @return si se le ha sacado
      */
     public static boolean revisar(ServerPlayer j) {
         Llamada l = DE.get(j.getUUID());
         if (l == null) return false;
-        if (puedeEstar(j) && sigueEnGrupo(j.server, l, j.getUUID()) && sigueConPermiso(j, l) && conCobertura(j, l)) return false;
-        salir(j.server, j.getUUID(), FIN_CORTADA);
-        return true;
+        if (!puedeEstar(j) || !sigueEnGrupo(j.server, l, j.getUUID()) || !sigueConPermiso(j, l) || !conCobertura(j, l)) {
+            salir(j.server, j.getUUID(), FIN_CORTADA);
+            return true;
+        }
+        Llamada.Miembro m = l.miembro(j.getUUID());
+        if (m.camara != Llamada.CAM_NO && !videoActivo()) {
+            m.camara = Llamada.CAM_NO;
+            m.ultimoFotograma = null;
+            cambiada(j.server, l);
+        }
+        return false;
     }
 
     /** Alguien ha dejado de estar en ese grupo de chat: se saca de su llamada a quien ya no está en él. */
@@ -685,16 +721,28 @@ public final class Llamadas {
 
     // ------------------------------------------------------------------ micro y cámara
 
-    /** Silencia (o no) el micro de ese jugador en su llamada. @return si estaba en una */
+    /**
+     * Silencia (o no) el micro de ese jugador en su llamada. Solo quien ya está dentro (a quien aún le suena no tiene
+     * micro que tocar). Si ya lo tenía así, no se avisa a nadie.
+     *
+     * @return si está dentro de una llamada y su micro queda así
+     */
     public static boolean silenciar(ServerPlayer j, boolean silenciado) {
         Llamada l = DE.get(j.getUUID());
         if (l == null || !puedeEstar(j)) return false;
-        l.miembro(j.getUUID()).silenciado = silenciado;
+        Llamada.Miembro m = l.miembro(j.getUUID());
+        if (m.estado != Llamada.DENTRO) return false;
+        if (m.silenciado == silenciado) return true;
+        m.silenciado = silenciado;
         cambiada(j.server, l);
         return true;
     }
 
-    /** Cambia la cámara de ese jugador ({@link Llamada#CAM_NO}, delantera o trasera). @return si ha cambiado */
+    /**
+     * Cambia la cámara de ese jugador ({@link Llamada#CAM_NO}, delantera o trasera). Si ya tenía esa, no se avisa a nadie.
+     *
+     * @return si su cámara queda así
+     */
     public static boolean camara(ServerPlayer j, int camara) {
         Llamada l = DE.get(j.getUUID());
         if (l == null || !puedeEstar(j) || camara < Llamada.CAM_NO || camara > Llamada.CAM_TRASERA) return false;
@@ -702,6 +750,7 @@ public final class Llamadas {
         if (camara != Llamada.CAM_NO && !videoActivo()) return false;
         Llamada.Miembro m = l.miembro(j.getUUID());
         if (m.estado != Llamada.DENTRO) return false;
+        if (m.camara == camara) return true;
         m.camara = camara;
         if (camara != Llamada.CAM_TRASERA) m.ultimoFotograma = null;
         if (camara != Llamada.CAM_NO && !l.video) {
@@ -844,8 +893,21 @@ public final class Llamadas {
         for (UUID u : new ArrayList<>(l.miembros.keySet())) enviarEstado(s, l, u);
     }
 
+    /**
+     * Si en esa llamada {@code para} sabe de {@code quien}: en una de grupo, de un admin en vanish no se sabe nada (ni
+     * que está, ni su cara), salvo que sea quien llama.
+     */
+    private static boolean sabeDe(Llamada l, ServerPlayer para, UUID quien) {
+        return !l.esGrupo() || quien.equals(para.getUUID()) || quien.equals(l.quien) || Agenda.seVeConectado(para, quien);
+    }
+
     /** El estado de su llamada, como lo ve ese jugador. */
     static void enviarEstado(MinecraftServer s, Llamada l, UUID para) {
+        enviarEstado(s, l, para, false);
+    }
+
+    /** @param soloSiCambia si no se manda cuando dice lo mismo que el último que se le mandó (salvo los relojes) */
+    static void enviarEstado(MinecraftServer s, Llamada l, UUID para, boolean soloSiCambia) {
         ServerPlayer j = Agenda.conectado(para);
         Llamada.Miembro yo = l.miembro(para);
         if (j == null || yo == null) return;
@@ -857,11 +919,14 @@ public final class Llamadas {
         List<EstadoLlamada.Persona> gente = new ArrayList<>();
         for (Llamada.Miembro m : l.miembros.values()) {
             // en una de grupo, de un admin en vanish no se sabe nada (salvo que llame él)
-            if (l.esGrupo() && !m.id.equals(para) && !m.id.equals(l.quien) && !Agenda.seVeConectado(j, m.id)) continue;
+            if (!sabeDe(l, j, m.id)) continue;
             gente.add(new EstadoLlamada.Persona(m.id, m.nombre, m.estado, m.camara, m.silenciado, Voz.conectado(m.id)));
         }
         EstadoLlamada e = new EstadoLlamada(l.id, l.video, l.chat, nombre, l.quien,
                 l.inicio < 0 ? -1 : (int) Math.min(Integer.MAX_VALUE, ahora - l.inicio), queda, Voz.disponible(), presupuesto, gente);
+        EstadoLlamada fijo = e.sinReloj();
+        if (soloSiCambia && fijo.equals(yo.enviado)) return;
+        yo.enviado = fijo;
         MovilRed.enviar(j, APP.id(), "estado", e::escribir);
     }
 
@@ -877,22 +942,38 @@ public final class Llamadas {
 
     /**
      * Lo que cada uno de los de dentro necesita para dibujar a los demás sin vídeo: si hablan y, de los que tienen la
-     * cámara de delante, el giro de la cabeza, lo que llevan puesto en ella y el color de su cielo.
+     * cámara de delante, el giro de la cabeza, lo que llevan puesto en ella y el color de su cielo. Cada
+     * {@link #TICS_CARAS} tics (y en las pruebas, a mano).
+     *
+     * <p>Lo que llevan en la cabeza (una cabeza de jugador pesa lo suyo) no va cada vez: solo cuando cambia, y a quien
+     * aún no lo tiene (el que entra después). Y, como en el estado, en una de grupo no va la cara de un admin en vanish.
      */
-    private static void enviarCaras(MinecraftServer s, Llamada l, long ahora) {
+    public static void enviarCaras(MinecraftServer s, Llamada l, long ahora) {
         List<Llamada.Miembro> dentro = l.dentro();
         if (dentro.size() < 2) return;
-        List<Cara> caras = new ArrayList<>();
+        Map<Llamada.Miembro, Cara> caras = new LinkedHashMap<>();
         for (Llamada.Miembro m : dentro) {
             ServerPlayer p = Agenda.conectado(m.id);
             if (p == null) continue;
             boolean delante = m.camara == Llamada.CAM_DELANTERA;
-            caras.add(new Cara(m.id, delante ? Mth.wrapDegrees(p.getYHeadRot() - p.yBodyRot) : 0F, delante ? p.getXRot() : 0F,
-                    Voz.habla(m.id, ahora) && !m.silenciado, delante ? casco(p) : ItemStack.EMPTY, delante ? cielo(p) : 0));
+            ItemStack casco = delante ? casco(p) : ItemStack.EMPTY;
+            if (!ItemStack.matches(casco, m.casco)) {
+                m.casco = casco;
+                m.cascoVisto.clear();
+            }
+            caras.put(m, new Cara(m.id, delante ? Mth.wrapDegrees(p.getYHeadRot() - p.yBodyRot) : 0F, delante ? p.getXRot() : 0F,
+                    Voz.habla(m.id, ahora) && !m.silenciado, null, delante ? cielo(p) : 0));
         }
         for (Llamada.Miembro para : dentro) {
             ServerPlayer j = Agenda.conectado(para.id);
-            if (j != null) MovilRed.enviar(j, APP.id(), "caras", b -> b.writeCollection(caras, (x, c) -> c.escribir(x)));
+            if (j == null) continue;
+            List<Cara> suyas = new ArrayList<>();
+            caras.forEach((m, c) -> {
+                if (!sabeDe(l, j, m.id)) return;
+                // el casco, solo la primera vez que le llega el que lleva ahora
+                suyas.add(m.cascoVisto.add(para.id) ? c.conCasco(m.casco) : c);
+            });
+            if (!suyas.isEmpty()) MovilRed.enviar(j, APP.id(), "caras", b -> b.writeCollection(suyas, (x, c) -> c.escribir(x)));
         }
     }
 
@@ -944,12 +1025,19 @@ public final class Llamadas {
     }
 
     /**
-     * En el chat entre los dos queda «Llamada perdida», de parte de quien llamó (y a él le llega como un mensaje). Solo
-     * si ese chat ya existía (si se abriera uno, quedaría abierta una vía para llamar a un admin en vanish) y si no hay
+     * En el chat entre los dos queda la llamada perdida, de parte de quien llamó (y a él le llega como un mensaje). Solo
+     * si ese chat ya existía (si se abriera uno, quedaría abierta una vía para llamar a un admin en vanish), si quien
+     * llamó puede escribir en los chats ({@link Chats#puedeEscribir}: un silenciado no deja nada en ellos) y si no hay
      * otra de hace menos de {@link #PERDIDA_EN_CHAT_MS} (contra el spam).
+     *
+     * <p>El mensaje va sin texto: solo con su adjunto ({@code tipo=llamada}, {@code video}). Cada móvil lo dice en su
+     * idioma («Llamada perdida» o «Videollamada perdida»).
      */
     private static void escribirPerdida(MinecraftServer s, Llamada l, UUID quien, long ahora) {
         if (!Apps.activa(Chats.APP.id())) return;
+        // si quien llamó ya no está (se ha ido mientras sonaba), vale lo que podía al empezar a llamar
+        ServerPlayer autor = Agenda.conectado(l.quien);
+        if (autor != null ? !Chats.puedeEscribir.test(autor) : !l.podiaEscribir) return;
         DatosChats d = DatosChats.de(s);
         Chat c = d.privado(l.quien, quien);
         if (c == null) return;
@@ -959,7 +1047,7 @@ public final class Llamadas {
         CompoundTag adjunto = new CompoundTag();
         adjunto.putString("tipo", "llamada");
         adjunto.putBoolean("video", l.video);
-        Chats.escribir(s, c, l.quien, d.nombre(l.quien), l.video ? "Videollamada perdida" : "Llamada perdida", adjunto);
+        Chats.escribir(s, c, l.quien, d.nombre(l.quien), "", adjunto);
     }
 
     /**

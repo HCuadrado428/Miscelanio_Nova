@@ -23,6 +23,7 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.client.settings.KeyConflictContext;
 import org.lwjgl.glfw.GLFW;
 
@@ -259,7 +260,11 @@ public final class LlamadasCliente {
                 Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(MovilRegistro.COLGAR.get(), 1.0F));
         });
         MovilCliente.alRecibir(app, "caras", b -> {
-            for (Cara c : b.readList(Cara::leer)) CARAS.put(c.id(), c);
+            for (Cara c : b.readList(Cara::leer)) {
+                // lo que lleva en la cabeza solo viene cuando cambia: si no viene, sigue con lo que llevaba
+                Cara antes = CARAS.get(c.id());
+                CARAS.put(c.id(), c.casco() != null ? c : c.conCasco(antes == null ? ItemStack.EMPTY : antes.casco()));
+            }
         });
         MovilCliente.alRecibir(app, "fotograma", b -> {
             UUID de = b.readUUID();

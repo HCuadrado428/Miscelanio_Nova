@@ -271,6 +271,9 @@ public class VistaMoviles extends VistaModeracion {
                         ? I18n.get("panel.miscelanea.moviles.video") + " " + VideosCliente.tiempo(m.adjunto().getInt("duracion")) : I18n.get("panel.miscelanea.moviles.foto");
                 String texto = conFoto ? "[" + queEs + "] " + m.texto()
                         : conVoz ? "[" + I18n.get("panel.miscelanea.moviles.nota_voz") + " " + VideosCliente.tiempo(m.adjunto().getInt("ms")) + "] " + m.texto()
+                        // la llamada perdida va sin texto: la dice cada cliente por su adjunto, como en el chat del móvil
+                        : "llamada".equals(m.tipoAdjunto())
+                        ? "[" + com.miscelanea.client.movil.chats.ChatsCliente.llamadaPerdida(m.adjunto().getBoolean("video")) + "] " + m.texto()
                         : m.tipoAdjunto().isEmpty() ? m.texto() : "[" + m.tipoAdjunto() + "] " + m.texto();
                 PanelUi.Fila.Pulsar pulsar = conFoto ? (mx, my, fx, fy, fw) -> verFoto(idFoto) : conVoz ? (mx, my, fx, fy, fw) -> oirNota(idNota) : null;
                 filas.add(new PanelUi.Fila(m.n(), Component.literal(texto), (g, fx, fy, fw, fh, mx, my, encima) -> {

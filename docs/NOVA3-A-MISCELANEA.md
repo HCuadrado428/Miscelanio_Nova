@@ -393,9 +393,39 @@ voz, vídeos y la mesa de DJ).
   `shaders`, `descargar` y `decodificar`: están en `client.base.ImagenesGl`. Las claves de idioma del móvil viejo se dejan.
 - **Datos:** el registro de llamadas viejo (`perfiles[].llamadas`) se trae una vez al historial nuevo
   (`ImportarHistorial`, marca `general.llamadas.importado` en `miscelanea_movil_nova.dat`); el archivo viejo no se toca.
+  La marca solo se pone si se ha leído entero (ver los arreglos de la revisión, abajo).
 - **No se trae (pregunta al dueño):** el número oculto (#31#) y su logro `numero_oculto` (queda sin forma de conseguirse),
   la llamada en espera (en Nova da «ocupado») y el botón de manos libres (guardar el móvil ya deja la llamada en marcha).
   Los números y el teclado se fueron con P1.
+
+### Arreglos de la revisión de `nova-movil-3` (decisiones)
+- **Vanish entre dos** (`Llamadas.alcanzable`): además de `permitido`, quien llama tiene que ver conectado al otro
+  (`Agenda.seVeConectado`), como en la de grupo. A un admin en vanish no le suena aunque ya hubiera chat: da «no
+  disponible», igual que un desconectado. Él sí puede llamar. Las **caras** de una de grupo llevan el mismo filtro que el
+  estado (`Llamadas.sabeDe`).
+- **App apagada a mitad de llamada:** `puedeEstar` mira `Apps.activa("llamadas")` (con la app apagada el canal ya no atiende
+  ni `colgar`), así que el repaso de cada segundo saca a todos con `FIN_CORTADA`. Con `movil.llamadas.video` apagado, el
+  repaso apaga las cámaras y la llamada sigue con voz. A los clientes no se les vuelve a mandar `llamadas/config` ni la
+  lista de apps al cambiar la configuración (eso sigue siendo solo al entrar, como en todas las apps).
+- **Llamada perdida en el chat:** el servidor escribe el mensaje **sin texto**, solo con el adjunto `tipo=llamada` + `video`;
+  lo dice el cliente (`ChatsCliente.llamadaPerdida`, claves `movil.miscelanea.adjunto.llamada` y `.videollamada`) en la
+  burbuja, en el aviso y en la lista de chats (`Chats.tipoEnResumen` da `videollamada`). Pasa por `Chats.puedeEscribir` de
+  quien llamó (si ya no está conectado, vale lo que podía al empezar la llamada: `Llamada.podiaEscribir`). La moderación
+  (`nova-panel-2`) verá esos mensajes con el texto vacío: que los pinte por su adjunto.
+- **Caras:** el casco (con `SkullOwner`) ya no va cada 5 tics: `Cara.casco` es null si no viene, y solo viene cuando cambia
+  o para quien aún no lo tiene (`Llamada.Miembro.casco` y `cascoVisto`); el cliente se queda con el último.
+- **Menores:** `micro` y `camara` no avisan si no cambia nada (y devuelven true); `micro` pide estar dentro (no sonando);
+  la acción `estado` (ningún cliente la usa aún) solo contesta si lo que vería ha cambiado (`EstadoLlamada.sinReloj`); un
+  `llamar`/`llamar_grupo` que no tiene sentido (a uno mismo, a un grupo que no es suyo) contesta `FIN_NO_PUEDES`, y si ya
+  estaba en una llamada se le vuelve a mandar su estado (un fin le cerraría la suya). Lo que el canal ni entrega (app
+  apagada, sin móvil, tope por segundo) sigue sin respuesta: el cliente deja de esperar a los 5 s.
+- **`ConexionJuegoAccessor` fuera:** `ServerGamePacketListenerImpl.connection` es privado en 1.20.1, pero Forge lo abre con
+  su access transformer (`f_9742_`, lo usa `NetworkHooks`), así que `j.connection.connection` compila sin AT propio.
+  `CanalAccessor` se queda (Forge tiene `Connection.channel()`; se puede cambiar cuando se quiera).
+- **`ImportarHistorial`:** la marca `importado` solo se pone si el archivo se leyó entero y se trajo lo de todos. Si no,
+  queda `general.llamadas.importando` (`intentos`, `proximo`, `perfiles`) y se reintenta pasado un minuto, hasta 3 veces;
+  a la tercera se deja con `importado.roto`. Cada jugador es todo o nada (su historial se arma entero antes de guardarlo)
+  y el reintento no toca a quien ya lo tiene. `ImportarAjustes` sigue marcando a la primera (no se pidió cambiarlo).
 
 ## Junta 2 (`nova-junta-2`): `nova-panel-2` + `nova-movil-2` (lo último) + `nova-movil-3`
 Sale de `nova-panel-2` (que ya lleva la junta 1 y un `nova-movil-2` de antes de su revisión) y fusiona (merge, sin
@@ -438,6 +468,11 @@ con las llamadas.
 **Arreglo de paso (es de `nova-panel-2`):** `VistaMoviles.iniciarFotos` guardaba en cada fila un `subList` de
 `ModeracionCliente.FOTOS`; si llegaba otra página antes de rehacer la lista, el juego se cerraba al dibujar
 (`ConcurrentModificationException`, visto en el paso 522 de la prueba en el juego). Ahora cada fila guarda una copia.
+
+**Segunda fusión de `nova-movil-3`** (sus arreglos de revisión, `dcf2559..62e8e65`): choques en CHANGELOG (su línea de
+arreglos va con el móvil 3, antes del panel 2), en este diseño (su apartado, antes de este) y en `miscelanea.mixins.json`
+(fuera `ConexionJuegoAccessor`, se queda `CanalAccessor` al final). Lo que pedía a la moderación: Móvil → Chats pinta la
+llamada perdida por su adjunto (`tipo=llamada` + `video`, con `ChatsCliente.llamadaPerdida`), porque ya va sin texto.
 
 **Para volver a fusionar** `nova-movil-3` o `nova-panel-2` cuando cambien: los choques volverán a salir en los mismos
 sitios. Lo que `nova-panel-2` toque del teléfono viejo (`viejo.*`, `historialViejo`, `telefonoViejo`) aquí no existe:

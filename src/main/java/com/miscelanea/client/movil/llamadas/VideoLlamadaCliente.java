@@ -92,32 +92,50 @@ public final class VideoLlamadaCliente {
         FONDO.execute(() -> {
             NativeImage img = null;
             try {
-                BufferedImage b = Imagenes.leerJpeg(jpeg, Llamadas.MAX_LADO_VIDEO);
-                int w = b.getWidth(), h = b.getHeight();
-                int[] px = Imagenes.enteros(b);
-                img = new NativeImage(w, h, false);
-                for (int y = 0; y < h; y++)
-                    for (int x = 0; x < w; x++) {
-                        int c = px[y * w + x];
-                        img.setPixelRGBA(x, y, 0xFF000000 | ((c & 0xFF) << 16) | (c & 0xFF00) | ((c >> 16) & 0xFF));
-                    }
-            } catch (Imagenes.NoVale | RuntimeException e) {
-                if (img != null) img.close();
-                img = null;
+                img = imagen(jpeg);
+            } catch (Imagenes.NoVale | RuntimeException | Error e) {
+                // un fotograma que no vale (o que no cabe en memoria) se tira: se sigue viendo el anterior
+            } finally {
+                // pase lo que pase se vuelve al hilo del juego: si no, esa persona se quedaría «descomprimiendo» para siempre
+                NativeImage listo = img;
+                Minecraft.getInstance().execute(() -> entregar(de, p, gen, listo));
             }
-            NativeImage listo = img;
-            Minecraft.getInstance().execute(() -> {
-                if (gen != generacion || PANTALLAS.get(de) != p) {
-                    if (listo != null) listo.close();
-                    return;
-                }
-                if (listo != null) mostrar(p, listo);
-                p.descomprimiendo = false;
-                byte[] otro = p.siguiente;
-                p.siguiente = null;
-                if (otro != null) descomprimir(de, p, otro);
-            });
         });
+    }
+
+    /** El JPEG como imagen del juego. Si falla a medias, no deja nada sin cerrar. */
+    private static NativeImage imagen(byte[] jpeg) throws Imagenes.NoVale {
+        BufferedImage b = Imagenes.leerJpeg(jpeg, Llamadas.MAX_LADO_VIDEO);
+        int w = b.getWidth(), h = b.getHeight();
+        int[] px = Imagenes.enteros(b);
+        NativeImage img = new NativeImage(w, h, false);
+        try {
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++) {
+                    int c = px[y * w + x];
+                    img.setPixelRGBA(x, y, 0xFF000000 | ((c & 0xFF) << 16) | (c & 0xFF00) | ((c >> 16) & 0xFF));
+                }
+            return img;
+        } catch (RuntimeException | Error e) {
+            img.close();
+            throw e;
+        }
+    }
+
+    /** En el hilo del juego: enseña el fotograma descomprimido (o nada, si no valía) y sigue con el que esté esperando. */
+    private static void entregar(UUID de, Pantalla p, int gen, NativeImage listo) {
+        if (gen != generacion || PANTALLAS.get(de) != p) {
+            if (listo != null) listo.close();
+            return;
+        }
+        try {
+            if (listo != null) mostrar(p, listo);
+        } finally {
+            p.descomprimiendo = false;
+            byte[] otro = p.siguiente;
+            p.siguiente = null;
+            if (otro != null) descomprimir(de, p, otro);
+        }
     }
 
     /** Copia el fotograma a la textura (que se rehace solo si cambia de tamaño) y la sube. */

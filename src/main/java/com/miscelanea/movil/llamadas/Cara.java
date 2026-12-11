@@ -8,6 +8,9 @@ import java.util.UUID;
 /**
  * Lo que hace falta para dibujar a alguien de la llamada en el móvil de los demás, sin vídeo: si habla y, si tiene la
  * cámara de delante, cómo tiene girada la cabeza respecto al cuerpo, lo que lleva en ella y el color de su cielo.
+ *
+ * @param casco lo que lleva en la cabeza, o null si no viene: solo viaja cuando cambia (una cabeza de jugador pesa lo
+ *              suyo para mandarla varias veces por segundo), y mientras no venga sigue siendo lo último que llegó
  */
 public record Cara(UUID id, float giro, float inclinacion, boolean habla, ItemStack casco, int cielo) {
 
@@ -16,15 +19,21 @@ public record Cara(UUID id, float giro, float inclinacion, boolean habla, ItemSt
         b.writeFloat(giro);
         b.writeFloat(inclinacion);
         b.writeBoolean(habla);
-        b.writeItem(casco);
+        b.writeBoolean(casco != null);
+        if (casco != null) b.writeItem(casco);
         b.writeInt(cielo);
+    }
+
+    /** La misma cara con eso en la cabeza. */
+    public Cara conCasco(ItemStack otro) {
+        return new Cara(id, giro, inclinacion, habla, otro, cielo);
     }
 
     public static Cara leer(FriendlyByteBuf b) {
         UUID id = b.readUUID();
         float giro = b.readFloat(), inclinacion = b.readFloat();
         boolean habla = b.readBoolean();
-        ItemStack casco = b.readItem();
+        ItemStack casco = b.readBoolean() ? b.readItem() : null;
         int cielo = b.readInt();
         // lo que venga raro, a lo que tiene sentido
         if (!Float.isFinite(giro)) giro = 0F;
