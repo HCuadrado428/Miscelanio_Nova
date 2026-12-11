@@ -2,6 +2,7 @@ package com.miscelanea.pruebas;
 
 import com.miscelanea.ConfigServidor;
 import com.miscelanea.Miscelanea;
+import com.miscelanea.movil.Apps;
 import com.miscelanea.movil.Movil;
 import com.miscelanea.movil.MovilRegistro;
 import com.miscelanea.movil.PoseMovil;
@@ -13,6 +14,7 @@ import com.miscelanea.movil.chats.DatosChats;
 import com.miscelanea.movil.chats.Mensaje;
 import com.miscelanea.movil.datos.DatosMovil;
 import com.miscelanea.movil.fotos.Imagenes;
+import com.miscelanea.movil.llamadas.Cara;
 import com.miscelanea.movil.llamadas.EstadoLlamada;
 import com.miscelanea.movil.llamadas.ImportarHistorial;
 import com.miscelanea.movil.llamadas.Jpeg;
@@ -31,8 +33,11 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraftforge.common.util.FakePlayerFactory;
 import net.minecraftforge.gametest.GameTestHolder;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
@@ -234,7 +239,7 @@ public class LlamadasPruebas {
         comprobar(Llamadas.sinVer(h.getLevel().getServer(), b.getUUID()) == 1, "no cuenta como perdida sin ver");
         Chat c = DatosChats.de(h.getLevel().getServer()).privado(a.getUUID(), b.getUUID());
         Mensaje m = c == null ? null : c.ultimo();
-        comprobar(m != null && m.texto().equals("Llamada perdida") && m.autor().equals(a.getUUID()) && m.tipoAdjunto().equals("llamada"),
+        comprobar(m != null && m.autor().equals(a.getUUID()) && m.tipoAdjunto().equals("llamada") && !m.adjunto().getBoolean("video"),
                 "en el chat no queda la llamada perdida");
         // al mirarla deja de contar
         comprobar(pedir(b, "visto", x -> {}), "visto no se atiende");
@@ -915,7 +920,7 @@ public class LlamadasPruebas {
 
     /**
      * El registro de llamadas del móvil de antes se trae una sola vez al historial nuevo: con los nombres, los tipos y lo
-     * que duraron; a quien ya tiene historial nuevo no se le toca; el archivo viejo no se toca; uno roto deja la marca.
+     * que duraron; a quien ya tiene historial nuevo no se le toca; el archivo viejo no se toca.
      */
     @GameTest(template = Pruebas.VACIA)
     public static void historialDeAntesSeTraeUnaVez(GameTestHelper h) throws IOException {
@@ -970,11 +975,326 @@ public class LlamadasPruebas {
         DatosMovil e = DatosMovil.desde(d.save(new CompoundTag()));
         comprobar(ImportarHistorial.hecha(e), "la marca no se guarda");
         comprobar(java.util.Arrays.equals(antes, Files.readAllBytes(archivo)), "se ha tocado el archivo viejo");
-        Path roto = Files.createTempDirectory("miscelanea-llamadas-roto").resolve("miscelanea_movil.dat");
-        Files.write(roto, new byte[]{1, 2, 3});
-        DatosMovil f = DatosMovil.desde(new CompoundTag());
-        comprobar(ImportarHistorial.importar(roto, f) == 0 && f.general(Llamadas.APP.id()).getCompound("importado").getBoolean("roto"),
-                "un archivo roto no deja la marca de roto");
+        h.succeed();
+    }
+
+    // ------------------------------------------------------------------ lo de la revisión del PR de las llamadas
+
+    /** La cara de {@code de} en las últimas «caras» que le han llegado a {@code para}, o null si no viene. */
+    private static Cara cara(List<Envio> enviado, ServerPlayer para, ServerPlayer de) {
+        FriendlyByteBuf b = ultimo(enviado, para, "caras");
+        if (b == null) return null;
+        for (Cara c : b.readList(Cara::leer))
+            if (c.id().equals(de.getUUID())) return c;
+        return null;
+    }
+
+    /**
+     * Un admin en vanish con el que ya había chat: llamarle da lo mismo que a un desconectado y a él no le suena (si
+     * sonara, quien llama sabría que está conectado). La misma regla que en la llamada de grupo.
+     */
+    @GameTest(template = Pruebas.VACIA)
+    public static void vanishConChatDeAntesNoSeDelata(GameTestHelper h) {
+        ServerPlayer a = jugador(h, "tvd_ana"), admin = jugador(h, "tvd_admin");
+        comprobar(Chats.abrirPrivado(admin, a.getUUID()) != null, "no se abre el chat de antes del vanish");
+        BiPredicate<ServerPlayer, UUID> verAntes = Agenda.verConectado;
+        Predicate<UUID> desconAntes = Agenda.comoDesconectado;
+        Agenda.verConectado = verAntes.and((para, quien) -> !quien.equals(admin.getUUID()) || para.getUUID().equals(admin.getUUID()));
+        Agenda.comoDesconectado = desconAntes.or(u -> u.equals(admin.getUUID()));
+        try {
+            Llamada[] l = {null};
+            List<Envio> e = capturar(() -> l[0] = Llamadas.llamar(a, admin.getUUID(), false));
+            if (l[0] != null) Llamadas.colgar(a);
+            comprobar(l[0] == null, "con un chat de antes, la llamada delata que el admin en vanish está conectado");
+            comprobar(fin(e, a) == Llamadas.FIN_NO_DISPONIBLE, "no da lo mismo que a un desconectado");
+            comprobar(cuantos(e, admin, "estado") == 0 && !Llamadas.ocupado(admin.getUUID()), "al admin en vanish le suena");
+            // él sí puede llamar (y entonces sí se sabe)
+            comprobar(Llamadas.llamar(admin, a.getUUID(), false) != null, "el admin en vanish no puede llamar");
+            Llamadas.colgar(admin);
+        } finally {
+            Agenda.verConectado = verAntes;
+            Agenda.comoDesconectado = desconAntes;
+        }
+        h.succeed();
+    }
+
+    /** Con la app Teléfono apagada a mitad de una llamada, colgar ya no se atiende: el repaso saca a todos. */
+    @GameTest(template = Pruebas.VACIA)
+    public static void appApagadaCortaLasLlamadas(GameTestHelper h) {
+        ServerPlayer a = jugador(h, "taa_ana"), b = jugador(h, "taa_beto"), c = jugador(h, "taa_carla"), d = jugador(h, "taa_dani");
+        enLlamada(a, b);
+        comprobar(Llamadas.llamar(c, d.getUUID(), false) != null, "no suena la segunda");
+        try {
+            MovilDePrueba.conOpcion(Apps.claveActiva(Llamadas.APP.id()), false, () -> {
+                comprobar(!pedir(a, "colgar", x -> {}), "con la app apagada se atiende colgar");
+                comprobar(!Llamadas.puedeEstar(a), "con la app apagada se puede estar en una llamada");
+                List<Envio> e = capturar(() -> comprobar(Llamadas.revisar(a), "con la app apagada el repaso no le saca de la llamada"));
+                comprobar(fin(e, a) == Llamadas.FIN_CORTADA && fin(e, b) == Llamadas.FIN_CORTADA, "no se les dice que se ha cortado");
+                comprobar(!Llamadas.ocupado(a.getUUID()) && !Llamadas.ocupado(b.getUUID()), "siguen atrapados en la llamada");
+                // y a quien le estaba sonando deja de sonarle
+                comprobar(Llamadas.revisar(d) && !Llamadas.ocupado(c.getUUID()) && !Llamadas.ocupado(d.getUUID()), "la que estaba sonando sigue");
+            });
+        } finally {
+            Llamadas.colgar(a);
+            Llamadas.colgar(c);
+        }
+        h.succeed();
+    }
+
+    /** Si se apagan las videollamadas a mitad de una, el repaso apaga las cámaras (y la llamada sigue, solo con voz). */
+    @GameTest(template = Pruebas.VACIA)
+    public static void sinVideollamadasSeApaganLasCamaras(GameTestHelper h) {
+        ServerPlayer a = jugador(h, "tsc_ana"), b = jugador(h, "tsc_beto");
+        Llamada l = Llamadas.llamar(a, b.getUUID(), true);
+        comprobar(l != null && Llamadas.coger(b) && Llamadas.camara(b, Llamada.CAM_TRASERA), "no empieza la videollamada");
+        comprobar(Llamadas.fotograma(b, jpeg(64, 64, 21)) && Llamadas.ultimoFotograma(b.getUUID()) != null, "no se reenvía el vídeo");
+        try {
+            MovilDePrueba.conOpcion(Llamadas.VIDEO, false, () -> {
+                List<Envio> e = capturar(() -> comprobar(!Llamadas.revisar(a), "sin videollamadas se corta la llamada"));
+                comprobar(l.miembro(a.getUUID()).camara == Llamada.CAM_NO, "sin videollamadas sigue con la cámara encendida");
+                EstadoLlamada eb = estado(e, b);
+                comprobar(eb != null && eb.persona(a.getUUID()).camara() == Llamada.CAM_NO, "a la otra persona no se le dice que se ha apagado");
+                comprobar(!Llamadas.revisar(b) && l.miembro(b.getUUID()).camara == Llamada.CAM_NO && Llamadas.ultimoFotograma(b.getUUID()) == null,
+                        "la cámara de atrás sigue encendida");
+                comprobar(Llamadas.de(a.getUUID()) == l && Llamadas.de(b.getUUID()) == l, "la llamada no sigue con voz");
+                // ya apagadas, el repaso no vuelve a avisar
+                List<Envio> e2 = capturar(() -> Llamadas.revisar(a));
+                comprobar(cuantos(e2, a, "estado") == 0 && cuantos(e2, b, "estado") == 0, "el repaso avisa cada vez aunque no cambie nada");
+            });
+        } finally {
+            Llamadas.colgar(a);
+        }
+        h.succeed();
+    }
+
+    /**
+     * La «llamada perdida» del chat no lleva el texto puesto por el servidor (iría siempre en español): va sin texto, con
+     * su adjunto ({@code tipo=llamada}, {@code video}), y cada móvil lo dice en su idioma. En la lista de chats, lo mismo.
+     */
+    @GameTest(template = Pruebas.VACIA)
+    public static void perdidaDelChatSinTextoFijo(GameTestHelper h) {
+        ServerPlayer a = jugador(h, "tpt_ana"), b = jugador(h, "tpt_beto");
+        Chat c = Chats.abrirPrivado(a, b.getUUID());
+        comprobar(c != null, "no se abre el chat");
+        Llamada l = Llamadas.llamar(a, b.getUUID(), true);
+        comprobar(l != null, "no suena");
+        Llamadas.caducar(h.getLevel().getServer(), l, l.creada + 30_000L);
+        Mensaje m = c.ultimo();
+        comprobar(m != null && m.tipoAdjunto().equals("llamada") && m.adjunto().getBoolean("video"), "en el chat no queda la videollamada perdida");
+        comprobar(m.texto().isEmpty(), "el texto de la llamada perdida va fijo en un idioma: " + m.texto());
+        comprobar(Chats.resumen(h.getLevel().getServer(), c, b.getUUID()).ultimoTipo().equals("videollamada"),
+                "en la lista de chats no se distingue la videollamada perdida");
+        h.succeed();
+    }
+
+    /** Quien no puede escribir en los chats (un silenciado) tampoco deja en ellos «llamada perdida»; en el historial, sí. */
+    @GameTest(template = Pruebas.VACIA)
+    public static void perdidaDeQuienNoPuedeEscribir(GameTestHelper h) {
+        ServerPlayer a = jugador(h, "tpn_ana"), b = jugador(h, "tpn_beto");
+        Chat c = Chats.abrirPrivado(a, b.getUUID());
+        comprobar(c != null, "no se abre el chat");
+        Predicate<ServerPlayer> antes = Chats.puedeEscribir;
+        Chats.puedeEscribir = antes.and(j -> !j.getUUID().equals(a.getUUID()));
+        try {
+            Llamada l = Llamadas.llamar(a, b.getUUID(), false);
+            comprobar(l != null, "no suena");
+            Llamadas.caducar(h.getLevel().getServer(), l, l.creada + 30_000L);
+            comprobar(Llamadas.sinVer(h.getLevel().getServer(), b.getUUID()) == 1, "la perdida no queda en el historial");
+            comprobar(c.ultimo() == null, "quien no puede escribir deja una llamada perdida en el chat");
+        } finally {
+            Chats.puedeEscribir = antes;
+        }
+        h.succeed();
+    }
+
+    /**
+     * Lo que alguien lleva en la cabeza (una cabeza de jugador pesa lo suyo) solo se manda cuando cambia, y a quien entra
+     * después; lo demás de las caras sigue yendo unas veces por segundo.
+     */
+    @GameTest(template = Pruebas.VACIA)
+    public static void cascoDeLasCarasSoloSiCambia(GameTestHelper h) {
+        ServerPlayer a = jugador(h, "tcc_ana"), b = jugador(h, "tcc_beto"), c = jugador(h, "tcc_carla");
+        MinecraftServer s = h.getLevel().getServer();
+        ItemStack cabeza = new ItemStack(Items.PLAYER_HEAD);
+        CompoundTag dueno = new CompoundTag();
+        dueno.putString("Name", "tcc_ana");
+        cabeza.getOrCreateTag().put("SkullOwner", dueno);
+        a.setItemSlot(EquipmentSlot.HEAD, cabeza);
+        Chat g = Chats.crearGrupo(a, "Cascos", List.of(b.getUUID(), c.getUUID()));
+        comprobar(g != null, "no se crea el grupo");
+        Llamada l = Llamadas.llamarGrupo(a, g.id, true);
+        comprobar(l != null && Llamadas.coger(b), "no empieza la videollamada");
+        try {
+            long ahora = System.currentTimeMillis();
+            Cara uno = cara(capturar(() -> Llamadas.enviarCaras(s, l, ahora)), b, a);
+            comprobar(uno != null && uno.casco() != null && uno.casco().is(Items.PLAYER_HEAD) && uno.casco().getTag() != null
+                    && uno.casco().getTag().contains("SkullOwner"), "la primera vez no llega lo que lleva en la cabeza");
+            Cara dos = cara(capturar(() -> Llamadas.enviarCaras(s, l, ahora)), b, a);
+            comprobar(dos != null, "las caras dejan de llegar");
+            comprobar(dos.casco() == null, "lo que lleva en la cabeza se manda otra vez sin haber cambiado");
+            // entra Carla: a ella sí le llega entero, y a Beto no se le repite
+            comprobar(Llamadas.coger(c), "Carla no la coge");
+            List<Envio> e = capturar(() -> Llamadas.enviarCaras(s, l, ahora));
+            Cara paraCarla = cara(e, c, a), paraBeto = cara(e, b, a);
+            comprobar(paraCarla != null && paraCarla.casco() != null && paraCarla.casco().is(Items.PLAYER_HEAD), "a quien entra después no le llega");
+            comprobar(paraBeto != null && paraBeto.casco() == null, "al entrar otro se le repite a quien ya lo tenía");
+            // se lo cambia: llega el nuevo, una vez
+            a.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.GOLDEN_HELMET));
+            Cara tres = cara(capturar(() -> Llamadas.enviarCaras(s, l, ahora)), b, a);
+            comprobar(tres != null && tres.casco() != null && tres.casco().is(Items.GOLDEN_HELMET), "al cambiarse el casco no llega el nuevo");
+            Cara cuatro = cara(capturar(() -> Llamadas.enviarCaras(s, l, ahora)), b, a);
+            comprobar(cuatro != null && cuatro.casco() == null, "el casco nuevo se repite");
+        } finally {
+            a.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+            Llamadas.colgar(a);
+            Llamadas.colgar(b);
+        }
+        h.succeed();
+    }
+
+    /** Las caras de una llamada de grupo no llevan la de un admin en vanish (como el estado): ni que está, ni qué lleva. */
+    @GameTest(template = Pruebas.VACIA)
+    public static void carasSinElAdminEnVanish(GameTestHelper h) {
+        ServerPlayer a = jugador(h, "tcv_ana"), b = jugador(h, "tcv_beto"), admin = jugador(h, "tcv_admin");
+        MinecraftServer s = h.getLevel().getServer();
+        Chat g = Chats.crearGrupo(a, "Caras", List.of(b.getUUID(), admin.getUUID()));
+        comprobar(g != null, "no se crea el grupo");
+        Llamada l = Llamadas.llamarGrupo(a, g.id, true);
+        comprobar(l != null && Llamadas.coger(b) && Llamadas.coger(admin), "no empieza la videollamada");
+        BiPredicate<ServerPlayer, UUID> verAntes = Agenda.verConectado;
+        Predicate<UUID> desconAntes = Agenda.comoDesconectado;
+        // el admin se pone en vanish en mitad de la llamada
+        Agenda.verConectado = verAntes.and((para, quien) -> !quien.equals(admin.getUUID()) || para.getUUID().equals(admin.getUUID()));
+        Agenda.comoDesconectado = desconAntes.or(u -> u.equals(admin.getUUID()));
+        try {
+            List<Envio> e = capturar(() -> Llamadas.enviarCaras(s, l, System.currentTimeMillis()));
+            comprobar(cara(e, b, a) != null && cara(e, a, b) != null, "las caras de los demás no llegan");
+            comprobar(cara(e, b, admin) == null && cara(e, a, admin) == null, "la cara del admin en vanish les llega a los demás");
+            comprobar(cara(e, admin, a) != null && cara(e, admin, b) != null && cara(e, admin, admin) != null, "al admin no le llegan las caras");
+        } finally {
+            Agenda.verConectado = verAntes;
+            Agenda.comoDesconectado = desconAntes;
+            Llamadas.colgar(a);
+            Llamadas.colgar(b);
+        }
+        h.succeed();
+    }
+
+    /** El micro y la cámara solo avisan a los demás si cambian, y pedir el estado sin que haya cambiado nada no lo repite. */
+    @GameTest(template = Pruebas.VACIA)
+    public static void microYCamaraSoloAvisanSiCambian(GameTestHelper h) {
+        ServerPlayer a = jugador(h, "tmc_ana"), b = jugador(h, "tmc_beto");
+        enLlamada(a, b);
+        try {
+            List<Envio> e1 = capturar(() -> comprobar(Llamadas.silenciar(a, true), "no se silencia"));
+            comprobar(cuantos(e1, a, "estado") == 1 && cuantos(e1, b, "estado") == 1, "al silenciarse no se avisa");
+            List<Envio> e2 = capturar(() -> Llamadas.silenciar(a, true));
+            comprobar(cuantos(e2, a, "estado") == 0 && cuantos(e2, b, "estado") == 0, "silenciar lo que ya está silenciado avisa a todos");
+            List<Envio> e3 = capturar(() -> comprobar(Llamadas.camara(a, Llamada.CAM_DELANTERA), "no se enciende la cámara"));
+            comprobar(cuantos(e3, b, "estado") == 1, "al encender la cámara no se avisa");
+            List<Envio> e4 = capturar(() -> Llamadas.camara(a, Llamada.CAM_DELANTERA));
+            comprobar(cuantos(e4, a, "estado") == 0 && cuantos(e4, b, "estado") == 0, "poner la cámara que ya tiene avisa a todos");
+            List<Envio> e5 = capturar(() -> comprobar(pedir(a, "estado", x -> {}), "pedir el estado no se atiende"));
+            comprobar(cuantos(e5, a, "estado") == 0, "pedir el estado sin que haya cambiado nada lo vuelve a mandar");
+        } finally {
+            Llamadas.colgar(a);
+        }
+        h.succeed();
+    }
+
+    /** A quien le está sonando una llamada no puede tocar el micro (aún no está dentro). */
+    @GameTest(template = Pruebas.VACIA)
+    public static void sonandoNoTocaElMicro(GameTestHelper h) {
+        ServerPlayer a = jugador(h, "tsn_ana"), b = jugador(h, "tsn_beto");
+        Llamada l = Llamadas.llamar(a, b.getUUID(), false);
+        comprobar(l != null, "no suena");
+        try {
+            boolean[] hecho = {false};
+            List<Envio> e = capturar(() -> hecho[0] = Llamadas.silenciar(b, true));
+            comprobar(!hecho[0] && !l.miembro(b.getUUID()).silenciado, "a quien le está sonando puede tocar el micro");
+            comprobar(cuantos(e, a, "estado") == 0, "y se avisa a quien llama");
+        } finally {
+            Llamadas.colgar(a);
+        }
+        h.succeed();
+    }
+
+    /**
+     * Un «llamar» que el servidor no va a atender (a uno mismo, a un grupo que no es suyo) contesta con un fin, para que
+     * el móvil no se quede en «Llamando…». Si ya estaba en una llamada, no: se le vuelve a decir cuál es.
+     */
+    @GameTest(template = Pruebas.VACIA)
+    public static void llamarIgnoradoContestaConUnFin(GameTestHelper h) {
+        ServerPlayer a = jugador(h, "tli_ana"), b = jugador(h, "tli_beto"), c = jugador(h, "tli_carla");
+        List<Envio> e = capturar(() -> pedirLlamar(a, a, false));
+        comprobar(fin(e, a) == Llamadas.FIN_NO_PUEDES, "llamarse a uno mismo se ignora sin decir nada");
+        List<Envio> e2 = capturar(() -> pedir(a, "llamar_grupo", x -> {
+            x.writeVarInt(987_654);
+            x.writeBoolean(false);
+        }));
+        comprobar(fin(e2, a) == Llamadas.FIN_NO_PUEDES, "llamar a un grupo que no existe se ignora sin decir nada");
+        Llamada l = enLlamada(a, b);
+        try {
+            List<Envio> e3 = capturar(() -> pedirLlamar(a, c, false));
+            comprobar(!Llamadas.ocupado(c.getUUID()) && Llamadas.de(a.getUUID()) == l, "desde una llamada se puede empezar otra");
+            comprobar(cuantos(e3, a, "fin") == 0, "llamar estando en una llamada le cierra la suya");
+            EstadoLlamada ea = estado(e3, a);
+            comprobar(ea != null && ea.id() == l.id, "llamar estando en una llamada no le vuelve a decir cuál es la suya");
+        } finally {
+            Llamadas.colgar(a);
+        }
+        h.succeed();
+    }
+
+    private static Path archivoViejo(String carpeta, CompoundTag... perfiles) throws IOException {
+        ListTag lista = new ListTag();
+        for (CompoundTag p : perfiles) lista.add(p);
+        CompoundTag datos = new CompoundTag();
+        datos.put("perfiles", lista);
+        CompoundTag raiz = new CompoundTag();
+        raiz.put("data", datos);
+        Path archivo = Files.createTempDirectory(carpeta).resolve("miscelanea_movil.dat");
+        NbtIo.writeCompressed(raiz, archivo.toFile());
+        return archivo;
+    }
+
+    private static CompoundTag perfilViejo(UUID id, String nombre, CompoundTag... llamadas) {
+        CompoundTag p = new CompoundTag();
+        p.putUUID("id", id);
+        p.putString("n", nombre);
+        ListTag l = new ListTag();
+        for (CompoundTag x : llamadas) l.add(x);
+        p.put("llamadas", l);
+        return p;
+    }
+
+    /**
+     * Si el archivo del móvil de antes no se puede leer, el registro de llamadas no queda como «ya traído»: se vuelve a
+     * intentar más tarde y, cuando se lee entero, se trae.
+     */
+    @GameTest(template = Pruebas.VACIA)
+    public static void historialDeAntesIlegibleSeReintenta(GameTestHelper h) throws IOException {
+        UUID ana = UUID.randomUUID(), beto = UUID.randomUUID();
+        Path bueno = archivoViejo("miscelanea-llamadas-bueno", perfilViejo(ana, "Ana", registroViejo(beto, 2000L, 0, 65, false)),
+                perfilViejo(beto, "Beto"));
+        Path archivo = Files.createTempDirectory("miscelanea-llamadas-reintento").resolve("miscelanea_movil.dat");
+        Files.write(archivo, new byte[]{1, 2, 3});
+        DatosMovil d = DatosMovil.desde(new CompoundTag());
+        long[] t = {90_000_000L};
+        LongSupplier antes = Llamadas.reloj;
+        Llamadas.reloj = () -> t[0];
+        try {
+            ImportarHistorial.importar(archivo, d);
+            comprobar(!ImportarHistorial.hecha(d), "un archivo que no se ha podido leer queda como ya traído");
+            comprobar(!d.tiene(ana, Llamadas.APP.id()), "de un archivo ilegible se trae algo");
+            // el archivo ya se puede leer: pasado un rato, se trae
+            Files.copy(bueno, archivo, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            t[0] += 3_600_000L;
+            comprobar(ImportarHistorial.importar(archivo, d) == 1 && ImportarHistorial.hecha(d), "pasado un rato no se vuelve a intentar");
+            comprobar(d.app(ana, Llamadas.APP.id()).getList("h", 10).size() == 1, "al reintentar no se trae el registro de Ana");
+        } finally {
+            Llamadas.reloj = antes;
+        }
         h.succeed();
     }
 

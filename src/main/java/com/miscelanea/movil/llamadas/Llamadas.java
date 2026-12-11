@@ -877,9 +877,10 @@ public final class Llamadas {
 
     /**
      * Lo que cada uno de los de dentro necesita para dibujar a los demás sin vídeo: si hablan y, de los que tienen la
-     * cámara de delante, el giro de la cabeza, lo que llevan puesto en ella y el color de su cielo.
+     * cámara de delante, el giro de la cabeza, lo que llevan puesto en ella y el color de su cielo. Cada
+     * {@link #TICS_CARAS} tics (y en las pruebas, a mano).
      */
-    private static void enviarCaras(MinecraftServer s, Llamada l, long ahora) {
+    public static void enviarCaras(MinecraftServer s, Llamada l, long ahora) {
         List<Llamada.Miembro> dentro = l.dentro();
         if (dentro.size() < 2) return;
         List<Cara> caras = new ArrayList<>();
