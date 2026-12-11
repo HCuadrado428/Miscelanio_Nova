@@ -470,7 +470,9 @@ de opciones del juego; las secciones están en la fila de botones de arriba.
 - **Configuración** (`serverconfig/miscelanea-server.toml`): `panel.<sección>.activa`, `creativo.por_rango.activo`,
   `eventos.<evento>.activo`, y en `[eventos]` la duración, los topes y las chuches de la piñata, el máximo de la cuenta
   atrás, los minutos, la espera, los premios permitidos y sus topes de la búsqueda y la carrera; en `[moderacion]` los
-  topes del registro, de las lecturas y del ajuste de saldo, y en `[reportes]` los topes de los reportes.
+  topes del registro (lo de poca monta, lo sensible, las lecturas, por admin y el rato en que lo repetido se agrupa) y del
+  ajuste de saldo, y en `[reportes]` los topes de los reportes y `proteger_denunciante` (el reportado no modera a quien
+  le reportó mientras el reporte siga abierto).
 
 ## Comandos
 
