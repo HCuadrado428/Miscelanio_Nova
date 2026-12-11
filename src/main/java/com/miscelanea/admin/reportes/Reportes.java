@@ -327,12 +327,12 @@ public final class Reportes {
         DatosReportes d = DatosReportes.de(s);
         if (d.cuantos(r -> !r.cerrado()) >= ConfigServidor.entero(ABIERTOS_TOTAL)) {
             // como mucho una línea por minuto: con el tope lleno, cualquiera podría llenar el registro del servidor
-            long t = Moderacion.ahora.getAsLong();
-            if (rechazoDicho != 0 && t >= rechazoDicho && t - rechazoDicho < MINUTO_MS) rechazosCallados++;
+            long hora = Moderacion.ahora.getAsLong();
+            if (rechazoDicho != 0 && hora >= rechazoDicho && hora - rechazoDicho < MINUTO_MS) rechazosCallados++;
             else {
                 registro.accept("[Reportes] Rechazado uno de " + j.getGameProfile().getName() + ": ya hay " + ConfigServidor.entero(ABIERTOS_TOTAL)
                         + " sin cerrar (" + ABIERTOS_TOTAL + ")" + (rechazosCallados > 0 ? "; y otros " + rechazosCallados + " desde el último aviso" : ""));
-                rechazoDicho = t;
+                rechazoDicho = hora;
                 rechazosCallados = 0;
             }
             return Resultado.mal("lleno");
