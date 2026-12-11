@@ -37,6 +37,8 @@ public final class Llamada {
          */
         ItemStack casco = ItemStack.EMPTY;
         final Set<UUID> cascoVisto = new HashSet<>();
+        /** El último estado que se le mandó, sin lo que depende del reloj (para no repetírselo si lo pide y no ha cambiado). */
+        EstadoLlamada enviado;
 
         Miembro(UUID id, String nombre, int estado) {
             this.id = id;
