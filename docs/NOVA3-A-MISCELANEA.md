@@ -369,6 +369,45 @@ foto o vídeo, avisos con tope global, foto conservada hasta cerrar, «atender»
   (mismo formato: `n`, `g`, `t`, `v`, `c`, `d`) y llamar a `Moderacion.apuntarLlamada` al acabar cada llamada (la cola
   de llamadas del registro ya existe).
 
+### Arreglos de la revisión de `nova-panel-2` (decisiones)
+Pruebas en `RevisionPanel2Pruebas` (primero en rojo, commit aparte).
+- **Registro que no se inunda** (`DatosModeracion.apuntar(..., Topes)`): cuatro colas (poca monta, `SENSIBLES` + todo lo
+  de un op, lecturas, llamadas), cada una con su tope; lo mismo (tipo + autor + objetivo + detalle) repetido en
+  `moderacion.agrupar_segundos` (600) es una línea con `veces`/`desde` (va al final con número nuevo; al panel llega como
+  «×N» en el detalle; en el registro del servidor salen la 1.ª, 2.ª, 3.ª, 4.ª, 8.ª, 16.ª…); una lectura repetida no se
+  toca, y las de listas por páginas (`POR_PAGINAS`) no miran el detalle; `quitar_objeto` y `ajustar_saldo` nunca se
+  agrupan; tope por autor y cola (`moderacion.por_autor_maximo`, 1000): se van las suyas. `Entrada` lleva además
+  `porOp` (`op`) y `oculto`. Los `apuntar` de antes (con topes a mano) siguen para los datos tal cual. Atender un
+  reporte que ya era suyo no se apunta. Lo ya guardado sin `op` se queda en la cola que le toque por su tipo.
+- **El reportado no se venga:** `Moderacion.protegido` (gancho con `or`; los reportes ponen «tiene un reporte sin cerrar
+  contra ese admin») entra en `puedeCastigar` y en `puedeQuitar` (borrar foto/publicación/comentario, saldo, quitar
+  objeto, traer). Interruptor `reportes.proteger_denunciante` (por defecto sí). **Lo que cuesta:** el «no puedes» le deja
+  intuir al reportado que ese jugador le ha reportado, y con un solo op un jugador se libra del panel reportándole (quedan
+  `/ban`, `/kick`, la consola o apagar el interruptor). La foto de un reporte sin cerrar se conserva la borre quien la
+  borre (`Fotos.borrarSalvoConservada` en `borrarPorModeracion` y `borrarTodasDe`).
+- **Sin fugas al reportado:** las líneas de los reportes llevan `oculto = contra` y `Moderacion.puedeVerLinea` las quita
+  del historial y de «Lecturas» de ese admin (va en la línea, no mirando el reporte, que puede haberse recortado).
+- **`puedeCastigar`:** quien no es op no castiga a nadie con un rango con secciones (`Moderacion.esAdmin`; `Reportes.esAdmin`
+  delega). **Op desconectado:** `PlayerList.isOp(new GameProfile(id, ""))` (la lista de op va por id), sin la caché de perfiles.
+- **`CongelarMixin`:** también `handleSetCreativeModeSlot`, `handlePlaceRecipe`, `handleContainerButtonClick` y
+  `handleRenameItem` (`@Inject` en `HEAD`, cancelable, `require` por defecto). `handleSetCarriedItem` no: cambiar de ranura
+  de la barra no mueve ni usa nada y cortarlo desincroniza qué lleva en la mano.
+- **Flecos:** el nombre de un objeto, a 64 letras; un rechazo por tope lleno, una línea por minuto en el registro del
+  servidor; nadie atiende ni cierra su propio reporte (`es_tuyo`; la vista apaga «Atender» y no enseña la respuesta);
+  `caducar` limpia `silencioPorOp`/`sinMovilPorOp` y el estado manda esas marcas solo si el castigo sigue vivo; `reabrir`
+  respeta `reportes.abiertos_total` (`lleno`).
+- **Mixins en la CI:** `teleportTo(DDD)V` y `teleportRelative(DDD)V` existen en `ServerPlayer` 1.20.1 (mirado en los
+  mappings de Mojang). El trabajo «Arrancar un servidor» solo veía un mixin roto si su clase llegaba a cargarse sin
+  jugadores; ahora arranca con `-Dmiscelanea.comprobar_mixins=true` y `base.MixinsAlArrancar` carga todas las clases a
+  las que van los mixins del mod (se las deja dichas `ComprobarMixins.acceptTargets` en una propiedad del sistema).
+- **Prueba en el juego:** el jugador ya no responde su propio reporte: responde el de Ana (548–549) y el suyo lo cierra
+  Carla, otra admin de mentira (551).
+- **Pendiente para la junta 2 (aviso de `nova-movil-3`):** las llamadas perdidas se guardan en el chat como un mensaje
+  de texto vacío con adjunto `tipo=llamada` (+ `video`), y el texto lo pone cada cliente. Aquí ese tipo aún no existe:
+  `VistaMoviles` (Móvil → Chats, el chat leído) solo conoce `foto`/vídeo y `voz`, así que al juntar hay que pintarle su
+  renglón («llamada perdida» / «videollamada perdida», como hace `Chats.tipoEnResumen` en la lista) para que no salga un
+  renglón vacío. El servidor no hay que tocarlo: `Moviles.leerChat` manda el mensaje tal cual.
+
 ## Lo que deja `nova-movil-3` (para `nova-panel-2`)
 Hecho: la app Teléfono de Nova 3 (`movil.llamadas.*`: `Llamadas`, `Llamada`, `EstadoLlamada`, `Cara`, `Voz`, `Jpeg`,
 `TopeBytes`; `client.movil.llamadas.*`) con todos los arreglos de su revisión (expulsar del grupo corta, vanish, spam,
@@ -473,6 +512,15 @@ con las llamadas.
 arreglos va con el móvil 3, antes del panel 2), en este diseño (su apartado, antes de este) y en `miscelanea.mixins.json`
 (fuera `ConexionJuegoAccessor`, se queda `CanalAccessor` al final). Lo que pedía a la moderación: Móvil → Chats pinta la
 llamada perdida por su adjunto (`tipo=llamada` + `video`, con `ChatsCliente.llamadaPerdida`), porque ya va sin texto.
+
+**Segunda fusión de `nova-panel-2`** (sus arreglos de revisión, hasta `3717e9f`): choques en CHANGELOG (se quedan
+«Moderación y llamadas» de la junta y sus reglas nuevas) y en este diseño (su apartado de decisiones, antes de lo del
+móvil 3). `base.MixinsAlArrancar` y el refuerzo de «Arrancar un servidor» en `nova.yml` entran tal cual; lo del teléfono
+en `Moderacion`, `Moderar` y `Moviles` se fusionó solo sobre los ganchos nuevos.
+
+**Prueba frágil arreglada:** `ChatsPruebas.agendaRecuerdaDesconectados` fallaba solo en la junta: la agenda tiene tope
+(400, los conectados primero) y con los jugadores de mentira de todas las pruebas juntas el desconectado ya no cabía.
+Ahora, mientras dura, solo cuentan como conectados los suyos (`Agenda.verConectado`).
 
 **Para volver a fusionar** `nova-movil-3` o `nova-panel-2` cuando cambien: los choques volverán a salir en los mismos
 sitios. Lo que `nova-panel-2` toque del teléfono viejo (`viejo.*`, `historialViejo`, `telefonoViejo`) aquí no existe:

@@ -33,7 +33,16 @@ public final class PanelConfig {
                 "Creativo por rango: aplica el límite de lo que cada rango puede coger en creativo.");
 
         ConfigServidor.definirEntero(b, "moderacion.registro_maximo", 5000, 100, 100000,
-                "Moderación: cuántas líneas guarda el registro de moderación. Al pasar de ahí se borran las más viejas.");
+                "Moderación: cuántas líneas de poca monta (mirar un inventario, ir, traer, atender un reporte...) guarda el registro de"
+                + " moderación. Al pasar de ahí se borran las más viejas.");
+        ConfigServidor.definirEntero(b, "moderacion.sensibles_maximo", 5000, 100, 100000, "Moderación: cuántas líneas de lo sensible (castigos,"
+                + " cosas quitadas o borradas, saldos ajustados, reportes cerrados) y de todo lo que hacen los op se guardan, aparte de lo de"
+                + " poca monta, que nunca las borra.");
+        ConfigServidor.definirEntero(b, "moderacion.por_autor_maximo", 1000, 10, 100000, "Moderación: cuántas líneas puede tener un mismo admin"
+                + " en cada parte del registro. Al pasar de ahí se borran las suyas más viejas, no las de los demás.");
+        ConfigServidor.definirEntero(b, "moderacion.agrupar_segundos", 600, 0, 86400, "Moderación: lo mismo repetido por el mismo admin en menos"
+                + " de estos segundos queda en una sola línea del registro («×N»), y volver a mirar lo mismo (los chats, el banco, la galería"
+                + " o las llamadas de alguien) no se apunta otra vez. 0: se apunta todo siempre.");
         ConfigServidor.definirEntero(b, "moderacion.lecturas_maximo", 5000, 100, 100000, "Moderación: cuántas lecturas (chats, notas de voz,"
                 + " fotos, galerías, bancos y llamadas de otros que ha mirado un admin) se guardan, aparte del resto del registro. Al pasar de ahí"
                 + " se borran las más viejas; las demás acciones nunca las borran.");
@@ -50,7 +59,10 @@ public final class PanelConfig {
         ConfigServidor.definirEntero(b, "reportes.avisos_por_minuto", 6, 1, 1000,
                 "Reportes: cuántos avisos de reportes nuevos les llegan a los admins por minuto, entre todos. Los que pasen se juntan en un «N reportes nuevos».");
         ConfigServidor.definirEntero(b, "reportes.abiertos_total", 200, 1, 100000,
-                "Reportes: cuántos reportes sin cerrar puede haber en total. Al llegar, no se aceptan más hasta que se cierre alguno.");
+                "Reportes: cuántos reportes sin cerrar puede haber en total. Al llegar, no se aceptan más (ni se reabren) hasta que se cierre alguno.");
+        ConfigServidor.definirBool(b, "reportes.proteger_denunciante", true, "Reportes: mientras un reporte contra un admin siga sin cerrar,"
+                + " ese admin (aunque sea op) no puede castigar a quien le ha reportado ni quitarle o borrarle nada desde el panel; lo tiene"
+                + " que hacer otro admin. Si solo hay un op en el servidor, puede convenir quitarlo.");
 
         activo(b, "pinata");
         ConfigServidor.definirEntero(b, "eventos.pinata.segundos", 60, 10, 600, "Piñata: cuántos segundos dura");

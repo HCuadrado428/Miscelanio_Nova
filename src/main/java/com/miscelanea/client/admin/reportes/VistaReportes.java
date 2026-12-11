@@ -198,6 +198,8 @@ public class VistaReportes extends VistaPanel {
         boolean moderar = PanelCliente.SECCIONES.contains(Moderacion.MODERAR);
         int n = moderar ? 4 : 3;
         String yo = Minecraft.getInstance().player == null ? "" : Minecraft.getInstance().player.getGameProfile().getName();
+        // nadie atiende ni cierra su propio reporte: es cosa de otro admin (el servidor tampoco le dejaría)
+        boolean mio = hay && Minecraft.getInstance().player != null && Minecraft.getInstance().player.getUUID().equals(d.autor());
         if (cerrado) botonPie(0, n, Component.translatable("panel.miscelanea.reportes.reabrir"), b -> accion("reabrir"));
         else if (hay && !d.atiende().isEmpty() && !d.atiende().equals(yo)) {
             // lo atiende otro admin: la primera vez pregunta, la segunda se lo quita (y a él le llega un aviso)
@@ -211,7 +213,11 @@ public class VistaReportes extends VistaPanel {
             });
             a.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable(
                     seguro ? "panel.miscelanea.reportes.atender_quitar" : "panel.miscelanea.reportes.atender_otro", d.atiende())));
-        } else botonPie(0, n, Component.translatable("panel.miscelanea.reportes.atender"), b -> atender(false)).active = hay && !d.atiende().equals(yo);
+        } else {
+            Button a = botonPie(0, n, Component.translatable("panel.miscelanea.reportes.atender"), b -> atender(false));
+            a.active = hay && !mio && !d.atiende().equals(yo);
+            if (mio) a.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("panel.miscelanea.reportes.es_tuyo")));
+        }
         botonPie(1, n, Component.translatable("panel.miscelanea.reportes.ir_alli"), b -> accion("ir_alli")).active = hay;
         Button irJugador = botonPie(2, n, Component.translatable("panel.miscelanea.reportes.ir_jugador"), b -> accion("ir_jugador"));
         irJugador.active = hay && d.autorAqui();
@@ -254,7 +260,7 @@ public class VistaReportes extends VistaPanel {
         }
 
         // la respuesta: una caja y su botón, abajo a la derecha (si no está cerrado)
-        if (hay && !cerrado && !fotoGrande) {
+        if (hay && !cerrado && !fotoGrande && !mio) {
             Component cerrar = Component.translatable("panel.miscelanea.reportes.cerrar");
             int dx = dx(), dw = dw(), bw = Math.min(dw / 2, PanelUi.letra().width(cerrar) + 16), yc = y + h - BOTON;
             caja = anadir(new EditBox(PanelUi.letra(), dx + 1, yc + 1, dw - bw - HUECO - 2, BOTON - 2, Component.translatable("panel.miscelanea.reportes.respuesta")));

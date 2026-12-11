@@ -11,11 +11,15 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import java.util.List;
 import net.minecraft.network.protocol.game.ClientboundBlockChangedAckPacket;
 import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
+import net.minecraft.network.protocol.game.ServerboundContainerButtonClickPacket;
 import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
 import net.minecraft.network.protocol.game.ServerboundInteractPacket;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.network.protocol.game.ServerboundMoveVehiclePacket;
+import net.minecraft.network.protocol.game.ServerboundPlaceRecipePacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
+import net.minecraft.network.protocol.game.ServerboundRenameItemPacket;
+import net.minecraft.network.protocol.game.ServerboundSetCreativeModeSlotPacket;
 import net.minecraft.network.protocol.game.ServerboundTeleportToEntityPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
@@ -35,14 +39,18 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  *   <li>moverse: se le devuelve a su sitio (el que tiene en el servidor);</li>
  *   <li>romper, soltar o cambiar objetos de mano, poner bloques y usar objetos: no pasa nada y su cliente vuelve a ver
  *       el bloque y su inventario como están de verdad;</li>
- *   <li>pegar o usar entidades, mover objetos en un inventario, moverse en una montura o saltar a otro en espectador;</li>
+ *   <li>pegar o usar entidades, mover objetos en un inventario (tampoco con el libro de recetas, ni pulsar los botones
+ *       de un contenedor, ni renombrar en un yunque), moverse en una montura o saltar a otro en espectador;</li>
+ *   <li>crearse objetos o tirarlos en creativo;</li>
  *   <li>escribir en un cartel o en un libro, y coger un bloque con la rueda (en creativo).</li>
  * </ul>
  * Los carteles y los libros tampoco los escribe uno silenciado ({@link Moderacion#silenciadoConAviso}): los leen los demás.
  * Los comandos los corta {@code CommandEvent} y los portales, {@code EntityTravelToDimensionEvent} (en
  * {@code Moderacion.AlJuego}); los paquetes propios del mod, {@code base.FiltroRed}; y lo que le movería desde el
  * servidor (la pista de baile, el laberinto...), {@code CongelarMovimientoMixin}. Como el servidor ya no
- * atiende sus movimientos, tampoco se le echa por «volar» si se quedó en el aire (ni él ni su montura).
+ * atiende sus movimientos, tampoco se le echa por «volar» si se quedó en el aire (ni él ni su montura). Cambiar de
+ * ranura de la barra sí puede ({@code handleSetCarriedItem}): no mueve ni usa nada, y así su cliente y el servidor
+ * siguen de acuerdo en qué lleva en la mano.
  *
  * <p>Cada paquete llega primero en el hilo de red y el juego lo vuelve a mandar al hilo del servidor: se mira en el
  * segundo.
@@ -182,5 +190,35 @@ public abstract class CongelarMixin {
         if (!miscelanea$congelado()) return;
         ci.cancel();
         miscelanea$inventarioComoEstaba();
+    }
+
+    /** En creativo, el cliente dice qué hay en cada ranura (y qué tira al suelo): congelado, ni se crea objetos ni los tira. */
+    @Inject(method = "handleSetCreativeModeSlot", at = @At("HEAD"), cancellable = true)
+    private void miscelanea$noCreaEnCreativo(ServerboundSetCreativeModeSlotPacket paquete, CallbackInfo ci) {
+        if (!miscelanea$congelado()) return;
+        ci.cancel();
+        miscelanea$inventarioComoEstaba();
+    }
+
+    /** El libro de recetas mueve los ingredientes a la mesa: es mover objetos. */
+    @Inject(method = "handlePlaceRecipe", at = @At("HEAD"), cancellable = true)
+    private void miscelanea$noUsaElLibroDeRecetas(ServerboundPlaceRecipePacket paquete, CallbackInfo ci) {
+        if (!miscelanea$congelado()) return;
+        ci.cancel();
+        miscelanea$inventarioComoEstaba();
+    }
+
+    /** Los botones de un contenedor (encantar, elegir en el telar o en el cortapiedras, pasar página en un atril). */
+    @Inject(method = "handleContainerButtonClick", at = @At("HEAD"), cancellable = true)
+    private void miscelanea$noPulsaBotones(ServerboundContainerButtonClickPacket paquete, CallbackInfo ci) {
+        if (!miscelanea$congelado()) return;
+        ci.cancel();
+        miscelanea$inventarioComoEstaba();
+    }
+
+    /** Escribir el nombre en un yunque (al congelarle se le cierra lo que tuviera abierto: por si acaso). */
+    @Inject(method = "handleRenameItem", at = @At("HEAD"), cancellable = true)
+    private void miscelanea$noRenombra(ServerboundRenameItemPacket paquete, CallbackInfo ci) {
+        if (miscelanea$congelado()) ci.cancel();
     }
 }

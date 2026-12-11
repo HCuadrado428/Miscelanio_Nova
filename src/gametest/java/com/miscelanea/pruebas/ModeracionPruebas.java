@@ -765,15 +765,19 @@ public class ModeracionPruebas {
         comprobar(otra.getCompound("castigos").getCompound(pepe.toString()).getInt("otro_castigo") == 3, "se pierde lo desconocido de un castigo");
         comprobar(otra.getCompound("castigos").getString("no_es_un_jugador").equals("x"), "se pierde lo que no es de un jugador");
         comprobar(otra.getList("registro", 10).size() == 2, "se pierde una línea del registro que no se entiende");
-        // el registro tiene tope
+        // el registro tiene tope (y lo de poca monta no echa lo sensible: el congelado sigue ahí)
         for (int i = 0; i < 150; i++) leido.apuntar(20L + i, null, "Servidor", "ir", pepe, "Pepe", "", 100);
-        comprobar(leido.tamano() == 100, "el registro no respeta su tope");
+        comprobar(leido.tamano() == 101, "el registro no respeta su tope: " + leido.tamano());
+        comprobar(!leido.pagina(e -> e.tipo().equals("congelar"), Long.MAX_VALUE, 1).isEmpty(), "150 líneas de poca monta echan un castigo del registro");
         h.succeed();
     }
 
     // ------------------------------------------------------------------ arreglos de la revisión
 
-    /** Cada página que se lee del banco, la galería o la lista de chats de alguien queda apuntada, no solo la primera. */
+    /**
+     * Leer el banco, la galería o la lista de chats de alguien queda apuntado se empiece por la página que se empiece (no
+     * solo por la primera); pasar de página enseguida es la misma lectura.
+     */
     @GameTest(template = Pruebas.VACIA)
     public static void cadaPaginaQuedaApuntada(GameTestHelper h) {
         ServerPlayer op = jugador(h, "op_paginas"), mirada = jugador(h, "mirada_paginas");
@@ -787,7 +791,7 @@ public class ModeracionPruebas {
             comprobar(apuntadas(h, op, "ver_galeria").size() == 1, "una página de la galería que no es la primera no queda apuntada");
             comprobar(pedir(op, V, "pedir_chats", b -> { b.writeUUID(id); b.writeVarInt(0); }), "no deja ver la lista de chats");
             pedir(op, V, "pedir_chats", b -> { b.writeUUID(id); b.writeVarInt(20); });
-            comprobar(apuntadas(h, op, "ver_chats").size() == 2, "la lista de chats de otro no queda apuntada");
+            comprobar(apuntadas(h, op, "ver_chats").size() == 1, "la lista de chats de otro no queda apuntada (una vez, aunque pase de página)");
             // y sale en el registro de lecturas
             comprobar(pedir(op, V, "pedir_lecturas", b -> b.writeLong(Long.MAX_VALUE)), "no deja ver las lecturas");
             Envio l = m.ultimo(op, V, "lecturas");

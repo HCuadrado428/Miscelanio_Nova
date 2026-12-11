@@ -2,8 +2,10 @@ package com.miscelanea.admin.moderar;
 
 import com.mojang.authlib.GameProfile;
 import com.miscelanea.Miscelanea;
+import com.miscelanea.admin.DatosAdmin;
 import com.miscelanea.admin.Panel;
 import com.miscelanea.admin.PanelRed;
+import com.miscelanea.admin.Rango;
 import com.miscelanea.admin.Seccion;
 import com.miscelanea.admin.Secciones;
 import com.miscelanea.ConfigServidor;
@@ -59,13 +61,15 @@ import java.util.function.LongSupplier;
  *   <li><b>Sin móvil</b> ({@link #sinMovil}): la red del móvil no le atiende nada ({@link MovilRed#bloqueado}).</li>
  * </ul>
  *
- * <p><b>Quién puede con quién.</b> Nadie castiga a un op ni se castiga (ni se perdona) a sí mismo ({@link #puedeCastigar});
+ * <p><b>Quién puede con quién.</b> Nadie castiga a un op ni se castiga (ni se perdona) a sí mismo, quien no es op no
+ * castiga a otro que tenga panel, y nadie toca a quien está {@link #protegido} de él ({@link #puedeCastigar});
  * quien no es op no quita un castigo que puso un op ({@link #puedePerdonar}), ni ve el inventario de un op, ni va a él ni
  * lo trae ({@link #puedeTocar}). Solo se castiga a gente que exista ({@link #conocido}). Un admin congelado no puede
  * hacer nada desde el panel salvo mirar ({@link PanelRed#bloqueado}).
  *
  * <p><b>El registro.</b> Cada acción queda en el registro del servidor ({@code [Moderación] ...}) y en
- * {@link DatosModeracion}. Las lecturas (chats, fotos privadas, galerías) se apuntan siempre, también las de los op, y
+ * {@link DatosModeracion}, donde nadie puede llenarlo para borrar el rastro de otro: lo repetido se agrupa, cada autor
+ * tiene su tope y lo sensible ({@link #SENSIBLES}) y lo de los op va aparte. Las lecturas (chats, fotos privadas, galerías) se apuntan siempre, también las de los op, y
  * nunca se avisa al jugador.
  */
 public final class Moderacion {
@@ -91,6 +95,18 @@ public final class Moderacion {
     /** Los tipos de línea del registro que son lecturas de algo privado. */
     public static final Set<String> LECTURAS = Set.of("ver_chats", "leer_chat", "ver_foto", "ver_video", "ver_galeria", "ver_banco",
             "ver_llamadas", "oir_nota");
+    /** Las lecturas de una lista que va por páginas: mirar otra página de lo mismo es la misma lectura. */
+    public static final Set<String> POR_PAGINAS = Set.of("ver_chats", "ver_banco", "ver_galeria", "ver_llamadas");
+    /**
+     * Lo sensible: castigos puestos y quitados, cosas quitadas o borradas, saldos ajustados y reportes cerrados o
+     * reabiertos. Va en su propia cola del registro, junto con todo lo que hace un op, con su propio tope
+     * ({@link #SENSIBLES_MAX}): lo de poca monta (mirar un inventario, ir, atender un reporte) nunca lo echa.
+     */
+    public static final Set<String> SENSIBLES = Set.of("congelar", "descongelar", "silenciar", "quitar_silencio", "fin_silencio",
+            "quitar_movil", "devolver_movil", "fin_sin_movil", "quitar_objeto", "ajustar_saldo", "borrar_foto", "borrar_publicacion",
+            "borrar_comentario", "reporte_cerrar", "reporte_reabrir");
+    /** Lo que se apunta siempre en su propia línea, por seguido que se repita: cada vez es un objeto o un dinero distinto. */
+    public static final Set<String> SIN_AGRUPAR = Set.of("quitar_objeto", "ajustar_saldo");
     /**
      * Las llamadas entre jugadores (las apunta {@code nova-movil-3}): las hacen los jugadores, no los admins, así que
      * van en su propia cola y con su propio tope ({@link #LLAMADAS_MAX}): por muchas que haya, nunca echan del registro
@@ -108,18 +124,24 @@ public final class Moderacion {
 
     // las opciones de la configuración
     public static final String REGISTRO_MAX = "moderacion.registro_maximo", LECTURAS_MAX = "moderacion.lecturas_maximo",
-            AJUSTE_MAX = "moderacion.ajuste_maximo", LLAMADAS_MAX = "moderacion.llamadas_maximo";
+            AJUSTE_MAX = "moderacion.ajuste_maximo", LLAMADAS_MAX = "moderacion.llamadas_maximo",
+            SENSIBLES_MAX = "moderacion.sensibles_maximo", POR_AUTOR_MAX = "moderacion.por_autor_maximo",
+            AGRUPAR_SEGUNDOS = "moderacion.agrupar_segundos";
 
     /** Por dónde sale cada línea del registro del servidor. Solo se cambia en las pruebas. */
     public static Consumer<String> registro = linea -> Miscelanea.LOGGER.info(linea);
     /** La hora de verdad (ms). Solo se cambia en las pruebas. */
     public static LongSupplier ahora = System::currentTimeMillis;
     /** Si alguien que no está conectado es op. Solo se cambia en las pruebas. */
-    public static BiPredicate<MinecraftServer, UUID> opDesconectado = (s, id) -> {
-        if (s.getProfileCache() == null) return false;
-        GameProfile p = s.getProfileCache().get(id).orElse(null);
-        return p != null && s.getPlayerList().isOp(p);
-    };
+    public static BiPredicate<MinecraftServer, UUID> opDesconectado =
+            // la lista de op va por id: no hace falta el nombre (ni que su perfil siga en la caché de perfiles)
+            (s, id) -> id != null && s.getPlayerList().isOp(new GameProfile(id, ""));
+    /**
+     * A quién no puede tocar un admin aunque por lo demás pudiera ({@code quien}, {@code objetivo}): ni castigarle ni
+     * borrarle o quitarle nada. Cada sistema añade lo suyo con {@code or} (los reportes: quien tiene un reporte abierto
+     * contra ese admin).
+     */
+    public static BiPredicate<ServerPlayer, UUID> protegido = (quien, objetivo) -> false;
 
     /** A quién se le ha avisado hace poco de que está silenciado (para no llenarle el chat): hasta cuándo no se repite. */
     private static final Map<UUID, Long> AVISADO = new HashMap<>();
@@ -368,17 +390,19 @@ public final class Moderacion {
         return !(COMANDOS_SILENCIO.contains(nombre) && silenciadoConAviso(j));
     }
 
-    /** Limpia los castigos caducados y apunta cuándo se ha acabado cada uno. */
-    static void caducar(MinecraftServer s) {
+    /** Limpia los castigos caducados (ya no son «de op») y apunta cuándo se ha acabado cada uno. */
+    public static void caducar(MinecraftServer s) {
         DatosModeracion d = DatosModeracion.de(s);
         long t = ahora.getAsLong();
         for (DatosModeracion.Castigo c : d.castigos()) {
             if (c.silencioHasta != 0 && c.silencioHasta <= t) {
                 c.silencioHasta = 0;
+                c.silencioPorOp = false;
                 apuntar(s, null, "fin_silencio", c.id, "");
             }
             if (c.sinMovilHasta != 0 && c.sinMovilHasta <= t) {
                 c.sinMovilHasta = 0;
+                c.sinMovilPorOp = false;
                 apuntar(s, null, "fin_sin_movil", c.id, "");
                 ServerPlayer j = Agenda.conectado(c.id);
                 if (j != null) {
@@ -401,12 +425,32 @@ public final class Moderacion {
         return opDesconectado.test(s, id);
     }
 
+    /** Si esa persona es admin: op, o tiene un rango que le da alguna sección del panel. */
+    public static boolean esAdmin(MinecraftServer s, UUID id) {
+        if (esOp(s, id)) return true;
+        Rango r = DatosAdmin.de(s).rangoDe(id);
+        return r != null && !r.secciones().isEmpty();
+    }
+
     /**
      * Si {@code quien} puede castigar a esa persona (congelar, silenciar, quitar el móvil): no a sí mismo, ni a un op, ni a
-     * alguien que el servidor no conoce.
+     * alguien que el servidor no conoce. Quien no es op tampoco a nadie con un rango que dé alguna sección del panel (un
+     * moderador de rango dejaría sin panel a otro: eso es cosa de un op). Y nadie, tampoco un op, a quien esté
+     * {@link #protegido} de él.
      */
     public static boolean puedeCastigar(ServerPlayer quien, UUID objetivo) {
-        return !quien.getUUID().equals(objetivo) && !esOp(quien.server, objetivo) && conocido(quien.server, objetivo);
+        MinecraftServer s = quien.server;
+        if (quien.getUUID().equals(objetivo) || esOp(s, objetivo) || !conocido(s, objetivo)) return false;
+        if (!Panel.esOp.test(quien) && esAdmin(s, objetivo)) return false;
+        return !protegido.test(quien, objetivo);
+    }
+
+    /**
+     * Si {@code quien} puede borrar o quitar algo de esa persona (una foto, una publicación, un comentario, un objeto,
+     * dinero) o traerla: no si está {@link #protegido} de él.
+     */
+    public static boolean puedeQuitar(ServerPlayer quien, UUID objetivo) {
+        return objetivo == null || !protegido.test(quien, objetivo);
     }
 
     /**
@@ -463,11 +507,35 @@ public final class Moderacion {
      * @param autor quien la hace (null: el servidor)
      */
     public static DatosModeracion.Entrada apuntar(MinecraftServer s, ServerPlayer autor, String tipo, UUID objetivo, String detalle) {
+        return apuntar(s, autor, tipo, objetivo, detalle, null);
+    }
+
+    /**
+     * Apunta una acción de moderación: en el registro del servidor ({@code [Moderación] ...}) y en el archivo. Lo mismo
+     * repetido por el mismo admin en poco rato ({@link #AGRUPAR_SEGUNDOS}) queda en una sola línea que cuenta las veces
+     * (en el registro del servidor salen las tres primeras y luego la 4.ª, la 8.ª, la 16.ª...), y una lectura repetida
+     * no se vuelve a apuntar: así nadie llena el registro para echar lo de otro ({@link DatosModeracion#apuntar}).
+     *
+     * @param autor  quien la hace (null: el servidor)
+     * @param oculto quién no puede ver nunca esa línea (el reportado, en lo de un reporte contra él), o null
+     * @return la línea en la que ha quedado
+     */
+    public static DatosModeracion.Entrada apuntar(MinecraftServer s, ServerPlayer autor, String tipo, UUID objetivo, String detalle, UUID oculto) {
         String autorNombre = autor == null ? "Servidor" : autor.getGameProfile().getName(), objetivoNombre = nombre(s, objetivo);
-        registro.accept("[Moderación] " + autorNombre + ": " + tipo + (objetivo == null ? "" : " → " + objetivoNombre)
-                + (detalle.isEmpty() ? "" : " (" + detalle + ")"));
-        return DatosModeracion.de(s).apuntar(ahora.getAsLong(), autor == null ? null : autor.getUUID(), autorNombre, tipo, objetivo,
-                objetivoNombre, detalle, ConfigServidor.entero(REGISTRO_MAX), ConfigServidor.entero(LECTURAS_MAX));
+        DatosModeracion.Topes topes = new DatosModeracion.Topes(ConfigServidor.entero(REGISTRO_MAX), ConfigServidor.entero(SENSIBLES_MAX),
+                ConfigServidor.entero(LECTURAS_MAX), ConfigServidor.entero(POR_AUTOR_MAX), ConfigServidor.entero(AGRUPAR_SEGUNDOS) * 1000L);
+        DatosModeracion.Apunte a = DatosModeracion.de(s).apuntar(ahora.getAsLong(), autor == null ? null : autor.getUUID(), autorNombre,
+                autor != null && Panel.esOp.test(autor), tipo, objetivo, objetivoNombre, detalle, oculto, topes);
+        int veces = a.veces();
+        if (veces > 0 && (veces <= 3 || Integer.bitCount(veces) == 1))
+            registro.accept("[Moderación] " + autorNombre + ": " + tipo + (objetivo == null ? "" : " → " + objetivoNombre)
+                    + (detalle.isEmpty() ? "" : " (" + detalle + ")") + (veces > 1 ? " ×" + veces : ""));
+        return a.entrada();
+    }
+
+    /** Si ese admin puede ver esa línea del registro: no, si es de algo que no puede saber (un reporte contra él). */
+    public static boolean puedeVerLinea(ServerPlayer j, DatosModeracion.Entrada e) {
+        return !j.getUUID().equals(e.oculto());
     }
 
     /**
@@ -489,15 +557,14 @@ public final class Moderacion {
         return s >= 3600 ? String.format("%d:%02d:%02d", s / 3600, (s / 60) % 60, s % 60) : String.format("%d:%02d", s / 60, s % 60);
     }
 
-    /** Escribe una línea del registro para mandarla al cliente. */
-
+    /** Escribe una línea del registro para mandarla al cliente (si es de varias veces seguidas, con su «×N»). */
     static void escribir(FriendlyByteBuf b, DatosModeracion.Entrada e) {
         b.writeLong(e.n());
         b.writeLong(e.cuando());
         b.writeUtf(e.autorNombre());
         b.writeUtf(e.tipo());
         b.writeUtf(e.objetivoNombre());
-        b.writeUtf(e.detalle());
+        b.writeUtf(e.veces() > 1 ? (e.detalle().isEmpty() ? "" : e.detalle() + " ") + "×" + e.veces() : e.detalle());
     }
 
     /** Un tiempo que queda, para un mensaje: «3 min», «2 h», «1 día» o «hasta que te lo quiten». */

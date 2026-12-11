@@ -204,15 +204,24 @@ public class ChatsPruebas {
         Agenda.sale(c);
         movil(d, false);
         Agenda.sale(d);
-        List<Contacto> lista = agenda(a);
-        comprobar(en(lista, b) != null && !en(lista, b).conectado(), "quien salió con móvil no sale como desconectado: " + lista);
-        comprobar(en(lista, c) == null, "quien salió sin móvil sigue en la agenda");
-        comprobar(en(lista, d) == null, "quien soltó el móvil antes de salir sigue en la agenda");
-        comprobar(datos(h).persona(b.getUUID()).movil && !datos(h).persona(d.getUUID()).movil, "no queda apuntado quién llevaba móvil");
+        // la agenda tiene tope (Agenda.MAX_LISTA) y los conectados van primero: con los jugadores de mentira de todas las
+        // demás pruebas «conectados», uno desconectado se quedaba fuera. Aquí solo cuentan como conectados los de esta prueba
+        java.util.function.BiPredicate<ServerPlayer, UUID> verAntes = Agenda.verConectado;
+        java.util.Set<UUID> estos = java.util.Set.of(a.getUUID(), b.getUUID(), c.getUUID(), d.getUUID());
+        Agenda.verConectado = verAntes.and((para, quien) -> estos.contains(quien));
+        try {
+            List<Contacto> lista = agenda(a);
+            comprobar(en(lista, b) != null && !en(lista, b).conectado(), "quien salió con móvil no sale como desconectado: " + en(lista, b));
+            comprobar(en(lista, c) == null, "quien salió sin móvil sigue en la agenda");
+            comprobar(en(lista, d) == null, "quien soltó el móvil antes de salir sigue en la agenda");
+            comprobar(datos(h).persona(b.getUUID()).movil && !datos(h).persona(d.getUUID()).movil, "no queda apuntado quién llevaba móvil");
 
-        // al volver, otra vez conectado
-        Agenda.revisar(b);
-        comprobar(en(agenda(a), b).conectado(), "al volver sigue como desconectado");
+            // al volver, otra vez conectado
+            Agenda.revisar(b);
+            comprobar(en(agenda(a), b).conectado(), "al volver sigue como desconectado");
+        } finally {
+            Agenda.verConectado = verAntes;
+        }
         h.succeed();
     }
 

@@ -123,10 +123,10 @@ public final class Fotos {
     public static BiPredicate<ServerPlayer, DatosFotos.Foto> verComoAdmin = (j, f) -> false;
 
     /**
-     * Su dueño borra esa foto: si esto dice que sí (un reporte sin cerrar la lleva adjunta), sale de su galería como
-     * siempre pero sus archivos se quedan en el disco, y es cosa de quien ha dicho que sí borrarlos con
-     * {@link #borrarConservada} cuando ya no hagan falta. Quien la cambie debe encadenar con la que hubiera. Un admin o
-     * la limpieza de quien no entra la siguen borrando de verdad.
+     * Se borra esa foto (su dueño, un admin desde el panel o la limpieza de quien no entra): si esto dice que sí (un
+     * reporte sin cerrar la lleva adjunta), sale de la galería como siempre pero sus archivos se quedan en el disco, y es
+     * cosa de quien ha dicho que sí borrarlos con {@link #borrarConservada} cuando ya no hagan falta. Quien la cambie
+     * debe encadenar con la que hubiera.
      */
     public static BiPredicate<MinecraftServer, String> conservarAlBorrar = (s, id) -> false;
     /** Las fotos que ya no están en el índice pero cuyos archivos se conservan: la limpieza de la carpeta no las toca. */
@@ -481,6 +481,16 @@ public final class Fotos {
     // ------------------------------------------------------------------ limpieza y admins
 
     /**
+     * Borra los archivos de una foto que ya ha salido del índice, salvo que haya que conservarla
+     * ({@link #conservarAlBorrar}: es la prueba de un reporte sin cerrar). La borre quien la borre (su dueño, un admin o
+     * la limpieza), entonces se queda en el disco hasta {@link #borrarConservada}.
+     */
+    private static void borrarSalvoConservada(MinecraftServer s, String id) {
+        if (conservarAlBorrar.test(s, id)) MINIS.remove(id);
+        else borrarArchivos(s, id);
+    }
+
+    /**
      * Borra los archivos de una foto que se conservaba ({@link #conservarAlBorrar}) y ya no hace falta. Si la foto ha
      * vuelto al índice (no debería), no se toca. @return si se ha borrado
      */
@@ -492,7 +502,7 @@ public final class Fotos {
     }
 
     /**
-     * Borra todas las fotos de una persona (sus archivos y su sitio en el índice). Para el panel de admins y la
+     * Borra todas las fotos de una persona (sus archivos, salvo los que haya que conservar, y su sitio en el índice). Para el panel de admins y la
      * limpieza de quien no entra. No comprueba quién lo pide: eso es cosa de quien llama.
      *
      * @return cuántas se han borrado
@@ -502,7 +512,7 @@ public final class Fotos {
         List<DatosFotos.Foto> suyas = d.pagina(dueno, Long.MAX_VALUE, Integer.MAX_VALUE);
         for (DatosFotos.Foto f : suyas) {
             d.quitar(f);
-            borrarArchivos(s, f.id);
+            borrarSalvoConservada(s, f.id);
             avisarBorrada(s, f.id);
         }
         if (!suyas.isEmpty()) Miscelanea.LOGGER.info("[Fotos] Borradas las {} fotos de {}", suyas.size(), dueno);
@@ -521,7 +531,7 @@ public final class Fotos {
         DatosFotos.Foto f = d.foto(id);
         if (f == null) return null;
         d.quitar(f);
-        borrarArchivos(s, f.id);
+        borrarSalvoConservada(s, f.id);
         avisarBorrada(s, f.id);
         // y de los chats donde se mandó: ni el mensaje con ella (si no llevaba texto) ni su miniatura en la lista
         Chats.quitarFoto(s, f.chats, f.id);

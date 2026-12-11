@@ -18,6 +18,9 @@ import java.util.Set;
  * Forge) cambia el sitio donde se enganchan, el juego arranca igual. Pero entonces el vanish deja escapar algo, así que
  * aquí, después de aplicar cada uno, se mira que cada uno de sus enganches se haya puesto de verdad en la clase del
  * juego; si no, sale un aviso en el registro del servidor diciendo cuál.
+ *
+ * <p>Además deja dicho a qué clases van todos los mixins del mod (propiedad {@code miscelanea.mixins.destinos}), para que
+ * la CI pueda cargarlas todas en un servidor sin jugadores ({@code base.MixinsAlArrancar}).
  */
 public class ComprobarMixins implements IMixinConfigPlugin {
 
@@ -43,7 +46,11 @@ public class ComprobarMixins implements IMixinConfigPlugin {
     }
 
     @Override
-    public void acceptTargets(Set<String> myTargets, Set<String> otherTargets) {}
+    public void acceptTargets(Set<String> myTargets, Set<String> otherTargets) {
+        // a qué clases van los mixins del mod, para quien quiera cargarlas todas y ver que se aplican
+        // (base.MixinsAlArrancar, en la CI): desde el mod no se puede llamar a las clases de este paquete
+        System.setProperty("miscelanea.mixins.destinos", String.join(",", myTargets).replace('/', '.'));
+    }
 
     @Override
     public List<String> getMixins() {
