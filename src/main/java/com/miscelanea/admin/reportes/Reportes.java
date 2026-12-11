@@ -3,10 +3,8 @@ package com.miscelanea.admin.reportes;
 import com.mojang.brigadier.arguments.LongArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.miscelanea.Miscelanea;
-import com.miscelanea.admin.DatosAdmin;
 import com.miscelanea.admin.Panel;
 import com.miscelanea.admin.PanelRed;
-import com.miscelanea.admin.Rango;
 import com.miscelanea.admin.Rangos;
 import com.miscelanea.admin.Seccion;
 import com.miscelanea.admin.Secciones;
@@ -108,7 +106,7 @@ public final class Reportes {
     // las opciones de la configuración
     public static final String ABIERTOS_MAX = "reportes.abiertos_maximo", SEGUNDOS_ENTRE = "reportes.segundos_entre",
             POR_DIA = "reportes.por_dia", CERRADOS_MAX = "reportes.cerrados_maximo", AVISOS_MINUTO = "reportes.avisos_por_minuto",
-            ABIERTOS_TOTAL = "reportes.abiertos_total";
+            ABIERTOS_TOTAL = "reportes.abiertos_total", PROTEGER = "reportes.proteger_denunciante";
 
     /**
      * Por dónde sale cada línea de los reportes en el registro del servidor ({@code [Reportes] ...}). Crear un reporte
@@ -135,6 +133,9 @@ public final class Reportes {
     /** Los reportes que han llegado con el tope del minuto lleno: van juntos en un «N reportes nuevos». */
     private static final List<Long> SIN_AVISAR = new ArrayList<>();
     private static final long MINUTO_MS = 60_000L;
+    /** Cuándo se dijo por última vez en el registro del servidor que no caben más reportes, y cuántos se han rechazado desde entonces. */
+    private static long rechazoDicho;
+    private static int rechazosCallados;
 
     private static boolean registrado;
 
@@ -178,10 +179,12 @@ public final class Reportes {
         // lectura se apunte siempre con el número de reporte
         BiPredicate<ServerPlayer, DatosFotos.Foto> verAntes = Fotos.verComoAdmin;
         Fotos.verComoAdmin = (j, f) -> verFotoAdjunta(j, f) || verAntes.test(j, f);
-        // si el autor la borra de su galería con el reporte sin cerrar, el archivo se queda hasta cerrarlo
+        // si se borra de la galería (el autor, un admin o la limpieza) con el reporte sin cerrar, el archivo se queda hasta cerrarlo
         BiPredicate<MinecraftServer, String> conservarAntes = Fotos.conservarAlBorrar;
         Fotos.conservarAlBorrar = (sv, id) -> alBorrarSuFoto(sv, id) | conservarAntes.test(sv, id);
         Function<MinecraftServer, Collection<String>> conservadasAntes = Fotos.conservadas;
+        // el reportado no se venga: ni castiga ni le quita nada a quien tiene un reporte sin cerrar contra él
+        Moderacion.protegido = Moderacion.protegido.or(Reportes::protegido);
         Fotos.conservadas = sv -> {
             Set<String> ids = new HashSet<>(conservadasAntes.apply(sv));
             for (Reporte r : DatosReportes.de(sv).todos())
@@ -245,9 +248,20 @@ public final class Reportes {
 
     /** Si esa persona es admin: op, o tiene un rango que le da alguna sección del panel. */
     public static boolean esAdmin(MinecraftServer s, UUID id) {
-        if (Moderacion.esOp(s, id)) return true;
-        Rango r = DatosAdmin.de(s).rangoDe(id);
-        return r != null && !r.secciones().isEmpty();
+        return Moderacion.esAdmin(s, id);
+    }
+
+    /**
+     * Si esa persona está protegida de ese admin ({@link Moderacion#protegido}): tiene un reporte sin cerrar contra él.
+     * Mientras siga abierto, el reportado (aunque sea op) no la castiga ni le quita o borra nada desde el panel: eso lo
+     * hace otro admin. Se puede quitar con {@link #PROTEGER}.
+     */
+    public static boolean protegido(ServerPlayer quien, UUID objetivo) {
+        if (quien.server == null || objetivo == null || !ConfigServidor.bool(PROTEGER) || !Secciones.activa(REPORTES)) return false;
+        UUID yo = quien.getUUID();
+        for (Reporte r : DatosReportes.de(quien.server).todos())
+            if (!r.cerrado() && yo.equals(r.contra) && objetivo.equals(r.autor)) return true;
+        return false;
     }
 
     /** Si ese reporte solo lo pueden ver los op: va contra alguien que era admin al hacerlo, o que lo es ahora. */
@@ -312,8 +326,15 @@ public final class Reportes {
         // los topes: sin cerrar en total, y de cada uno sin cerrar a la vez, uno cada tanto y unos pocos al día
         DatosReportes d = DatosReportes.de(s);
         if (d.cuantos(r -> !r.cerrado()) >= ConfigServidor.entero(ABIERTOS_TOTAL)) {
-            registro.accept("[Reportes] Rechazado uno de " + j.getGameProfile().getName() + ": ya hay " + ConfigServidor.entero(ABIERTOS_TOTAL)
-                    + " sin cerrar (" + ABIERTOS_TOTAL + ")");
+            // como mucho una línea por minuto: con el tope lleno, cualquiera podría llenar el registro del servidor
+            long t = Moderacion.ahora.getAsLong();
+            if (rechazoDicho != 0 && t >= rechazoDicho && t - rechazoDicho < MINUTO_MS) rechazosCallados++;
+            else {
+                registro.accept("[Reportes] Rechazado uno de " + j.getGameProfile().getName() + ": ya hay " + ConfigServidor.entero(ABIERTOS_TOTAL)
+                        + " sin cerrar (" + ABIERTOS_TOTAL + ")" + (rechazosCallados > 0 ? "; y otros " + rechazosCallados + " desde el último aviso" : ""));
+                rechazoDicho = t;
+                rechazosCallados = 0;
+            }
             return Resultado.mal("lleno");
         }
         UUID yo = j.getUUID();
@@ -452,6 +473,8 @@ public final class Reportes {
     public static void reiniciarAvisos() {
         AVISADOS.clear();
         SIN_AVISAR.clear();
+        rechazoDicho = 0;
+        rechazosCallados = 0;
     }
 
     /**
@@ -562,7 +585,8 @@ public final class Reportes {
 
     /**
      * Ese admin se queda el reporte: pasa a «atendiendo» y a su nombre. Si ya lo atiende otro admin, solo con
-     * {@code quitar} (la vista lo pregunta antes), y al otro le llega un aviso de que se lo han quitado.
+     * {@code quitar} (la vista lo pregunta antes), y al otro le llega un aviso de que se lo han quitado. Nadie atiende
+     * su propio reporte: eso es cosa de otro admin.
      *
      * @return si se ha hecho
      */
@@ -572,9 +596,18 @@ public final class Reportes {
             aviso(j, "panel.miscelanea.reportes.no_hay");
             return false;
         }
+        if (r.autor.equals(j.getUUID())) {
+            aviso(j, "panel.miscelanea.reportes.es_tuyo");
+            return false;
+        }
         UUID antes = r.atiende;
         String antesNombre = r.atiendeNombre;
         boolean deOtro = antes != null && !antes.equals(j.getUUID());
+        if (antes != null && !deOtro && r.estado == Reporte.ATENDIENDO) {
+            // ya era suyo: no hay nada que cambiar ni que apuntar
+            enviarReporte(j, r);
+            return true;
+        }
         if (deOtro && !quitar) {
             aviso(j, "panel.miscelanea.reportes.ya_atiende");
             enviarReporte(j, r);
@@ -584,7 +617,7 @@ public final class Reportes {
         r.atiende = j.getUUID();
         r.atiendeNombre = j.getGameProfile().getName();
         DatosReportes.de(j.server).cambiado();
-        Moderacion.apuntar(j.server, j, "reporte_atender", r.autor, "#" + n + (deOtro ? " (se lo quita a " + antesNombre + ")" : ""));
+        Moderacion.apuntar(j.server, j, "reporte_atender", r.autor, "#" + n + (deOtro ? " (se lo quita a " + antesNombre + ")" : ""), r.contra);
         if (deOtro) {
             ServerPlayer otro = Agenda.conectado(antes);
             if (otro != null)
@@ -596,7 +629,8 @@ public final class Reportes {
 
     /**
      * Ese admin responde y cierra el reporte. La respuesta es obligatoria; a su autor le llega al móvil (y al chat, por si
-     * no lo tiene). Si el admin está en vanish, al jugador se le dice que le ha respondido «el staff».
+     * no lo tiene). Si el admin está en vanish, al jugador se le dice que le ha respondido «el staff». Nadie cierra su
+     * propio reporte.
      *
      * @return si se ha cerrado
      */
@@ -604,6 +638,10 @@ public final class Reportes {
         Reporte r = visible(j, n);
         if (r == null || r.cerrado()) {
             aviso(j, "panel.miscelanea.reportes.no_hay");
+            return false;
+        }
+        if (r.autor.equals(j.getUUID())) {
+            aviso(j, "panel.miscelanea.reportes.es_tuyo");
             return false;
         }
         String respuesta = Rangos.limpiar(texto, MAX_TEXTO, false);
@@ -625,7 +663,7 @@ public final class Reportes {
         r.visto = false;
         DatosReportes d = DatosReportes.de(s);
         d.cambiado();
-        Moderacion.apuntar(s, j, "reporte_cerrar", r.autor, "#" + n + ": " + respuesta);
+        Moderacion.apuntar(s, j, "reporte_cerrar", r.autor, "#" + n + ": " + respuesta, r.contra);
         ServerPlayer autor = Agenda.conectado(r.autor);
         if (autor != null) {
             String por = r.enVanish ? "" : r.cerradoPorNombre;
@@ -639,20 +677,28 @@ public final class Reportes {
         }
         aviso(j, "panel.miscelanea.reportes.cerrado");
         alCambiar(j, r);
-        // si el autor había borrado la foto, ahora sí se va (si no la lleva otro reporte sin cerrar)
+        // si la foto ya no estaba en la galería (la borró su autor, un admin o la limpieza), ahora sí se va (si no la
+        // lleva otro reporte sin cerrar)
         if (r.fotoBorrada && d.cuantos(x -> !x.cerrado() && x.foto.equals(r.foto)) == 0) {
             Fotos.borrarConservada(s, r.foto);
-            registro.accept("[Reportes] #" + n + " cerrado: se borra la foto " + r.foto + ", que su autor había borrado");
+            registro.accept("[Reportes] #" + n + " cerrado: se borra la foto " + r.foto + ", que ya no estaba en la galería de su autor");
         }
         d.recortar(ConfigServidor.entero(CERRADOS_MAX));
         return true;
     }
 
-    /** Vuelve a abrir un reporte cerrado (sin nadie atendiéndolo). @return si se ha hecho */
+    /**
+     * Vuelve a abrir un reporte cerrado (sin nadie atendiéndolo), si no se ha llegado al máximo de reportes sin cerrar
+     * ({@link #ABIERTOS_TOTAL}). @return si se ha hecho
+     */
     public static boolean reabrir(ServerPlayer j, long n) {
         Reporte r = visible(j, n);
         if (r == null || !r.cerrado()) {
             aviso(j, "panel.miscelanea.reportes.no_hay");
+            return false;
+        }
+        if (DatosReportes.de(j.server).cuantos(x -> !x.cerrado()) >= ConfigServidor.entero(ABIERTOS_TOTAL)) {
+            aviso(j, "panel.miscelanea.reportes.lleno");
             return false;
         }
         r.estado = Reporte.ABIERTO;
@@ -660,7 +706,7 @@ public final class Reportes {
         r.atiendeNombre = "";
         r.visto = true;
         DatosReportes.de(j.server).cambiado();
-        Moderacion.apuntar(j.server, j, "reporte_reabrir", r.autor, "#" + n);
+        Moderacion.apuntar(j.server, j, "reporte_reabrir", r.autor, "#" + n, r.contra);
         alCambiar(j, r);
         return true;
     }
@@ -691,7 +737,7 @@ public final class Reportes {
         }
         j.stopRiding();
         j.teleportTo(nivel, r.x + 0.5D, r.y, r.z + 0.5D, j.getYRot(), j.getXRot());
-        Moderacion.apuntar(j.server, j, "reporte_ir", r.autor, "#" + n + " " + r.dimension + " " + r.x + " " + r.y + " " + r.z);
+        Moderacion.apuntar(j.server, j, "reporte_ir", r.autor, "#" + n + " " + r.dimension + " " + r.x + " " + r.y + " " + r.z, r.contra);
         return true;
     }
 
@@ -717,7 +763,7 @@ public final class Reportes {
         }
         j.stopRiding();
         j.teleportTo(autor.serverLevel(), autor.getX(), autor.getY(), autor.getZ(), j.getYRot(), j.getXRot());
-        Moderacion.apuntar(j.server, j, "reporte_ir_jugador", r.autor, "#" + n);
+        Moderacion.apuntar(j.server, j, "reporte_ir_jugador", r.autor, "#" + n, r.contra);
         return true;
     }
 
@@ -784,20 +830,21 @@ public final class Reportes {
         if (antes != null && ahora - antes < FOTO_CADA_MS) return;
         FOTOS_VISTAS.put(clave, ahora);
         if (FOTOS_VISTAS.size() > 5000) FOTOS_VISTAS.values().removeIf(t -> ahora - t >= FOTO_CADA_MS);
-        Moderacion.apuntar(j.server, j, tipo, r.autor, id + " (reporte #" + r.n + ")");
-
+        // el reportado no ve esta línea ni en el registro de lecturas ni en el historial de quien le reportó
+        Moderacion.apuntar(j.server, j, tipo, r.autor, id + " (reporte #" + r.n + ")", r.contra);
     }
 
     /**
-     * Su autor borra una foto de su galería: si la lleva algún reporte suyo sin cerrar, se apunta en él y el archivo se
-     * conserva (para los admins) hasta que se cierre. @return si se conserva
+     * Se borra una foto de la galería de su autor (él mismo, un admin desde la sección Móvil o la limpieza de quien no
+     * entra): si la lleva algún reporte sin cerrar, se apunta en él y el archivo se conserva (para los admins que pueden
+     * ver el reporte) hasta que se cierre. @return si se conserva
      */
     static boolean alBorrarSuFoto(MinecraftServer s, String id) {
         DatosReportes d = DatosReportes.de(s);
         boolean alguno = false;
         for (Reporte r : d.todos())
             if (!r.cerrado() && r.foto.equals(id)) {
-                if (!r.fotoBorrada) registro.accept("[Reportes] " + r.autorNombre + " ha borrado de su galería la foto del reporte #" + r.n
+                if (!r.fotoBorrada) registro.accept("[Reportes] La foto del reporte #" + r.n + " ya no está en la galería de " + r.autorNombre
                         + ": se conserva hasta cerrarlo");
                 r.fotoBorrada = true;
                 alguno = true;

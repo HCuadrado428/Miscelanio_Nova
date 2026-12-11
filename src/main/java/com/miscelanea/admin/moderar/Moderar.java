@@ -121,7 +121,8 @@ public final class Moderar {
         boolean congelado = c != null && c.congelado;
         long silencio = Moderacion.restanteSilencio(s, id), movil = Moderacion.restanteSinMovil(s, id);
         boolean conectado = seVeConectado(j, id), op = Moderacion.esOp(s, id);
-        boolean congeladoOp = c != null && c.congeladoPorOp, silencioOp = c != null && c.silencioPorOp, movilOp = c != null && c.sinMovilPorOp;
+        // un castigo que ya ha caducado no es de nadie (aunque aún no se haya limpiado)
+        boolean congeladoOp = congelado && c.congeladoPorOp, silencioOp = silencio != 0 && c.silencioPorOp, movilOp = movil != 0 && c.sinMovilPorOp;
         String nombre = Moderacion.nombre(s, id);
         PanelRed.enviar(j, seccion, "estado", b -> {
             b.writeUUID(id);
@@ -192,7 +193,8 @@ public final class Moderar {
         boolean poner = duracion >= 0;
         DatosModeracion d = DatosModeracion.de(s);
         DatosModeracion.Castigo antes = d.castigo(id);
-        if (poner ? !Moderacion.puedeCastigar(j, id) : !Moderacion.puedePerdonarYExiste(j, id, antes != null && antes.silencioPorOp)) {
+        if (poner ? !Moderacion.puedeCastigar(j, id)
+                : !Moderacion.puedePerdonarYExiste(j, id, antes != null && antes.silencioPorOp && Moderacion.restanteSilencio(s, id) != 0)) {
             Moderacion.aviso(j, Moderacion.MODERAR, "panel.miscelanea.moderar.no_puedes");
             return false;
         }
@@ -255,10 +257,15 @@ public final class Moderar {
                 x.writeVarInt(h[1]);
                 x.writeUtf(BuiltInRegistries.ITEM.getKey(pila.getItem()).toString());
                 x.writeVarInt(pila.getCount());
-                x.writeUtf(pila.getHoverName().getString());
+                // el nombre se lo puede haber puesto él en un yunque (o venir de otro mod), tan largo como quiera
+                String nombre = pila.getHoverName().getString();
+                x.writeUtf(nombre.length() > MAX_NOMBRE_OBJETO ? nombre.substring(0, MAX_NOMBRE_OBJETO) : nombre);
             });
         });
     }
+
+    /** Lo más largo que se manda del nombre de un objeto. */
+    public static final int MAX_NOMBRE_OBJETO = 64;
 
     private static Container zona(ServerPlayer p, int zona) {
         return zona == ENDER ? p.getEnderChestInventory() : p.getInventory();
@@ -274,7 +281,7 @@ public final class Moderar {
      */
     public static boolean quitar(ServerPlayer j, UUID id, int zona, int hueco, String objeto, int cuantos) {
         ServerPlayer otro = conectado(j, id);
-        if (!Panel.esOp.test(j) || otro == null || !Moderacion.puedeTocar(j, id)) {
+        if (!Panel.esOp.test(j) || otro == null || !Moderacion.puedeTocar(j, id) || !Moderacion.puedeQuitar(j, id)) {
             Moderacion.aviso(j, Moderacion.MODERAR, otro == null ? "panel.miscelanea.moderar.no_conectado" : "panel.miscelanea.moderar.no_puedes");
             return false;
         }
@@ -340,7 +347,8 @@ public final class Moderar {
     public static boolean ir(ServerPlayer j, UUID id, boolean traer) {
         ServerPlayer otro = conectado(j, id);
         // un admin congelado no se escapa yendo a otro ni trayéndose a nadie (el panel ya no se lo atiende: por si acaso)
-        if (otro == null || otro == j || !Moderacion.puedeTocar(j, id) || Moderacion.congelado(j)) {
+        // ni se trae a quien está protegido de él (ir a su lado sí: no le hace nada)
+        if (otro == null || otro == j || !Moderacion.puedeTocar(j, id) || Moderacion.congelado(j) || (traer && !Moderacion.puedeQuitar(j, id))) {
             Moderacion.aviso(j, Moderacion.MODERAR, otro == null ? "panel.miscelanea.moderar.no_conectado" : "panel.miscelanea.moderar.no_puedes");
             return false;
         }
@@ -358,11 +366,13 @@ public final class Moderar {
     /**
      * Una página del historial de moderación de ese jugador (lo que se le ha hecho). Quien no es op solo ve lo de la
      * sección Moderar ({@link Moderacion#TIPOS_MODERAR}): nada de lo que hacen los op desde la sección Móvil (lecturas,
-     * saldos ajustados y sus motivos, fotos o comentarios borrados).
+     * saldos ajustados y sus motivos, fotos o comentarios borrados). Y nadie ve lo que no puede saber
+     * ({@link Moderacion#puedeVerLinea}: lo que se ha hecho con un reporte contra él).
      */
     static void enviarHistorial(ServerPlayer j, UUID id, long antesDe) {
         boolean op = Panel.esOp.test(j);
-        Predicate<DatosModeracion.Entrada> suyas = e -> id.equals(e.objetivo()) && (op || Moderacion.TIPOS_MODERAR.contains(e.tipo()));
+        Predicate<DatosModeracion.Entrada> suyas = e -> id.equals(e.objetivo()) && (op || Moderacion.TIPOS_MODERAR.contains(e.tipo()))
+                && Moderacion.puedeVerLinea(j, e);
         DatosModeracion d = DatosModeracion.de(j.server);
         List<DatosModeracion.Entrada> pagina = d.pagina(suyas, antesDe, HISTORIAL_POR_PAGINA);
         boolean hayMas = !pagina.isEmpty() && d.hayAntes(suyas, pagina.get(pagina.size() - 1).n());

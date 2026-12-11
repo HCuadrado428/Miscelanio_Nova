@@ -406,6 +406,49 @@ public class RevisionPanel2Pruebas {
         h.succeed();
     }
 
+    /**
+     * Cada admin tiene su tope en el registro: quien lo llena con cosas distintas pierde sus líneas más viejas, no las
+     * de los demás. Y lo repetido queda en una línea con sus veces, que se guarda y le llega al panel como «×N».
+     */
+    @GameTest(template = Pruebas.VACIA)
+    public static void cadaAutorTieneSuTope(GameTestHelper h) {
+        ServerPlayer op = jugador(h, "r2_op_tope"), otro = jugador(h, "r2_op_tope2"), ana = jugador(h, "r2_ana_tope");
+        List<ServerPlayer> muchos = new ArrayList<>();
+        for (int i = 0; i < 30; i++) muchos.add(jugador(h, "r2_tope" + i));
+        List<ServerPlayer> todos = new ArrayList<>(muchos);
+        todos.addAll(List.of(op, otro, ana));
+        MinecraftServer s = h.getLevel().getServer();
+        montar(h, Set.of(op, otro), todos, m -> conOpciones(new String[]{Moderacion.POR_AUTOR_MAX}, new String[]{"10"}, () -> {
+            comprobar(Moderar.congelar(otro, ana.getUUID(), true), "el otro op no congela");
+            long suyo = apuntadas(h, otro, "congelar").get(0).n();
+            // 30 castigos distintos (a 30 personas): no se agrupan, pero solo caben sus 10 últimos
+            for (ServerPlayer p : muchos) comprobar(Moderar.congelar(op, p.getUUID(), true), "no se congela a " + p.getGameProfile().getName());
+            List<DatosModeracion.Entrada> suyas = apuntadas(h, op, "congelar");
+            comprobar(suyas.size() == 10, "el tope por autor no se respeta: " + suyas.size());
+            comprobar(muchos.get(29).getUUID().equals(suyas.get(0).objetivo()), "no se quedan sus líneas más nuevas");
+            comprobar(sigue(h, suyo), "al pasar de su tope, un admin echa del registro lo de otro");
+            for (ServerPlayer p : muchos) Moderar.congelar(op, p.getUUID(), false);
+
+            // lo repetido: una línea, con sus veces, que sobrevive a guardar y leer y le llega al panel
+            for (int i = 0; i < 5; i++) comprobar(Moderar.ir(op, ana.getUUID(), false), "el op no va");
+            List<DatosModeracion.Entrada> idas = apuntadas(h, op, "ir");
+            comprobar(idas.size() == 1 && idas.get(0).veces() == 5 && idas.get(0).porOp(), "ir 5 veces no queda en una línea de 5: " + idas);
+            comprobar(m.lineasCon("r2_op_tope: ir") == 4 && m.lineasCon("×4") == 1, "en el registro del servidor no salen la 1.ª, 2.ª, 3.ª y 4.ª vez: " + m.lineas);
+            long n = idas.get(0).n();
+            DatosModeracion leido = DatosModeracion.cargar(DatosModeracion.de(s).save(new net.minecraft.nbt.CompoundTag()));
+            List<DatosModeracion.Entrada> leidas = leido.pagina(e -> e.n() == n, Long.MAX_VALUE, 1);
+            comprobar(leidas.size() == 1 && leidas.get(0).veces() == 5 && leidas.get(0).porOp() && leidas.get(0).desde() == idas.get(0).desde(),
+                    "las veces no se guardan en el archivo");
+            pedir(op, M, "pedir_historial", b -> { b.writeUUID(ana.getUUID()); b.writeLong(Long.MAX_VALUE); });
+            comprobar(m.historial(op).stream().anyMatch(l -> l.tipo().equals("ir") && l.detalle().equals("×5")), "al panel no le llega el «×5»: " + m.historial(op));
+            // pasado el rato, es otra línea
+            m.reloj += Moviles.FOTO_CADA_MS;
+            Moderar.ir(op, ana.getUUID(), false);
+            comprobar(apuntadas(h, op, "ir").size() == 2, "pasado el rato, lo mismo no se apunta en otra línea");
+        }));
+        h.succeed();
+    }
+
     // ------------------------------------------------------------------ 2. el reportado no se venga
 
     /**
@@ -506,6 +549,44 @@ public class RevisionPanel2Pruebas {
                     } catch (IOException ignorada) {
                     }
                 }
+            }
+        });
+        h.succeed();
+    }
+
+    /**
+     * El reportado tampoco le quita dinero, objetos ni publicaciones a quien le ha reportado, ni se lo trae. Y si en la
+     * configuración se quita esa protección, vuelve a poder.
+     */
+    @GameTest(template = Pruebas.VACIA)
+    public static void elReportadoNoLeQuitaNada(GameTestHelper h) {
+        ServerPlayer ana = jugador(h, "r2_ana_quita"), malo = jugador(h, "r2_op_quita");
+        MinecraftServer s = h.getLevel().getServer();
+        montar(h, Set.of(malo), List.of(ana, malo), m -> {
+            crear(ana, Reporte.JUGADOR, "r2_op_quita", "me quita cosas con el panel", "");
+            comprobar("".equals(m.resultado(ana)), "no entra el reporte: " + m.resultado(ana));
+            UUID id = ana.getUUID();
+            ana.getInventory().setItem(5, new ItemStack(Items.DIAMOND, 3));
+            long saldo = com.miscelanea.banco.Banco.saldo(s, id);
+            comprobar(Moderacion.protegido.test(malo, id) && !Moderacion.protegido.test(ana, malo.getUUID()), "la protección no es solo de quien reporta");
+
+            pedir(malo, V, "ajustar", b -> { b.writeUUID(id); b.writeLong(-1L); b.writeUtf("multa"); });
+            comprobar(com.miscelanea.banco.Banco.saldo(s, id) == saldo && apuntadas(h, malo, "ajustar_saldo").isEmpty(), "el reportado le toca el saldo a quien le ha reportado");
+            pedir(malo, M, "quitar", b -> { b.writeUUID(id); b.writeVarInt(Moderar.INVENTARIO); b.writeVarInt(5); b.writeUtf("minecraft:diamond"); b.writeVarInt(3); });
+            comprobar(ana.getInventory().getItem(5).is(Items.DIAMOND), "el reportado le quita objetos a quien le ha reportado");
+            Vec3 antes = ana.position();
+            malo.setPos(antes.x + 3, antes.y, antes.z);
+            pedir(malo, M, "traer", b -> b.writeUUID(id));
+            comprobar(ana.position().distanceToSqr(antes) < 0.01 && apuntadas(h, malo, "traer").isEmpty(), "el reportado se trae a quien le ha reportado");
+
+            // sin la protección (un servidor con un solo op, por ejemplo), puede
+            String protegia = ConfigDePrueba.fijar(Reportes.PROTEGER, "false");
+            try {
+                comprobar(protegia != null && !Moderacion.protegido.test(malo, id), "la protección no se puede quitar en la configuración");
+                comprobar(pedir(malo, M, "congelar", b -> { b.writeUUID(id); b.writeBoolean(true); }) && Moderacion.congelado(ana), "sin la protección sigue sin poder");
+                Moderar.congelar(malo, id, false);
+            } finally {
+                ConfigDePrueba.fijar(Reportes.PROTEGER, "true");
             }
         });
         h.succeed();
@@ -754,6 +835,26 @@ public class RevisionPanel2Pruebas {
             // y un moderador de rango puede silenciarla de nuevo
             pedir(mod, M, "silenciar", x -> { x.writeUUID(ana.getUUID()); x.writeVarInt(0); });
             comprobar(Moderacion.silenciado(ana), "con el silencio del op caducado, un moderador de rango no puede silenciar");
+        });
+        h.succeed();
+    }
+
+    /** Al limpiar los castigos caducados, los que puso un op dejan de estar marcados como «de op» en el archivo. */
+    @GameTest(template = Pruebas.VACIA)
+    public static void alCaducarSeLimpiaQuienLoPuso(GameTestHelper h) {
+        ServerPlayer op = jugador(h, "r2_op_limpia"), ana = jugador(h, "r2_ana_limpia");
+        MinecraftServer s = h.getLevel().getServer();
+        montar(h, Set.of(op), List.of(op, ana), m -> {
+            comprobar(Moderar.silenciar(op, ana.getUUID(), 0) && Moviles.quitarMovil(op, ana.getUUID(), 0) && Moderar.congelar(op, ana.getUUID(), true),
+                    "no se le ponen los castigos");
+            DatosModeracion.Castigo c = DatosModeracion.de(s).castigo(ana.getUUID());
+            comprobar(c.silencioPorOp && c.sinMovilPorOp && c.congeladoPorOp, "no queda apuntado que los puso un op");
+            m.reloj += 6 * 60_000L;
+            Moderacion.caducar(s);
+            c = DatosModeracion.de(s).castigo(ana.getUUID());
+            comprobar(c != null && c.congelado && c.congeladoPorOp, "al caducar lo demás se pierde el congelado");
+            comprobar(c.silencioHasta == 0 && !c.silencioPorOp, "el silencio caducado sigue marcado como de op");
+            comprobar(c.sinMovilHasta == 0 && !c.sinMovilPorOp, "el «sin móvil» caducado sigue marcado como de op");
         });
         h.succeed();
     }

@@ -95,7 +95,8 @@ public final class Moviles {
 
     /**
      * La lista de los chats de alguien, del más reciente al más viejo, por páginas. Sin mensajes, pero con quién habla:
-     * cada página queda apuntada como lectura ({@code ver_chats}).
+     * queda apuntada como lectura ({@code ver_chats}; pasar de página o volver a pedirla en poco rato es la misma
+     * lectura, {@link Moderacion#POR_PAGINAS}).
      */
     static void enviarChats(ServerPlayer j, UUID dueno, int desde) {
         Rangos.exigir(desde >= 0 && desde <= 100000, "página fuera de rango");
@@ -175,8 +176,9 @@ public final class Moviles {
     // ------------------------------------------------------------------ banco
 
     /**
-     * El saldo de alguien y una página de su historial. Cada página queda apuntada como lectura (con {@code apuntar}: lo
-     * que se le vuelve a mandar tras ajustar el saldo, que ya estaba mirando y ya queda en el registro, no).
+     * El saldo de alguien y una página de su historial. Queda apuntado como lectura (con {@code apuntar}: lo que se le
+     * vuelve a mandar tras ajustar el saldo, que ya estaba mirando y ya queda en el registro, no; y pasar de página o
+     * volver a pedirlo en poco rato es la misma lectura).
      */
     static void enviarBanco(ServerPlayer j, UUID id, long antesDe, boolean apuntar) {
         MinecraftServer s = j.server;
@@ -205,7 +207,7 @@ public final class Moviles {
     public static boolean ajustar(ServerPlayer j, UUID id, long cambio, String texto) {
         MinecraftServer s = j.server;
         // ni el suyo propio (como con los castigos) ni el de alguien que no existe
-        if (id.equals(j.getUUID()) || !Moderacion.conocido(s, id)) {
+        if (id.equals(j.getUUID()) || !Moderacion.conocido(s, id) || !Moderacion.puedeQuitar(j, id)) {
             Moderacion.aviso(j, S, "panel.miscelanea.moderar.no_puedes");
             return false;
         }
@@ -228,7 +230,7 @@ public final class Moviles {
 
     // ------------------------------------------------------------------ fotos
 
-    /** Una página de la galería de alguien (solo los datos: las imágenes se piden aparte). Cada página, apuntada. */
+    /** Una página de la galería de alguien (solo los datos: las imágenes se piden aparte). Apuntada (una vez cada rato). */
     static void enviarFotos(ServerPlayer j, UUID id, long antesDe) {
         MinecraftServer s = j.server;
         Moderacion.apuntar(s, j, "ver_galeria", id, antesDe == Long.MAX_VALUE ? "" : "anteriores");
@@ -295,11 +297,18 @@ public final class Moviles {
 
     /**
      * Borra una foto (o un vídeo) de quien sea, con motivo: se van sus archivos ({@code .jpg} o {@code .vid} y la
-     * miniatura), su publicación de Minegram y los mensajes de los chats que la llevaban. @return si se ha borrado */
+     * miniatura; si es la prueba de un reporte sin cerrar, se conservan hasta cerrarlo), su publicación de Minegram y
+     * los mensajes de los chats que la llevaban. No la de quien está protegido de ese admin
+     * ({@link Moderacion#puedeQuitar}). @return si se ha borrado */
     public static boolean borrarFoto(ServerPlayer j, String id, String texto) {
         Rangos.exigir(Fotos.idValido(id), "id de foto que no vale");
         String motivo = motivo(j, texto);
         if (motivo == null) return false;
+        DatosFotos.Foto suya = DatosFotos.de(j.server).foto(id);
+        if (suya != null && !Moderacion.puedeQuitar(j, suya.dueno)) {
+            Moderacion.aviso(j, S, "panel.miscelanea.moderar.no_puedes");
+            return false;
+        }
         DatosFotos.Foto f = Fotos.borrarPorModeracion(j.server, id);
         if (f == null) {
             Moderacion.aviso(j, S, "panel.miscelanea.moviles.no_hay");
@@ -364,6 +373,10 @@ public final class Moviles {
         String motivo = motivo(j, texto);
         if (motivo == null) return false;
         DatosMinegram.Publicacion p = DatosMinegram.de(j.server).publicacion(n);
+        if (p != null && !Moderacion.puedeQuitar(j, p.autor)) {
+            Moderacion.aviso(j, S, "panel.miscelanea.moderar.no_puedes");
+            return false;
+        }
         if (p == null || !Minegram.borrarPublicacion(j.server, n)) {
             Moderacion.aviso(j, S, "panel.miscelanea.moviles.no_hay");
             return false;
@@ -379,6 +392,10 @@ public final class Moviles {
         if (motivo == null) return false;
         DatosMinegram.Publicacion p = DatosMinegram.de(j.server).publicacion(n);
         DatosMinegram.Comentario c = p == null ? null : p.comentarios.get(cn);
+        if (c != null && !Moderacion.puedeQuitar(j, c.autor)) {
+            Moderacion.aviso(j, S, "panel.miscelanea.moderar.no_puedes");
+            return false;
+        }
         if (c == null || !Minegram.moderarComentario(j.server, n, cn)) {
             Moderacion.aviso(j, S, "panel.miscelanea.moviles.no_hay");
             return false;
@@ -407,7 +424,8 @@ public final class Moviles {
         MinecraftServer s = j.server;
         DatosModeracion d = DatosModeracion.de(s);
         DatosModeracion.Castigo antes = d.castigo(id);
-        if (poner ? !Moderacion.puedeCastigar(j, id) : !Moderacion.puedePerdonarYExiste(j, id, antes != null && antes.sinMovilPorOp)) {
+        if (poner ? !Moderacion.puedeCastigar(j, id)
+                : !Moderacion.puedePerdonarYExiste(j, id, antes != null && antes.sinMovilPorOp && Moderacion.restanteSinMovil(s, id) != 0)) {
             Moderacion.aviso(j, S, "panel.miscelanea.moderar.no_puedes");
             return false;
         }
@@ -488,7 +506,8 @@ public final class Moviles {
     /**
      * Una página del historial de llamadas de alguien (el que ve él en su app Teléfono, lo más nuevo primero): con quién
      * (o qué grupo), si la hizo, la recibió o la perdió, si era videollamada, cuándo y cuánto duró. Nada de lo que se dijo
-     * o se vio, que no se guarda. Cada página queda apuntada como lectura ({@code ver_llamadas}).
+     * o se vio, que no se guarda. Queda apuntado como lectura ({@code ver_llamadas}; pasar de página en poco rato es
+     * la misma lectura).
      */
     static void enviarLlamadas(ServerPlayer j, UUID id, int desde) {
         Rangos.exigir(desde >= 0 && desde <= HISTORIAL_LLAMADAS_MAX, "página fuera de rango");
@@ -518,9 +537,12 @@ public final class Moviles {
     // ------------------------------------------------------------------ lecturas
 
 
-    /** Una página del registro de lecturas de todos los admins (chats, fotos, galerías y bancos de otros). */
+    /**
+     * Una página del registro de lecturas de todos los admins (chats, fotos, galerías y bancos de otros), menos las que
+     * quien lo pide no puede saber ({@link Moderacion#puedeVerLinea}: la foto de un reporte contra él).
+     */
     static void enviarLecturas(ServerPlayer j, long antesDe) {
-        Predicate<DatosModeracion.Entrada> lecturas = e -> Moderacion.LECTURAS.contains(e.tipo());
+        Predicate<DatosModeracion.Entrada> lecturas = e -> Moderacion.LECTURAS.contains(e.tipo()) && Moderacion.puedeVerLinea(j, e);
         DatosModeracion d = DatosModeracion.de(j.server);
         List<DatosModeracion.Entrada> pagina = d.pagina(lecturas, antesDe, LECTURAS_POR_PAGINA);
         boolean hayMas = !pagina.isEmpty() && d.hayAntes(lecturas, pagina.get(pagina.size() - 1).n());
