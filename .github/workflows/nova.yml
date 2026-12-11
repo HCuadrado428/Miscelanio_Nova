@@ -111,6 +111,9 @@ jobs:
           java -jar instalador.jar --installServer srv > instalar.log 2>&1 || (tail -40 instalar.log; exit 1)
           cd srv
           echo eula=true > eula.txt
+          # sin nadie dentro hay clases que no se cargan (la conexión de un jugador...): que cargue todas las que llevan
+          # mixins del mod, para que uno que no se aplica falle aquí (base.MixinsAlArrancar)
+          printf '\n-Dmiscelanea.comprobar_mixins=true\n' >> user_jvm_args.txt
           printf 'online-mode=false\nlevel-type=minecraft\\:flat\nspawn-npcs=false\nview-distance=4\nsimulation-distance=4\n' > server.properties
           mkdir -p mods && cp ../mods/*.jar ../opcionales/*.jar mods/ 2>/dev/null || true
           ls mods
@@ -134,6 +137,7 @@ jobs:
           if grep -qiE "MixinApplyError|InvalidInjectionException|Mixin apply.*failed|el enganche .* no se ha aplicado" servidor.log; then echo "::error::Un mixin no se ha aplicado en el servidor"; exit 1; fi
           if grep -E '(ERROR|FATAL).*' servidor.log | grep -i -q 'miscelanea'; then echo "::error::Errores de Miscelánea en el servidor"; grep -E '(ERROR|FATAL)' servidor.log | grep -i miscelanea; exit 1; fi
           if ! grep -q 'Done (' servidor.log; then echo "::error::El servidor no llegó a arrancar"; tail -80 servidor.log; exit 1; fi
+          grep 'comprobados los mixins de' servidor.log || { echo "::error::No se han comprobado los mixins al arrancar (-Dmiscelanea.comprobar_mixins)"; exit 1; }
           if ls crash-reports/*.txt >/dev/null 2>&1; then echo "::error::Hay informe de crash"; cat crash-reports/*.txt | head -120; exit 1; fi
       - uses: actions/upload-artifact@v4
         if: always()
