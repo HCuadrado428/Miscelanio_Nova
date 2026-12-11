@@ -402,3 +402,8 @@ Pruebas en `RevisionPanel2Pruebas` (primero en rojo, commit aparte).
   las que van los mixins del mod (se las deja dichas `ComprobarMixins.acceptTargets` en una propiedad del sistema).
 - **Prueba en el juego:** el jugador ya no responde su propio reporte: responde el de Ana (548–549) y el suyo lo cierra
   Carla, otra admin de mentira (551).
+- **Pendiente para la junta 2 (aviso de `nova-movil-3`):** las llamadas perdidas se guardan en el chat como un mensaje
+  de texto vacío con adjunto `tipo=llamada` (+ `video`), y el texto lo pone cada cliente. Aquí ese tipo aún no existe:
+  `VistaMoviles` (Móvil → Chats, el chat leído) solo conoce `foto`/vídeo y `voz`, así que al juntar hay que pintarle su
+  renglón («llamada perdida» / «videollamada perdida», como hace `Chats.tipoEnResumen` en la lista) para que no salga un
+  renglón vacío. El servidor no hay que tocarlo: `Moviles.leerChat` manda el mensaje tal cual.
