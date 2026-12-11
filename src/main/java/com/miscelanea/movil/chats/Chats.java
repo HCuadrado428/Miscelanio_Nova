@@ -170,9 +170,13 @@ public final class Chats {
                 u == null ? "" : tipoEnResumen(u));
     }
 
-    /** Lo que lleva pegado un mensaje, como sale en la lista de chats: una foto que dura algo es un vídeo ({@code "video"}). */
+    /**
+     * Lo que lleva pegado un mensaje, como sale en la lista de chats: una foto que dura algo es un vídeo
+     * ({@code "video"}) y una llamada perdida con vídeo, una videollamada ({@code "videollamada"}).
+     */
     private static String tipoEnResumen(Mensaje m) {
         String tipo = m.tipoAdjunto();
+        if (tipo.equals("llamada") && m.adjunto().getBoolean("video")) return "videollamada";
         return tipo.equals("foto") && m.adjunto().getInt("duracion") > 0 ? "video" : tipo;
     }
 

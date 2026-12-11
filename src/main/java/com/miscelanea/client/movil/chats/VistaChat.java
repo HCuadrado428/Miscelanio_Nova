@@ -79,9 +79,10 @@ public class VistaChat extends Vista {
             onda = voz == null ? new byte[0] : m.adjunto().getByteArray("onda");
             llamada = m.tipoAdjunto().equals("llamada");
             adjunto = !llamada && foto == null && voz == null && !m.tipoAdjunto().isEmpty() ? ChatsCliente.adjunto(m.tipoAdjunto()) : null;
-            // una llamada perdida: su texto en rojo, con el glifo delante (y sitio para él)
-            lineas = (foto != null || voz != null) && m.texto().isEmpty() ? List.of()
-                    : Ui.fuente().split(Component.literal(m.texto()), llamada ? ANCHO_TEXTO - 11 : ANCHO_TEXTO);
+            // una llamada perdida: llega sin texto y se dice aquí, en mi idioma; en rojo, con el glifo delante (y sitio para él)
+            String texto = llamada ? ChatsCliente.llamadaPerdida(m.adjunto().getBoolean("video")) : m.texto();
+            lineas = (foto != null || voz != null) && texto.isEmpty() ? List.of()
+                    : Ui.fuente().split(Component.literal(texto), llamada ? ANCHO_TEXTO - 11 : ANCHO_TEXTO);
             hora = Gente.hora(m.cuando());
             int w = Ui.anchoMini(hora);
             for (FormattedCharSequence l : lineas) w = Math.max(w, Ui.fuente().width(l) + (llamada ? 11 : 0));

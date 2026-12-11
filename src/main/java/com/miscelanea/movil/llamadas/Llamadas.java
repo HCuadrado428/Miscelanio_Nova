@@ -516,6 +516,7 @@ public final class Llamadas {
         Llamada.Miembro yo = meter(l, a, Llamada.DENTRO);
         yo.entro = ahora;
         yo.camara = video ? Llamada.CAM_DELANTERA : Llamada.CAM_NO;
+        l.podiaEscribir = Chats.puedeEscribir.test(a);
         LLAMADAS.put(l.id, l);
         return l;
     }
@@ -957,12 +958,19 @@ public final class Llamadas {
     }
 
     /**
-     * En el chat entre los dos queda «Llamada perdida», de parte de quien llamó (y a él le llega como un mensaje). Solo
-     * si ese chat ya existía (si se abriera uno, quedaría abierta una vía para llamar a un admin en vanish) y si no hay
+     * En el chat entre los dos queda la llamada perdida, de parte de quien llamó (y a él le llega como un mensaje). Solo
+     * si ese chat ya existía (si se abriera uno, quedaría abierta una vía para llamar a un admin en vanish), si quien
+     * llamó puede escribir en los chats ({@link Chats#puedeEscribir}: un silenciado no deja nada en ellos) y si no hay
      * otra de hace menos de {@link #PERDIDA_EN_CHAT_MS} (contra el spam).
+     *
+     * <p>El mensaje va sin texto: solo con su adjunto ({@code tipo=llamada}, {@code video}). Cada móvil lo dice en su
+     * idioma («Llamada perdida» o «Videollamada perdida»).
      */
     private static void escribirPerdida(MinecraftServer s, Llamada l, UUID quien, long ahora) {
         if (!Apps.activa(Chats.APP.id())) return;
+        // si quien llamó ya no está (se ha ido mientras sonaba), vale lo que podía al empezar a llamar
+        ServerPlayer autor = Agenda.conectado(l.quien);
+        if (autor != null ? !Chats.puedeEscribir.test(autor) : !l.podiaEscribir) return;
         DatosChats d = DatosChats.de(s);
         Chat c = d.privado(l.quien, quien);
         if (c == null) return;
@@ -972,7 +980,7 @@ public final class Llamadas {
         CompoundTag adjunto = new CompoundTag();
         adjunto.putString("tipo", "llamada");
         adjunto.putBoolean("video", l.video);
-        Chats.escribir(s, c, l.quien, d.nombre(l.quien), l.video ? "Videollamada perdida" : "Llamada perdida", adjunto);
+        Chats.escribir(s, c, l.quien, d.nombre(l.quien), "", adjunto);
     }
 
     /**

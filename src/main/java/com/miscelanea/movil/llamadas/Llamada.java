@@ -57,6 +57,8 @@ public final class Llamada {
     final Set<UUID> ocupadoAvisado = new HashSet<>();
     /** Los que tienen puesta su parte en la regla de la voz por esta llamada (para cambiar solo la suya). */
     Set<UUID> vozPuesta = new HashSet<>();
+    /** Si quien llama podía escribir en los chats al empezar (por si ya no está cuando toque apuntar la perdida en el chat). */
+    boolean podiaEscribir = true;
 
     Llamada(int id, UUID quien, int chat, String grupo, boolean video, long creada) {
         this.id = id;
