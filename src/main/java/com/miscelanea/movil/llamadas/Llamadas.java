@@ -306,8 +306,9 @@ public final class Llamadas {
     // ------------------------------------------------------------------ las reglas
 
     /**
-     * Si {@code a} puede llamar a {@code b} por las reglas de los chats: a un admin en vanish solo si él tiene chat
-     * contigo (las mismas que {@link Chats#permisoAbrir}, que llevará el vanish, o que ya haya un chat entre los dos).
+     * Si {@code a} puede llamar a {@code b} por las reglas de los chats: las mismas que {@link Chats#permisoAbrir}, o
+     * que ya haya un chat entre los dos. Que haya chat no basta para que le suene a un admin en vanish: eso lo mira
+     * {@link #alcanzable}.
      */
     public static boolean permitido(ServerPlayer a, UUID b) {
         if (!permisoLlamar.test(a, b)) return false;
@@ -315,20 +316,22 @@ public final class Llamadas {
     }
 
     /**
-     * Si ese jugador puede estar en una llamada ahora: lleva el móvil, no lo tiene quitado ni retenido por un admin y
-     * nada más se lo impide ({@link #puedeUsar}).
+     * Si ese jugador puede estar en una llamada ahora: la app Teléfono está activa en el servidor (si se apaga a mitad
+     * de una, ya no se atiende ni colgar: el repaso saca a todos), lleva el móvil, no lo tiene quitado ni retenido por un
+     * admin y nada más se lo impide ({@link #puedeUsar}).
      */
     public static boolean puedeEstar(ServerPlayer j) {
-        return j != null && !j.hasDisconnected() && Movil.tieneMovil(j) && !MovilRed.CANAL.bloqueado.test(j) && !MovilRed.retenido.test(j)
-                && puedeUsar.test(j);
+        return j != null && !j.hasDisconnected() && Apps.activa(APP.id()) && Movil.tieneMovil(j) && !MovilRed.CANAL.bloqueado.test(j)
+                && !MovilRed.retenido.test(j) && puedeUsar.test(j);
     }
 
     /**
-     * Ese jugador si se le puede llamar ahora desde {@code a}: está, lleva móvil, nada se lo impide y {@link #permitido}.
-     * Si no, null: desde fuera no se distingue por qué (de un admin en vanish no se sabe ni que está conectado).
+     * Ese jugador si se le puede llamar ahora desde {@code a}: {@code a} le ve conectado, lleva móvil, nada se lo impide
+     * y {@link #permitido}. Si no, null: desde fuera no se distingue por qué. A un admin en vanish no le suena aunque
+     * ya tuvieran chat (si sonara, quien llama sabría que está conectado): la misma regla que en la llamada de grupo.
      */
     public static ServerPlayer alcanzable(ServerPlayer a, UUID b) {
-        if (b == null || b.equals(a.getUUID()) || !permitido(a, b)) return null;
+        if (b == null || b.equals(a.getUUID()) || !permitido(a, b) || !Agenda.seVeConectado(a, b)) return null;
         ServerPlayer jb = Agenda.conectado(b);
         return puedeEstar(jb) ? jb : null;
     }
@@ -600,17 +603,26 @@ public final class Llamadas {
     }
 
     /**
-     * Mira si ese jugador puede seguir en su llamada (lleva el móvil, nada se lo impide, sigue teniendo permiso, está
-     * a tiro de alguien y, si es de grupo, sigue en el grupo); si no, le saca. Se hace cada segundo con todos los que
-     * están en una llamada.
+     * Mira si ese jugador puede seguir en su llamada (la app sigue activa, lleva el móvil, nada se lo impide, sigue
+     * teniendo permiso, está a tiro de alguien y, si es de grupo, sigue en el grupo); si no, le saca (se le dice que se
+     * ha cortado). Y si se han apagado las videollamadas en mitad de una, le apaga la cámara: la llamada sigue con voz.
+     * Se hace cada segundo con todos los que están en una llamada.
      * @return si se le ha sacado
      */
     public static boolean revisar(ServerPlayer j) {
         Llamada l = DE.get(j.getUUID());
         if (l == null) return false;
-        if (puedeEstar(j) && sigueEnGrupo(j.server, l, j.getUUID()) && sigueConPermiso(j, l) && conCobertura(j, l)) return false;
-        salir(j.server, j.getUUID(), FIN_CORTADA);
-        return true;
+        if (!puedeEstar(j) || !sigueEnGrupo(j.server, l, j.getUUID()) || !sigueConPermiso(j, l) || !conCobertura(j, l)) {
+            salir(j.server, j.getUUID(), FIN_CORTADA);
+            return true;
+        }
+        Llamada.Miembro m = l.miembro(j.getUUID());
+        if (m.camara != Llamada.CAM_NO && !videoActivo()) {
+            m.camara = Llamada.CAM_NO;
+            m.ultimoFotograma = null;
+            cambiada(j.server, l);
+        }
+        return false;
     }
 
     /** Alguien ha dejado de estar en ese grupo de chat: se saca de su llamada a quien ya no está en él. */
