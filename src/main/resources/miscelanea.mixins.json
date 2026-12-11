@@ -14,7 +14,6 @@
     "TrackedEntityMixin",
     "ListaJugadoresInvoker",
     "ServidorConfigViejaMixin",
-    "ConexionJuegoAccessor",
     "CanalAccessor"
   ],
   "client": [

@@ -4,7 +4,6 @@ import com.miscelanea.ConfigServidor;
 import com.miscelanea.Miscelanea;
 import com.miscelanea.logros.LogrosMiscelanea;
 import com.miscelanea.mixin.CanalAccessor;
-import com.miscelanea.mixin.ConexionJuegoAccessor;
 import com.miscelanea.movil.AppMovil;
 import com.miscelanea.movil.Apps;
 import com.miscelanea.movil.Movil;
@@ -172,7 +171,8 @@ public final class Llamadas {
      */
     public static Predicate<ServerPlayer> canalLibre = j -> {
         if (j.connection == null) return false;
-        Connection c = ((ConexionJuegoAccessor) j.connection).miscelanea$conexion();
+        // (en Forge, connection es público: lo abre su access transformer y lo usa su propio NetworkHooks)
+        Connection c = j.connection.connection;
         Channel canal = c == null ? null : ((CanalAccessor) c).miscelanea$canal();
         // sin canal (un jugador de mentira) no hay nada que se pueda atascar
         return canal == null || canal.isWritable();
