@@ -14,16 +14,27 @@ import java.util.List;
  * tramas (n)               4 bytes
  * n × { largo 2 bytes, el paquete Opus de 20 ms (48 kHz, mono) }
  * </pre>
- * El servidor no descomprime nada: comprueba que la forma cuadre (cabecera, cuántas tramas, lo que ocupa cada una y que
- * no sobre nada detrás). Lo que dura sale de contar las tramas, nunca de lo que diga el cliente.
+ * El servidor comprueba que la forma cuadre (cabecera, cuántas tramas, lo que ocupa cada una, lo que ocupan las de cada
+ * segundo y que no sobre nada detrás). Lo que dura sale de contar las tramas, nunca de lo que diga el cliente. Si el
+ * servidor tiene Simple Voice Chat, además lo vuelve a hacer de cero ({@link #limpiar}): descomprime cada trama (lo que
+ * no se puede descomprimir, o no dura 20 ms, no vale) y la vuelve a comprimir con su códec, igual que las fotos se
+ * vuelven a comprimir; así lo que se guarda es sonido de verdad y nunca lo que mandó el cliente tal cual. Sin Simple
+ * Voice Chat en el servidor solo se miran la forma y los topes.
  */
 public final class SonidoMvz {
 
     private SonidoMvz() {}
 
     public static final byte[] MAGIA = {'M', 'V', 'Z', '1'};
-    /** Lo que dura cada trama (ms), lo más que puede ocupar un paquete y la cabecera. */
-    public static final int MS_TRAMA = 20, MAX_PAQUETE = 1500, CABECERA = 8;
+    /**
+     * Lo que dura cada trama (ms), lo más que puede ocupar un paquete y la cabecera. Opus de voz a 20 ms son unos 60-120
+     * bytes por trama: 400 deja de sobra para la voz y no deja meter otra cosa.
+     */
+    public static final int MS_TRAMA = 20, MAX_PAQUETE = 400, CABECERA = 8;
+    /** Las tramas de cada segundo y lo que pueden ocupar entre todas (64 kbit/s; la voz en Opus va a unos 24-32). */
+    public static final int TRAMAS_SEGUNDO = 1000 / MS_TRAMA, MAX_BYTES_SEGUNDO = 8000;
+    /** Las muestras de cada trama descomprimida (48 kHz, mono, 20 ms). */
+    public static final int MUESTRAS = 960;
 
     /** Cuántas tramas dice la cabecera (sin comprobar nada más), o -1 si no tiene forma de sonido. */
     public static int tramas(byte[] b) {
@@ -38,19 +49,70 @@ public final class SonidoMvz {
         return valido(b, maxTramas) ? tramas(b) * MS_TRAMA : -1;
     }
 
-    /** Si tiene la forma de un sonido de como mucho {@code maxTramas} tramas: cabecera, tramas bien medidas y nada detrás. */
+    /**
+     * Si tiene la forma de un sonido de como mucho {@code maxTramas} tramas: cabecera, tramas bien medidas (ninguna de
+     * más de {@link #MAX_PAQUETE} bytes ni las de un segundo de más de {@link #MAX_BYTES_SEGUNDO}) y nada detrás.
+     */
     public static boolean valido(byte[] b, int maxTramas) {
         int n = tramas(b);
         if (n <= 0 || n > maxTramas) return false;
-        int i = CABECERA;
+        int i = CABECERA, segundo = 0;
         for (int k = 0; k < n; k++) {
             if (i + 2 > b.length) return false;
             int largo = ((b[i] & 0xFF) << 8) | (b[i + 1] & 0xFF);
             if (largo > MAX_PAQUETE) return false;
+            if (k % TRAMAS_SEGUNDO == 0) segundo = 0;
+            segundo += largo;
+            if (segundo > MAX_BYTES_SEGUNDO) return false;
             i += 2 + largo;
             if (i > b.length) return false;
         }
         return i == b.length;
+    }
+
+    /**
+     * Lo que se guarda de un sonido que llega de un cliente: si no tiene la forma ({@link #valido}), null. Si hay códec
+     * (Simple Voice Chat en este lado), cada trama se descomprime (una que no se pueda, o que no dure 20 ms, hace que no
+     * valga: null) y se vuelve a comprimir, y se devuelve lo vuelto a comprimir; sin códec, el mismo sonido. Las tramas
+     * vacías son silencio y se quedan vacías. Tarda: fuera del hilo del servidor.
+     */
+    public static byte[] limpiar(byte[] b, int maxTramas) {
+        if (!valido(b, maxTramas)) return null;
+        var nuevoDec = MovilVoz.nuevoDecodificador;
+        var nuevoCod = MovilVoz.nuevoCodificador;
+        if (nuevoDec == null || nuevoCod == null) return b;
+        List<byte[]> p = paquetes(b);
+        if (p == null) return null;
+        MovilVoz.Decodificador d = null;
+        MovilVoz.Codificador c = null;
+        try {
+            d = nuevoDec.get();
+            c = nuevoCod.get();
+            List<byte[]> fuera = new ArrayList<>(p.size());
+            for (byte[] x : p) {
+                if (x.length == 0) {
+                    fuera.add(x);
+                    continue;
+                }
+                short[] pcm = d.decodificar(x);
+                if (pcm == null || pcm.length != MUESTRAS) return null;
+                byte[] e = c.codificar(pcm);
+                fuera.add(e == null ? new byte[0] : e);
+            }
+            byte[] limpio = escribir(fuera);
+            return valido(limpio, maxTramas) ? limpio : null;
+        } catch (Throwable t) {
+            return null;
+        } finally {
+            if (d != null) try {
+                d.cerrar();
+            } catch (Throwable ignorado) {
+            }
+            if (c != null) try {
+                c.cerrar();
+            } catch (Throwable ignorado) {
+            }
+        }
     }
 
     /** Los paquetes Opus de un sonido (vacíos los que no traen nada), o null si no tiene forma de sonido. */

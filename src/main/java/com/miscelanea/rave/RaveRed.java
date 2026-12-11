@@ -90,17 +90,53 @@ public final class RaveRed {
             NetworkEvent.Context c = ctx.get();
             ServerPlayer p = c.getSender();
             c.enqueueWork(() -> {
-                if (p == null || p.distanceToSqr(m.pos.getX() + 0.5, m.pos.getY() + 0.5, m.pos.getZ() + 0.5) > 32 * 32) return;
-                if (!(p.level().getBlockEntity(m.pos) instanceof PantallaVideoBlockEntity be)) return;
-                if (m.video.isEmpty()) {
-                    be.poner(null, "");
-                    return;
-                }
-                var f = com.miscelanea.movil.fotos.Fotos.idValido(m.video) ? com.miscelanea.movil.fotos.DatosFotos.de(p.server).foto(m.video) : null;
-                if (f != null && f.video() && f.dueno.equals(p.getUUID())) be.poner(p.getUUID(), f.id);
+                if (p != null) ponerVideo(p, m.pos, m.video);
             });
             c.setPacketHandled(true);
         }
+    }
+
+    /**
+     * Ese jugador pone (o quita, con "") un vídeo en la pantalla de pos: tiene que estar cerca y el vídeo tiene que ser
+     * suyo, de su galería nueva. Las pruebas lo llaman directamente. @return si ha cambiado la pantalla
+     */
+    public static boolean ponerVideo(ServerPlayer p, BlockPos pos, String video) {
+        if (p.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) > 32 * 32 || !p.level().hasChunkAt(pos)) return false;
+        if (!(p.level().getBlockEntity(pos) instanceof PantallaVideoBlockEntity be)) return false;
+        if (video.isEmpty()) {
+            be.poner(null, "");
+            return true;
+        }
+        var f = com.miscelanea.movil.fotos.Fotos.idValido(video) ? com.miscelanea.movil.fotos.DatosFotos.de(p.server).foto(video) : null;
+        if (f == null || !f.video() || !f.dueno.equals(p.getUUID())) return false;
+        be.poner(p.getUUID(), f.id);
+        return true;
+    }
+
+    /** Hasta dónde se manda el vídeo de una pantalla (y se sigue mandando mientras baja). */
+    public static final double DISTANCIA_VIDEO = 160.0D;
+
+    /**
+     * Alguien de cerca pide el vídeo de la pantalla de pos. Mientras baja se vuelve a mirar que la pantalla siga con ese
+     * vídeo, que siga en la galería y que quien lo pide siga cerca y en ese mundo. Las pruebas lo llaman directamente.
+     */
+    public static void pedirVideo(ServerPlayer p, BlockPos pos) {
+        if (!cerca(p, p.level(), pos) || !p.level().hasChunkAt(pos)) return;
+        if (!(p.level().getBlockEntity(pos) instanceof PantallaVideoBlockEntity be) || be.dueno() == null || be.video().isEmpty()) return;
+        var f = com.miscelanea.movil.fotos.DatosFotos.de(p.server).foto(be.video());
+        if (f == null || !f.video() || !f.dueno.equals(be.dueno())) {
+            com.miscelanea.movil.red.MovilRed.enviar(p, com.miscelanea.movil.fotos.Fotos.APP.id(), "no_hay", b -> b.writeUtf(be.video(), com.miscelanea.movil.fotos.Fotos.LARGO_ID));
+            return;
+        }
+        BlockPos donde = pos.immutable();
+        net.minecraft.world.level.Level mundo = p.level();
+        com.miscelanea.movil.fotos.Videos.mandar(p, f, () -> cerca(p, mundo, donde) && mundo.getBlockEntity(donde) instanceof PantallaVideoBlockEntity b2
+                && f.id.equals(b2.video()) && com.miscelanea.movil.fotos.DatosFotos.de(p.server).foto(f.id) == f);
+    }
+
+    private static boolean cerca(ServerPlayer p, net.minecraft.world.level.Level mundo, BlockPos pos) {
+        return !p.hasDisconnected() && p.level() == mundo
+                && p.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= DISTANCIA_VIDEO * DISTANCIA_VIDEO;
     }
 
     /**
@@ -121,16 +157,7 @@ public final class RaveRed {
             NetworkEvent.Context c = ctx.get();
             ServerPlayer p = c.getSender();
             c.enqueueWork(() -> {
-                if (p == null || p.distanceToSqr(m.pos.getX() + 0.5, m.pos.getY() + 0.5, m.pos.getZ() + 0.5) > 160 * 160 || !p.level().hasChunkAt(m.pos)) return;
-                if (!(p.level().getBlockEntity(m.pos) instanceof PantallaVideoBlockEntity be) || be.dueno() == null || be.video().isEmpty()) return;
-                var f = com.miscelanea.movil.fotos.DatosFotos.de(p.server).foto(be.video());
-                if (f == null || !f.video() || !f.dueno.equals(be.dueno())) {
-                    com.miscelanea.movil.red.MovilRed.enviar(p, com.miscelanea.movil.fotos.Fotos.APP.id(), "no_hay", b -> b.writeUtf(be.video(), com.miscelanea.movil.fotos.Fotos.LARGO_ID));
-                    return;
-                }
-                BlockPos pos = m.pos.immutable();
-                com.miscelanea.movil.fotos.Videos.mandar(p, f, () -> p.level().getBlockEntity(pos) instanceof PantallaVideoBlockEntity b2 && f.id.equals(b2.video())
-                        && com.miscelanea.movil.fotos.DatosFotos.de(p.server).foto(f.id) == f);
+                if (p != null) pedirVideo(p, m.pos);
             });
             c.setPacketHandled(true);
         }

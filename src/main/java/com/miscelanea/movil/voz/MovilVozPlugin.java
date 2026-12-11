@@ -101,6 +101,18 @@ public class MovilVozPlugin implements VoicechatPlugin {
             short[] a = e.getRawAudio();
             if (c != null && a != null && a.length > 0) c.accept(a.clone());
         });
+        // cliente: cómo deja grabar el micro (desactivado, silenciado, pulsar para hablar) y qué micro tiene elegido
+        r.registerEvent(de.maxhenkel.voicechat.api.events.ClientVoicechatConnectionEvent.class, e -> {
+            de.maxhenkel.voicechat.api.VoicechatClientApi c = e.getVoicechat();
+            MovilVoz.estadoMicro = () -> estadoMicro(c);
+            MovilVoz.dispositivoMicro = () -> {
+                try {
+                    return c.getClientConfig().getString("microphone", "");
+                } catch (Throwable t) {
+                    return "";
+                }
+            };
+        });
         r.registerEvent(VoicechatServerStartedEvent.class, e -> {
             api = e.getVoicechat();
             MovilVoz.activar(MovilVozPlugin::conectado);
@@ -112,6 +124,19 @@ public class MovilVozPlugin implements VoicechatPlugin {
         r.registerEvent(MicrophonePacketEvent.class, MovilVozPlugin::micro);
         r.registerEvent(EntitySoundPacketEvent.class, MovilVozPlugin::quitarCopia);
         r.registerEvent(LocationalSoundPacketEvent.class, MovilVozPlugin::quitarCopia);
+    }
+
+    private static int estadoMicro(de.maxhenkel.voicechat.api.VoicechatClientApi c) {
+        try {
+            if (c.isDisabled()) return MovilVoz.MICRO_NADA;
+            boolean porVoz = "VOICE".equalsIgnoreCase(c.getClientConfig().getString("microphone_activation_type", "PTT"));
+            // el silencio de Simple Voice Chat solo cuenta con activación por voz (con pulsar para hablar, manda la tecla)
+            if (porVoz && c.isMuted()) return MovilVoz.MICRO_NADA;
+            if (!c.isDisconnected()) return MovilVoz.MICRO_SVC;
+            return porVoz ? MovilVoz.MICRO_PROPIO : MovilVoz.MICRO_NADA;
+        } catch (Throwable t) {
+            return MovilVoz.MICRO_NADA;
+        }
     }
 
     private static boolean conectado(UUID u) {

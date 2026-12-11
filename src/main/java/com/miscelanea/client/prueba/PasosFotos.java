@@ -163,6 +163,81 @@ final class PasosFotos {
         });
     }
 
+    /** Qué parte de esos píxeles ({@code 0xRRGGBB}) está a menos de {@code tolerancia} (distancia de color) de un verde de la Game Boy. */
+    private static double enPaletaGameboy(int[] px, int tolerancia) {
+        int[] pal = Filtro.paletaGameboy();
+        int dentro = 0;
+        for (int c : px) {
+            int r = (c >> 16) & 0xFF, g = (c >> 8) & 0xFF, b = c & 0xFF;
+            for (int q : pal) {
+                int dr = r - ((q >> 16) & 0xFF), dg = g - ((q >> 8) & 0xFF), db = b - (q & 0xFF);
+                if (dr * dr + dg * dg + db * db <= tolerancia * tolerancia) {
+                    dentro++;
+                    break;
+                }
+            }
+        }
+        return px.length == 0 ? 0 : (double) dentro / px.length;
+    }
+
+    /** El visor con el filtro Game Boy: casi todo lo que se ve en él (la franja del medio, sin rótulos) son sus cuatro verdes. */
+    private static void comprobarVisorGameboy(String captura) {
+        int[] r = movil().enVentana(0, com.miscelanea.client.movil.fotos.VistaCamara.VISOR_Y, Vista.W, com.miscelanea.client.movil.fotos.VistaCamara.VISOR_H);
+        int alto = r[3] - r[1];
+        int y0 = r[1] + alto * 3 / 10, y1 = r[1] + alto * 7 / 10, x0 = r[0] + 4, x1 = r[2] - 4;
+        try (com.mojang.blaze3d.platform.NativeImage img = net.minecraft.client.Screenshot.takeScreenshot(Minecraft.getInstance().getMainRenderTarget())) {
+            int[] px = new int[Math.max(0, (x1 - x0) * (y1 - y0))];
+            int i = 0;
+            for (int y = y0; y < y1; y++)
+                for (int x = x0; x < x1; x++) {
+                    int c = img.getPixelRGBA(Math.min(img.getWidth() - 1, x), Math.min(img.getHeight() - 1, y));
+                    px[i++] = ((c & 0xFF) << 16) | (c & 0xFF00) | ((c >> 16) & 0xFF);
+                }
+            double parte = enPaletaGameboy(px, 12);
+            Miscelanea.LOGGER.info("[PruebaCI] {}: {}% del visor en la paleta Game Boy", captura, Math.round(parte * 100));
+            comprobar("en " + captura + " el visor no enseña el filtro: solo el " + Math.round(parte * 100) + "% está en la paleta Game Boy", parte >= 0.85);
+        }
+    }
+
+    /** La foto Game Boy guardada en el servidor: casi todos sus píxeles son sus cuatro verdes (con lo que mueve el JPEG). */
+    private static void comprobarFotoGameboy() {
+        enServidor(sp -> {
+            DatosFotos.Foto f = DatosFotos.de(sp.server).pagina(sp.getUUID(), Long.MAX_VALUE, 1).get(0);
+            try {
+                byte[] datos = java.nio.file.Files.readAllBytes(DatosFotos.carpeta(sp.server).resolve(f.id + ".jpg"));
+                double parte = enPaletaGameboy(Imagenes.enteros(Imagenes.leerJpeg(datos, Fotos.MAX_LADO)), 48);
+                Miscelanea.LOGGER.info("[PruebaCI] foto Game Boy {}: {}% en su paleta", f.id, Math.round(parte * 100));
+                comprobar("la foto Game Boy no tiene sus colores: solo el " + Math.round(parte * 100) + "% está en la paleta", parte >= 0.85);
+            } catch (java.io.IOException | Imagenes.NoVale e) {
+                throw new IllegalStateException("no se puede leer la foto " + f.id + ": " + e);
+            }
+        });
+    }
+
+    /** Las fotos (y vídeos) que se ven enteras en el chat abierto, en una captura de verdad: ninguna sale lisa. */
+    private static void comprobarFotosDelChat(String captura) {
+        if (!(movil().vista() instanceof VistaChat v)) throw new IllegalStateException("no está abierto un chat sino " + movil().vista());
+        java.util.List<int[]> zonas = v.zonasFotos();
+        comprobar("en " + captura + " no se ve entera ninguna foto en el chat", !zonas.isEmpty());
+        try (com.mojang.blaze3d.platform.NativeImage img = net.minecraft.client.Screenshot.takeScreenshot(Minecraft.getInstance().getMainRenderTarget())) {
+            for (int[] z : zonas) {
+                int[] r = movil().enVentana(z[0], z[1], z[2], z[3]);
+                boolean[] visto = new boolean[1 << 15];
+                int distintos = 0;
+                for (int y = Math.max(0, r[1] + 2); y < Math.min(img.getHeight(), r[3] - 2); y++)
+                    for (int x = Math.max(0, r[0] + 2); x < Math.min(img.getWidth(), r[2] - 2); x++) {
+                        int c = img.getPixelRGBA(x, y), k = (((c & 0xFF) >> 3) << 10) | ((((c >> 8) & 0xFF) >> 3) << 5) | (((c >> 16) & 0xFF) >> 3);
+                        if (!visto[k]) {
+                            visto[k] = true;
+                            distintos++;
+                        }
+                    }
+                Miscelanea.LOGGER.info("[PruebaCI] {}: foto de burbuja en ({}, {}) {}x{}: {} colores", captura, z[0], z[1], z[2], z[3], distintos);
+                comprobar("en " + captura + " una foto del chat sale lisa (" + distintos + " colores): no se ve la foto", distintos >= 40);
+            }
+        }
+    }
+
     static void definir() {
         preparar();
         camara();
@@ -271,15 +346,18 @@ final class PasosFotos {
             comprobar("el servidor no ha guardado la foto", CamaraCliente.guardadas == 1);
             comprobarUltimaFoto(8, "142_foto_hecha", 100);
         });
-        // un filtro de los de Miscelánea: Game Boy
-        paso("143_camara_filtro_gameboy", 20, () -> {
-            CamaraCliente.filtro = Filtro.GAMEBOY;
+        // un filtro de los de Miscelánea: Game Boy. El visor ya lo enseña (la previa pequeña filtrada)
+        paso("143_camara_filtro_gameboy", 30, () -> CamaraCliente.filtro = Filtro.GAMEBOY);
+        sin("camara_gameboy_visor", 2, () -> {
+            comprobar("el visor no hace la previa del filtro", com.miscelanea.client.movil.fotos.PreviaFiltro.hechas > 0);
+            comprobarVisorGameboy("143_camara_filtro_gameboy");
             movil().keyPressed(GLFW.GLFW_KEY_SPACE, 0, 0);
         });
         sin("camara_gameboy_guardada", 80, () -> {});
         sin("camara_gameboy_comprobar", 2, () -> {
             comprobar("el servidor no ha guardado la foto con filtro", CamaraCliente.guardadas == 2);
             comprobarUltimaFoto(9, "144_foto_gameboy", 3);
+            comprobarFotoGameboy();
             CamaraCliente.filtro = Filtro.NORMAL;
         });
         // el flash, de noche: el servidor pone su luz un instante
@@ -395,6 +473,8 @@ final class PasosFotos {
         sin("chat_mini", 10, () -> FotosCliente.imagen(fotoDeAna, FotosCliente.Forma.MINI));
         sin("chat_comprobar", 2, () -> {
             comprobar("al mandar el vídeo no se abre el chat", movil().vista() instanceof VistaChat);
+            // lo que se ve de verdad: las fotos y vídeos de las burbujas no salen lisos
+            comprobarFotosDelChat("154_chat_foto_video");
             var conv = ChatsCliente.conversacion(chatAna);
             var m = conv.mensajes.lastEntry().getValue();
             comprobar("en el chat no está mi vídeo", m.tipoAdjunto().equals("foto") && m.adjunto().getString("id").equals(videoId));

@@ -6867,6 +6867,9 @@
  "movil.miscelanea.ajustes.silencio": "Silencio",
  "movil.miscelanea.ajustes.silencio_si": "Solo vibra",
  "movil.miscelanea.ajustes.silencio_no": "Suena todo",
+ "movil.miscelanea.ajustes.video_sonido": "Con sonido",
+ "movil.miscelanea.ajustes.video_sonido_si": "Los vídeos graban tu micro",
+ "movil.miscelanea.ajustes.video_sonido_no": "Vídeos sin sonido",
  "movil.miscelanea.ajustes.tono": "Tono de llamada",
  "movil.miscelanea.ajustes.tono_contacto": "Por contacto: en la agenda",
  "movil.miscelanea.ajustes.tono_general": "El general",
@@ -7345,6 +7348,7 @@
  "movil.miscelanea.camara.modo.foto": "Foto",
  "movil.miscelanea.camara.modo.video": "Vídeo",
  "movil.miscelanea.camara.video_guardado": "Vídeo guardado en Fotos",
+ "movil.miscelanea.camara.sin_micro": "Micro apagado: sin sonido",
  "movil.miscelanea.camara.video_corto": "Vídeo demasiado corto",
  "movil.miscelanea.camara.video_lleno": "No cabe más: vídeo parado",
  "movil.miscelanea.camara.error.lleno_videos": "Sin sitio para más vídeos",
@@ -7616,5 +7620,7 @@
  "panel.miscelanea.registro.ver_llamadas": "Miró sus llamadas",
  "panel.miscelanea.registro.llamada": "Llamada",
  "panel.miscelanea.moviles.nota_voz": "Nota de voz",
- "panel.miscelanea.registro.oir_nota": "Escuchó una nota de voz"
+ "panel.miscelanea.registro.oir_nota": "Escuchó una nota de voz",
+ "movil.miscelanea.chats.voz.error.tope": "Tienes demasiadas notas en los chats",
+ "movil.miscelanea.chats.voz.error.micro": "Abre el micro en Voice Chat"
 }

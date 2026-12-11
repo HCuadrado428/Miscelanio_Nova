@@ -19,11 +19,19 @@ import java.util.concurrent.ConcurrentLinkedQueue;
  * El micro del móvil: graba lo que se dice para una nota de voz o para el sonido de un vídeo (lo que tenía Miscelánea,
  * rehecho para el móvil nuevo).
  *
- * <p>La fuente principal es Simple Voice Chat (su {@code ClientSoundEvent}, a través de {@link MovilVoz#microCliente}).
- * Como el voicechat solo da audio mientras transmite (pulsar para hablar o activación por voz), si en
- * {@link #MS_SIN_SVC} ms no llega nada se abre el micro directamente con OpenAL (la captura de LWJGL, la misma que usa el
- * voicechat); los huecos del voicechat cuentan como silencio. Al parar se comprime en Opus con el códec del voicechat
- * ({@link SonidoMvz}). Sin voicechat no hay códec: no se graba nada.
+ * <p><b>Tu micro es tuyo.</b> Se graba solo lo que Simple Voice Chat deja ({@link #modo}):
+ * <ul>
+ *   <li>con Simple Voice Chat <b>desactivado</b>, o <b>silenciado</b> con activación por voz: nada (un vídeo sale sin
+ *       sonido y una nota no se puede grabar);</li>
+ *   <li><b>conectado</b> al chat de voz: solo lo que él transmite (su {@code ClientSoundEvent}, a través de
+ *       {@link MovilVoz#microCliente}); con pulsar para hablar, solo mientras pulsas la tecla. Lo demás va como silencio.
+ *       Nunca se abre el micro por otro lado;</li>
+ *   <li>sin conexión de voz (el servidor no la tiene): solo con activación por voz y sin silenciar se abre el micro con
+ *       OpenAL, el mismo dispositivo que tiene elegido Simple Voice Chat; con pulsar para hablar, nada.</li>
+ * </ul>
+ * Si Simple Voice Chat aún no ha dicho nada, se mira su configuración ({@code config/voicechat/voicechat-client.properties})
+ * con las mismas reglas. Al parar se comprime en Opus con el códec del voicechat ({@link SonidoMvz}). Sin voicechat no
+ * hay códec: no se graba nada.
  *
  * <p>Solo hay una grabación a la vez; quien la empieza es quien la para ({@link #parar}) o la tira ({@link #tirar}).
  */
@@ -31,11 +39,13 @@ public final class MicroCliente {
 
     private MicroCliente() {}
 
-    public static final int TRAMA = 960, HZ = 48000, MS_SIN_SVC = 250;
+    public static final int TRAMA = 960, HZ = 48000;
     /** Barras de la forma de onda de una nota. */
     public static final int ONDA = 40;
 
-    private static boolean grabando, alcIntentado;
+    private static boolean grabando, alcIntentado, soloSvc;
+    /** Por qué no ha empezado la última grabación ({@code "micro"}: Simple Voice Chat no deja), o null. */
+    private static String motivo;
     private static long inicio, ultimoSvc;
     private static int maxTramas;
     private static final ConcurrentLinkedQueue<short[]> COLA = new ConcurrentLinkedQueue<>();
@@ -63,9 +73,66 @@ public final class MicroCliente {
         return grabando ? Util.getMillis() - inicio : 0;
     }
 
+    /** Por qué no ha empezado la última grabación: {@code "micro"} si Simple Voice Chat no deja grabar, o null. */
+    public static String motivo() {
+        return motivo;
+    }
+
+    /** Cómo deja Simple Voice Chat grabar ahora ({@link MovilVoz#MICRO_NADA}, {@code MICRO_SVC} o {@code MICRO_PROPIO}). */
+    public static int modo() {
+        var e = MovilVoz.estadoMicro;
+        if (e != null) {
+            try {
+                return e.getAsInt();
+            } catch (Throwable t) {
+                return MovilVoz.MICRO_NADA;
+            }
+        }
+        // aún no ha dicho nada (no se ha conectado al chat de voz): lo que tenga en su configuración
+        java.util.Properties p = configSvc();
+        if (p == null || Boolean.parseBoolean(p.getProperty("disabled", "false"))) return MovilVoz.MICRO_NADA;
+        boolean porVoz = "VOICE".equalsIgnoreCase(p.getProperty("microphone_activation_type", "PTT").trim());
+        if (!porVoz || Boolean.parseBoolean(p.getProperty("muted", "true").trim())) return MovilVoz.MICRO_NADA;
+        return MovilVoz.MICRO_PROPIO;
+    }
+
+    /** La configuración de cliente de Simple Voice Chat, o null si no se puede leer. */
+    private static java.util.Properties configSvc() {
+        java.nio.file.Path f = net.minecraftforge.fml.loading.FMLPaths.CONFIGDIR.get().resolve("voicechat").resolve("voicechat-client.properties");
+        if (!java.nio.file.Files.isRegularFile(f)) return null;
+        java.util.Properties p = new java.util.Properties();
+        try (java.io.Reader r = java.nio.file.Files.newBufferedReader(f, java.nio.charset.StandardCharsets.UTF_8)) {
+            p.load(r);
+            return p;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** El micro elegido en Simple Voice Chat ("" = el del sistema). */
+    private static String dispositivo() {
+        var d = MovilVoz.dispositivoMicro;
+        if (d != null) {
+            try {
+                return d.get() == null ? "" : d.get();
+            } catch (Throwable t) {
+                return "";
+            }
+        }
+        java.util.Properties p = configSvc();
+        return p == null ? "" : p.getProperty("microphone", "").trim();
+    }
+
     /** Empieza a grabar (como mucho {@code maxMs}; lo que pase de ahí no se guarda). @return si ha empezado */
     public static boolean empezar(int maxMs) {
+        motivo = null;
         if (grabando || !disponible()) return false;
+        int modo = modo();
+        if (modo == MovilVoz.MICRO_NADA) {
+            motivo = "micro";
+            return false;
+        }
+        soloSvc = modo == MovilVoz.MICRO_SVC;
         grabando = true;
         alcIntentado = false;
         inicio = Util.getMillis();
@@ -81,11 +148,21 @@ public final class MicroCliente {
         return true;
     }
 
-    /** Cada tic mientras se graba: recoge lo que haya llegado (y abre OpenAL si el voicechat no da nada). */
+    /**
+     * Cada tic mientras se graba: recoge lo que haya llegado. Sin conexión de voz (y si Simple Voice Chat lo deja) abre
+     * su micro con OpenAL; si mientras tanto lo silencias o lo desactivas, se cierra y lo demás va como silencio.
+     */
     public static void tic() {
         if (!grabando) return;
+        int modo = modo();
+        if (alc != 0 && modo != MovilVoz.MICRO_PROPIO) {
+            cerrarAlc();
+            soloSvc = true;
+        }
+        // lo que llegue de Simple Voice Chat con todo apagado no se guarda
+        if (modo == MovilVoz.MICRO_NADA) COLA.clear();
         recoger();
-        if (alc == 0 && !alcIntentado && ultimoSvc == 0 && Util.getMillis() - inicio > MS_SIN_SVC) abrirAlc();
+        if (!soloSvc && modo == MovilVoz.MICRO_PROPIO && alc == 0 && !alcIntentado) abrirAlc();
     }
 
     /** Para y devuelve lo grabado: las tramas de 20 ms (PCM), o null si no se grababa. */
@@ -153,7 +230,10 @@ public final class MicroCliente {
     private static void abrirAlc() {
         alcIntentado = true;
         try {
-            long d = ALC11.alcCaptureOpenDevice((ByteBuffer) null, HZ, AL10.AL_FORMAT_MONO16, HZ);
+            // el micro que tiene elegido en Simple Voice Chat; si no se puede abrir, el del sistema
+            String nombre = dispositivo();
+            long d = nombre.isEmpty() ? 0 : ALC11.alcCaptureOpenDevice((CharSequence) nombre, HZ, AL10.AL_FORMAT_MONO16, HZ);
+            if (d == 0) d = ALC11.alcCaptureOpenDevice((ByteBuffer) null, HZ, AL10.AL_FORMAT_MONO16, HZ);
             if (d == 0) return;
             ALC11.alcCaptureStart(d);
             alc = d;

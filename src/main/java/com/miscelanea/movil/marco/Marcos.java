@@ -37,7 +37,10 @@ import java.util.UUID;
  * ({@code miscelanea_movil/adjuntos/<n>.jpg}): al cargarse cada uno, esa copia pasa una vez a la galería nueva por el
  * mismo camino que una foto subida (de un dueño que no es nadie, {@link #DUENO_VIEJOS}, así que no sale en ninguna
  * galería) y el marco la sigue enseñando. Lo traído se apunta en {@code miscelanea_movil_nova.dat} (general → marcos →
- * viejos: número viejo → id nuevo) para no traerlo dos veces. El archivo viejo no se toca.
+ * viejos: número viejo → id nuevo) para no traerlo dos veces. El archivo viejo no se toca. Si la copia vieja no está
+ * (o no es una foto), se apunta como fallida ({@link #FALLIDA}) y ese marco se queda vacío sin volver a buscarla en cada
+ * carga ni llenar el registro. Las fotos traídas así se borran solas cuando ya no las enseña ningún marco (se apunta qué
+ * marcos las enseñan: general → marcos → usos: id → posiciones).
  */
 public final class Marcos {
 
@@ -49,6 +52,9 @@ public final class Marcos {
     public static final double DISTANCIA = 96.0D;
     /** El «dueño» de las fotos que venían de los marcos de antes. */
     public static final UUID DUENO_VIEJOS = UUID.nameUUIDFromBytes("miscelanea:marcos_viejos".getBytes(StandardCharsets.UTF_8));
+
+    /** Lo que se apunta en {@code viejos} para una copia vieja que no se ha podido traer (no está o no vale). */
+    public static final String FALLIDA = "-";
 
     /** Las copias viejas que se están trayendo ahora (para no traer dos veces la misma). */
     private static final Set<Integer> TRAYENDO = new HashSet<>();
@@ -86,6 +92,8 @@ public final class Marcos {
     public static void pedir(ServerPlayer j, BlockPos pos) {
         if (j.blockPosition().distSqr(pos) > DISTANCIA * DISTANCIA || !j.serverLevel().isLoaded(pos)) return;
         if (!(j.serverLevel().getBlockEntity(pos) instanceof MarcoFotoBlockEntity be) || be.id().isEmpty()) return;
+        // una foto que ya no está en la galería (su dueño la ha borrado) no se enseña, aunque su archivo siga ahí
+        if (DatosFotos.de(j.server).foto(be.id()) == null) return;
         Fotos.mandarSinMirar(j, be.id(), false);
     }
 
@@ -105,6 +113,8 @@ public final class Marcos {
         MinecraftServer s = sl.getServer();
         int n = be.vieja();
         String ya = viejos(s).getString(Integer.toString(n));
+        // ya se intentó y no estaba (o no valía): ni se vuelve a leer ni se vuelve a apuntar
+        if (FALLIDA.equals(ya)) return;
         if (!ya.isEmpty() && DatosFotos.de(s).foto(ya) != null) {
             be.poner(ya, -1);
             return;
@@ -122,13 +132,15 @@ public final class Marcos {
             s.execute(() -> {
                 if (leidos == null) {
                     TRAYENDO.remove(n);
-                    Miscelanea.LOGGER.info("[Marcos] La foto vieja {} de un marco no está: el marco se queda vacío", n);
+                    fallida(s, n, "no está");
                     return;
                 }
-                Fotos.importar(s, DUENO_VIEJOS, leidos, Fotos.ahora.getAsLong(), false, f -> {
+                Fotos.importar(s, DUENO_VIEJOS, leidos, Fotos.ahora.getAsLong(), false, (f, motivo) -> {
                     TRAYENDO.remove(n);
                     if (f == null) {
-                        Miscelanea.LOGGER.info("[Marcos] La foto vieja {} de un marco no se ha podido traer", n);
+                        // si no cabía, se volverá a intentar en otra carga; si no vale, ya no
+                        if (Fotos.LLENO.equals(motivo)) Miscelanea.LOGGER.info("[Marcos] La foto vieja {} de un marco no cabe ahora en la galería", n);
+                        else fallida(s, n, "no es una foto que valga");
                         return;
                     }
                     viejos(s).putString(Integer.toString(n), f.id);
@@ -138,6 +150,69 @@ public final class Marcos {
                 });
             });
         });
+    }
+
+    /** Apunta que la copia vieja {@code n} no se ha podido traer (una sola vez en el registro). */
+    private static void fallida(MinecraftServer s, int n, String porQue) {
+        viejos(s).putString(Integer.toString(n), FALLIDA);
+        DatosMovil.de(s).cambiado();
+        Miscelanea.LOGGER.info("[Marcos] La foto vieja {} de un marco {}: el marco se queda vacío (no se vuelve a buscar)", n, porQue);
+    }
+
+    // ------------------------------------------------------------------ qué marcos enseñan las fotos traídas
+
+    private static CompoundTag usos(MinecraftServer s) {
+        CompoundTag marcos = DatosMovil.de(s).general("marcos");
+        if (!marcos.contains("usos", CompoundTag.TAG_COMPOUND)) marcos.put("usos", new CompoundTag());
+        return marcos.getCompound("usos");
+    }
+
+    private static String sitio(net.minecraft.server.level.ServerLevel l, BlockPos p) {
+        return l.dimension().location() + "|" + p.getX() + "|" + p.getY() + "|" + p.getZ();
+    }
+
+    /** Si esa foto es de las traídas de los marcos de antes. */
+    private static boolean traida(MinecraftServer s, String id) {
+        if (id == null || id.isEmpty()) return false;
+        DatosFotos.Foto f = DatosFotos.de(s).foto(id);
+        return f != null && f.dueno.equals(DUENO_VIEJOS);
+    }
+
+    /**
+     * El marco de ese sitio pasa de enseñar {@code antes} a enseñar {@code ahora} (cualquiera de los dos puede ser "").
+     * Se apunta qué marcos enseñan cada foto traída de los marcos de antes, y la que ya no enseña ninguno se borra.
+     * Lo llama el marco (en el servidor) al cambiar de foto y al quitarse.
+     */
+    public static void cambiaFoto(net.minecraft.server.level.ServerLevel l, BlockPos p, String antes, String ahora) {
+        MinecraftServer s = l.getServer();
+        if (antes != null && antes.equals(ahora)) return;
+        String aqui = sitio(l, p);
+        boolean cambio = false;
+        if (traida(s, ahora)) {
+            net.minecraft.nbt.ListTag lista = usos(s).getList(ahora, net.minecraft.nbt.Tag.TAG_STRING);
+            net.minecraft.nbt.StringTag t = net.minecraft.nbt.StringTag.valueOf(aqui);
+            if (!lista.contains(t)) lista.add(t);
+            usos(s).put(ahora, lista);
+            cambio = true;
+        }
+        if (antes != null && !antes.isEmpty() && usos(s).contains(antes)) {
+            net.minecraft.nbt.ListTag lista = usos(s).getList(antes, net.minecraft.nbt.Tag.TAG_STRING);
+            lista.remove(net.minecraft.nbt.StringTag.valueOf(aqui));
+            cambio = true;
+            if (lista.isEmpty()) {
+                usos(s).remove(antes);
+                if (traida(s, antes)) {
+                    Fotos.borrarPorModeracion(s, antes);
+                    Miscelanea.LOGGER.info("[Marcos] La foto {} (de un marco de antes) ya no la enseña ningún marco: borrada", antes);
+                }
+            } else usos(s).put(antes, lista);
+        }
+        if (cambio) DatosMovil.de(s).cambiado();
+    }
+
+    /** Cuántos marcos enseñan esa foto traída (para las pruebas). */
+    public static int usos(MinecraftServer s, String id) {
+        return usos(s).getList(id, net.minecraft.nbt.Tag.TAG_STRING).size();
     }
 
     /** Se olvida de lo que se estaba trayendo (al parar el servidor y en las pruebas). */

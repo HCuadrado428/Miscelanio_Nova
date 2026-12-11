@@ -152,7 +152,11 @@ public final class GrabadoraCliente {
         int maxFotogramas = maxMs / MS + 1;
         int maxBytes = FotosCliente.maxVideoBytes;
         // el sonido, si el servidor lo admite y hay con qué grabarlo (Simple Voice Chat)
-        conMicro = FotosCliente.videoConSonido && com.miscelanea.client.movil.voz.MicroCliente.empezar(maxMs);
+        // y solo si en Ajustes tiene puesto «vídeo con sonido» y Simple Voice Chat deja usar el micro (ver MicroCliente)
+        conMicro = FotosCliente.videoConSonido && com.miscelanea.client.movil.OpcionesMovil.videoConSonido()
+                && com.miscelanea.client.movil.voz.MicroCliente.empezar(maxMs);
+        boolean sinMicro = !conMicro && FotosCliente.videoConSonido && com.miscelanea.client.movil.OpcionesMovil.videoConSonido()
+                && "micro".equals(com.miscelanea.client.movil.voz.MicroCliente.motivo());
         // lo que le toca a cada fotograma, con margen (y lo del sonido aparte), y lo más que puede ocupar todo
         limiteBytes = maxBytes - VideoArchivo.cabecera(maxFotogramas, conMicro) - (conMicro ? maxMs / 1000 * BYTES_SONIDO_POR_SEGUNDO : 0);
         presupuesto = Math.min(Videos.MAX_FOTOGRAMA, Math.max(4096, (int) (limiteBytes * 0.95D / maxFotogramas)));
@@ -172,8 +176,12 @@ public final class GrabadoraCliente {
         inicioNs = 0;
         ultimoHueco = -1;
         grabando = true;
+        // el servidor sabe que hay un vídeo en marcha (el flash del principio deslumbra solo así)
+        MovilCliente.accion(Fotos.CAMARA.id(), "grabando", b -> b.writeBoolean(true));
         CamaraCliente.flashVideo(true);
-        Miscelanea.LOGGER.info("[Vídeo] Empieza la grabación: {}x{} (visor {}x{}), hasta {} s, {} KB por fotograma", w, h, vw, vh, maxMs / 1000, presupuesto / 1024);
+        if (sinMicro) CamaraCliente.avisar("movil.miscelanea.camara.sin_micro", false);
+        Miscelanea.LOGGER.info("[Vídeo] Empieza la grabación: {}x{} (visor {}x{}), hasta {} s, {} KB por fotograma, {}", w, h, vw, vh, maxMs / 1000,
+                presupuesto / 1024, conMicro ? "con sonido" : "sin sonido");
         return true;
     }
 
@@ -234,6 +242,8 @@ public final class GrabadoraCliente {
             try {
                 int[] px = CapturaGpu.aRgb(abgr);
                 filtro.aplicar(px, w, h);
+                // la previa del visor sale de los mismos fotogramas (ya filtrados) mientras se graba
+                PreviaFiltro.desdeVideo(px, w, h, filtro);
                 byte[] jpeg = Imagenes.jpegQueQuepa(Imagenes.deEnteros(px, w, h), CALIDAD, tope);
                 int[] m = CamaraCliente.medir(px);
                 if (jpeg != null && gen == generacion) {
@@ -264,6 +274,7 @@ public final class GrabadoraCliente {
         boolean sonido = conMicro;
         conMicro = false;
         CamaraCliente.flashVideo(false);
+        MovilCliente.accion(Fotos.CAMARA.id(), "grabando", b -> b.writeBoolean(false));
         recoger(true);
         // ya está todo leído: la tarjeta gráfica no tiene que guardar nada más
         liberar();
@@ -360,6 +371,8 @@ public final class GrabadoraCliente {
     static void cancelar() {
         if (conMicro) com.miscelanea.client.movil.voz.MicroCliente.tirar();
         conMicro = false;
+        // la linterna que hacía de flash del vídeo no se queda encendida
+        CamaraCliente.flashVideo(false);
         grabando = false;
         guardando = false;
         generacion++;

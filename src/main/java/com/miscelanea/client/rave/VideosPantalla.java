@@ -26,7 +26,8 @@ import java.util.Map;
  * Los vídeos de las pantallas de vídeo en este cliente: son vídeos de la galería del móvil ({@code movil.fotos}). Se piden
  * al servidor con la posición de la pantalla la primera vez ({@link RaveRed.PedirVideo}; llegan a la caché de vídeos del
  * móvil, {@link FotosCliente#video}) y se reproducen en bucle a la vez para todos: la imagen que toca sale de la hora del
- * mundo desde que se puso. El sonido del vídeo suena si estás a menos de 20 bloques, cada vez que vuelve a empezar.
+ * mundo desde que se puso. El sonido del vídeo sale de la pantalla (más flojo cuanto más lejos, hasta
+ * {@link AudioCliente#ALCANCE_SITIO} bloques), cada vez que vuelve a empezar, sin cortar lo que estés oyendo en el móvil.
  */
 @Mod.EventBusSubscriber(modid = Miscelanea.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
 public final class VideosPantalla {
@@ -46,7 +47,14 @@ public final class VideosPantalla {
 
     private static final Map<String, Video> VIDEOS = new HashMap<>();
     /** Qué pantalla (origen) enseña cada vídeo, para pedirlo con su posición, y cuándo se pidió. */
-    private static final Map<String, BlockPos> DONDE = new HashMap<>();
+    private static final int MAX_DONDE = 64;
+    private static final Map<String, BlockPos> DONDE = new java.util.LinkedHashMap<>(16, 0.75F, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, BlockPos> e) {
+            // como mucho las de unas cuantas pantallas (las que no se usan hace más se olvidan)
+            return size() > MAX_DONDE;
+        }
+    };
     private static boolean enganchado;
 
     /** La imagen que enseña cada pantalla (por posición del origen). */
@@ -134,8 +142,9 @@ public final class VideosPantalla {
         if (vuelta != im.vuelta) {
             im.vuelta = vuelta;
             var pl = Minecraft.getInstance().player;
-            if (c.pcm != null && pl != null && pl.distanceToSqr(p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5) < 20 * 20)
-                AudioCliente.sonar(p.immutable(), c.pcm, (int) (ms % dur));
+            double cerca = AudioCliente.ALCANCE_SITIO + 4;
+            if (c.pcm != null && pl != null && pl.distanceToSqr(p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5) < cerca * cerca)
+                AudioCliente.sonarEn(p.immutable(), c.pcm, (int) (ms % dur), p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5);
         }
         if (i != im.mostrada || im.tex == null) {
             NativeImage img = MovilCaptura.decodificar(c.ix.fotograma(c.datos, i));
@@ -165,7 +174,7 @@ public final class VideosPantalla {
     private static void soltar(BlockPos p) {
         Imagen im = IMAGENES.remove(p);
         if (im != null && im.rl != null) Minecraft.getInstance().getTextureManager().release(im.rl);
-        AudioCliente.parar(p);
+        AudioCliente.pararEn(p);
     }
 
     /** Suelta las texturas de las pantallas que llevan un rato sin dibujarse (rotas, lejos, en otro chunk) y los vídeos sin usar. */
@@ -177,7 +186,7 @@ public final class VideosPantalla {
         IMAGENES.entrySet().removeIf(en -> {
             if (ahora - en.getValue().usada < 15_000) return false;
             if (en.getValue().rl != null) Minecraft.getInstance().getTextureManager().release(en.getValue().rl);
-            AudioCliente.parar(en.getKey());
+            AudioCliente.pararEn(en.getKey());
             return true;
         });
         USO.entrySet().removeIf(en -> {
@@ -192,6 +201,7 @@ public final class VideosPantalla {
     public static void salir(ClientPlayerNetworkEvent.LoggingOut e) {
         for (Imagen im : IMAGENES.values()) if (im.rl != null) Minecraft.getInstance().getTextureManager().release(im.rl);
         IMAGENES.clear();
+        AudioCliente.pararSitios();
         VIDEOS.clear();
         USO.clear();
         DONDE.clear();

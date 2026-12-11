@@ -94,11 +94,12 @@ public class ConservadoPruebas {
     private static List<Envio> capturar(Runnable que) {
         List<Envio> enviado = new ArrayList<>();
         BiConsumer<ServerPlayer, CanalPacket.AlCliente> antes = MovilRed.CANAL.salida;
-        Executor fondo = Fotos.fondo, disco = Fotos.disco, vozDisco = NotasVoz.disco, videos = Videos.fondo, bajadas = Bajadas.disco;
+        Executor fondo = Fotos.fondo, disco = Fotos.disco, vozDisco = NotasVoz.disco, vozFondo = NotasVoz.fondo, videos = Videos.fondo, bajadas = Bajadas.disco;
         MovilRed.CANAL.salida = (quien, m) -> enviado.add(new Envio(quien.getUUID(), m.grupo(), m.tipo(), m.datos()));
         Fotos.fondo = Runnable::run;
         Fotos.disco = Runnable::run;
         NotasVoz.disco = Runnable::run;
+        NotasVoz.fondo = Runnable::run;
         Videos.fondo = Runnable::run;
         Bajadas.disco = Runnable::run;
         try {
@@ -108,6 +109,7 @@ public class ConservadoPruebas {
             Fotos.fondo = fondo;
             Fotos.disco = disco;
             NotasVoz.disco = vozDisco;
+            NotasVoz.fondo = vozFondo;
             Videos.fondo = videos;
             Bajadas.disco = bajadas;
         }
@@ -368,7 +370,10 @@ public class ConservadoPruebas {
 
     // ================================================================== el flash
 
-    /** El fogonazo llega a quien está delante y mira a la cámara, no a quien está detrás o de espaldas. */
+    /**
+     * El fogonazo llega a quien está delante y mira a la cámara, no a quien está detrás o de espaldas; y solo cuando
+     * llega la foto de ese flash (un flash sin foto no deslumbra).
+     */
     @GameTest(template = Pruebas.VACIA)
     public static void flashDeslumbra(GameTestHelper h) {
         Vec3 ojo = new Vec3(0, 0, 0), al = new Vec3(0, 0, 1);
@@ -378,25 +383,117 @@ public class ConservadoPruebas {
         comprobar(Flash.fuerza(ojo, al, new Vec3(0, 0, Flash.ALCANCE + 1), new Vec3(0, 0, -1)) == 0, "muy lejos deslumbra");
 
         ServerPlayer ana = jugador(h, "fl_ana", true), beto = jugador(h, "fl_beto", true), carla = jugador(h, "fl_carla", true);
-        BlockPos base = h.absolutePos(new BlockPos(2, 3, 2));
-        ana.moveTo(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 0, 0);
-        beto.moveTo(base.getX() + 0.5, base.getY(), base.getZ() + 4.5, 180, 0);
-        carla.moveTo(base.getX() + 0.5, base.getY(), base.getZ() - 3.5, 180, 0);
+        colocarFlash(h, ana, beto, carla);
         Function<ServerPlayer, Collection<ServerPlayer>> antes = Flash.candidatos;
+        MinecraftServer s = h.getLevel().getServer();
+        boolean pvp = s.isPvpAllowed();
+        // el servidor de las pruebas viene sin PvP: sin él el flash no deslumbra a jugadores
+        s.setPvpAllowed(true);
         Flash.candidatos = j -> List.of(ana, beto, carla);
+        Flash.reiniciar();
         try {
+            // pedir el flash da luz, pero no deslumbra a nadie
+            List<Envio> e = capturar(() -> MovilRed.despachar(ana, Fotos.CAMARA.id(), "flash", buf(b -> {})));
+            comprobar(ultimo(e, beto, Fotos.CAMARA.id(), "deslumbrar") == null, "un flash sin foto deslumbra");
+            // llega su foto: el fogonazo, a quien toca
             List<ServerPlayer> deslumbrados = new ArrayList<>();
-            List<Envio> e = capturar(() -> deslumbrados.addAll(Flash.disparar(ana)));
+            e = capturar(() -> deslumbrados.addAll(Flash.alLlegarFoto(ana)));
             comprobar(deslumbrados.contains(beto) && !deslumbrados.contains(carla) && !deslumbrados.contains(ana),
                     "el flash deslumbra a quien no toca: " + deslumbrados.size());
             comprobar(ultimo(e, beto, Fotos.CAMARA.id(), "deslumbrar") != null && ultimo(e, carla, Fotos.CAMARA.id(), "deslumbrar") == null,
                     "el fogonazo no llega a quien toca");
-            // otra vez enseguida: nada (el ritmo de la linterna)
-            comprobar(Flash.disparar(ana).isEmpty(), "el flash salta dos veces seguidas");
+            // otra foto sin flash nuevo: nada
+            comprobar(Flash.alLlegarFoto(ana).isEmpty(), "una foto sin su flash deslumbra");
         } finally {
+            s.setPvpAllowed(pvp);
             Flash.candidatos = antes;
+            Flash.reiniciar();
         }
         h.succeed();
+    }
+
+    /** Ana en el centro mirando al sur; Beto delante mirándola; Carla detrás. */
+    private static void colocarFlash(GameTestHelper h, ServerPlayer ana, ServerPlayer beto, ServerPlayer carla) {
+        BlockPos base = h.absolutePos(new BlockPos(2, 3, 2));
+        ana.moveTo(base.getX() + 0.5, base.getY(), base.getZ() + 0.5, 0, 0);
+        beto.moveTo(base.getX() + 0.5, base.getY(), base.getZ() + 4.5, 180, 0);
+        if (carla != null) carla.moveTo(base.getX() + 0.5, base.getY(), base.getZ() - 3.5, 180, 0);
+    }
+
+    /**
+     * El flash no sirve de arma: la foto que llega tarde no deslumbra, a cada víctima como mucho un fogonazo cada 3 s,
+     * sin PvP no deslumbra a jugadores, ni desde el vanish, ni a través de una pared, ni con la cámara apagada; un vídeo
+     * con flash da un fogonazo al empezar, uno solo.
+     */
+    @GameTest(template = Pruebas.VACIA)
+    public static void flashNoEsUnArma(GameTestHelper h) {
+        MinecraftServer s = h.getLevel().getServer();
+        ServerPlayer ana = jugador(h, "fla_ana", true), beto = jugador(h, "fla_beto", true);
+        colocarFlash(h, ana, beto, null);
+        Function<ServerPlayer, Collection<ServerPlayer>> antes = Flash.candidatos;
+        java.util.function.LongSupplier hora = Flash.ahora;
+        java.util.function.BiPredicate<ServerPlayer, UUID> vanish = Agenda.verConectado;
+        boolean pvp = s.isPvpAllowed();
+        long[] t = {1_000_000L};
+        Flash.candidatos = j -> List.of(ana, beto);
+        Flash.ahora = () -> t[0];
+        Flash.reiniciar();
+        s.setPvpAllowed(true);
+        try {
+            // la foto llega demasiado tarde: nada
+            capturar(() -> Flash.pedir(ana));
+            t[0] += Flash.MS_ESPERA_FOTO + 1;
+            comprobar(capturarDeslumbrados(() -> Flash.alLlegarFoto(ana)).isEmpty(), "una foto que llega tarde deslumbra");
+            // tope por víctima
+            comprobar(capturarDeslumbrados(() -> Flash.deslumbrar(ana)).contains(beto), "de frente no deslumbra");
+            t[0] += 1000;
+            comprobar(capturarDeslumbrados(() -> Flash.deslumbrar(ana)).isEmpty(), "deslumbra dos veces al mismo en menos de 3 s");
+            t[0] += Flash.MS_ENTRE_DESLUMBRES;
+            comprobar(capturarDeslumbrados(() -> Flash.deslumbrar(ana)).contains(beto), "pasados 3 s ya no deslumbra");
+            // sin PvP
+            t[0] += Flash.MS_ENTRE_DESLUMBRES;
+            s.setPvpAllowed(false);
+            comprobar(capturarDeslumbrados(() -> Flash.deslumbrar(ana)).isEmpty(), "sin PvP deslumbra a un jugador");
+            s.setPvpAllowed(true);
+            // en vanish (Beto no la ve)
+            Agenda.verConectado = (para, quien) -> !quien.equals(ana.getUUID());
+            comprobar(capturarDeslumbrados(() -> Flash.deslumbrar(ana)).isEmpty(), "desde el vanish deslumbra");
+            Agenda.verConectado = vanish;
+            // una pared en medio
+            BlockPos pared = BlockPos.containing(ana.getX(), ana.getEyeY(), ana.getZ() + 2);
+            h.getLevel().setBlockAndUpdate(pared, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+            comprobar(capturarDeslumbrados(() -> Flash.deslumbrar(ana)).isEmpty(), "deslumbra a través de una pared");
+            h.getLevel().setBlockAndUpdate(pared, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+            // con la cámara apagada ni se atiende
+            MovilDePrueba.conOpcion(com.miscelanea.movil.Apps.claveActiva(Fotos.CAMARA.id()), false, () ->
+                    comprobar(!MovilRed.despachar(ana, Fotos.CAMARA.id(), "flash", buf(b -> {})), "con la cámara apagada se atiende el flash"));
+            // un vídeo: el fogonazo al empezar, uno solo
+            ServerPlayer dani = jugador(h, "fla_dani", true);
+            dani.moveTo(ana.getX(), ana.getY(), ana.getZ(), 0, 0);
+            Flash.candidatos = j -> List.of(dani, beto);
+            t[0] += Flash.MS_ENTRE_DESLUMBRES;
+            List<Envio> e = capturar(() -> {
+                MovilRed.despachar(dani, Fotos.CAMARA.id(), "grabando", buf(b -> b.writeBoolean(true)));
+                MovilRed.despachar(dani, Fotos.CAMARA.id(), "flash", buf(b -> {}));
+            });
+            comprobar(ultimo(e, beto, Fotos.CAMARA.id(), "deslumbrar") != null, "el flash al empezar un vídeo no deslumbra");
+            comprobar(Flash.grabando(dani.getUUID()), "no se apunta el vídeo en marcha");
+            capturar(() -> MovilRed.despachar(dani, Fotos.CAMARA.id(), "grabando", buf(b -> b.writeBoolean(false))));
+            comprobar(!Flash.grabando(dani.getUUID()), "el vídeo sigue en marcha al pararlo");
+        } finally {
+            Flash.candidatos = antes;
+            Flash.ahora = hora;
+            Agenda.verConectado = vanish;
+            s.setPvpAllowed(pvp);
+            Flash.reiniciar();
+        }
+        h.succeed();
+    }
+
+    private static List<ServerPlayer> capturarDeslumbrados(java.util.function.Supplier<List<ServerPlayer>> que) {
+        List<ServerPlayer> l = new ArrayList<>();
+        capturar(() -> l.addAll(que.get()));
+        return l;
     }
 
     // ================================================================== los marcos
@@ -560,5 +657,441 @@ public class ConservadoPruebas {
         }
         p.put("fotos", l);
         return p;
+    }
+
+    // ================================================================== arreglos de la revisión: notas de voz
+
+    /** Con el disco de las notas lleno no se puede mandar otra (se dice al empezar la subida). */
+    @GameTest(template = Pruebas.VACIA)
+    public static void notaDeVozConElDiscoLleno(GameTestHelper h) {
+        ServerPlayer ana = jugador(h, "nvl_ana", true), beto = jugador(h, "nvl_beto", true);
+        Chat c = Chats.abrirPrivado(ana, beto.getUUID());
+        comprobar(c != null && NotasVoz.ocupado() >= 0, "no se abre el chat o las notas no se han contado");
+        long falta = 512L * 1024 * 1024 - NotasVoz.ocupado() - 100;
+        MovilDePrueba.conOpcion(NotasVoz.TOTAL_MB, 512, () -> {
+            NotasVoz.sumarOcupadoParaPruebas(falta);
+            try {
+                String r = subir(ana, Chats.APP.id(), NotasVoz.TIPO, 21, nota(c.id, sonido(60)));
+                comprobar(r.equals(NotasVoz.LLENO), "con el disco lleno entra una nota: " + r);
+            } finally {
+                NotasVoz.sumarOcupadoParaPruebas(-falta);
+            }
+        });
+        h.succeed();
+    }
+
+    /** Cada jugador tiene su tope de notas: al llegar, no puede mandar más (los demás sí). */
+    @GameTest(template = Pruebas.VACIA)
+    public static void notaDeVozTopePorJugador(GameTestHelper h) {
+        ServerPlayer ana = jugador(h, "nvt_ana", true), beto = jugador(h, "nvt_beto", true);
+        Chat c = Chats.abrirPrivado(ana, beto.getUUID());
+        comprobar(c != null, "no se abre el chat");
+        MovilDePrueba.conOpcion(NotasVoz.POR_JUGADOR, 1, () -> {
+            comprobar(subir(ana, Chats.APP.id(), NotasVoz.TIPO, 22, nota(c.id, sonido(60))).equals("hecha"), "la primera nota no entra");
+            long[] suyo = NotasVoz.deAutor(ana.getUUID());
+            comprobar(suyo != null && suyo[0] == 1 && suyo[1] > 0, "la nota no cuenta en lo de Ana: " + Arrays.toString(suyo));
+            String r = subir(ana, Chats.APP.id(), NotasVoz.TIPO, 23, nota(c.id, sonido(60)));
+            comprobar(r.equals(NotasVoz.TOPE), "pasado su tope entra otra nota de Ana: " + r);
+            comprobar(subir(beto, Chats.APP.id(), NotasVoz.TIPO, 24, nota(c.id, sonido(60))).equals("hecha"), "el tope de Ana frena a Beto");
+        });
+        h.succeed();
+    }
+
+    /**
+     * Una nota que se va del historial (o cuyo chat se borra al quedarse sin nadie) ya no la oye nadie: su archivo se
+     * borra al momento y deja de contar en el disco y en lo de su autor.
+     */
+    @GameTest(template = Pruebas.VACIA)
+    public static void notaDeVozSeBorraAlIrse(GameTestHelper h) throws Exception {
+        MinecraftServer s = h.getLevel().getServer();
+        ServerPlayer ana = jugador(h, "nvb_ana", true), beto = jugador(h, "nvb_beto", true), carla = jugador(h, "nvb_carla", true);
+        Chat c = Chats.abrirPrivado(ana, beto.getUUID());
+        comprobar(c != null, "no se abre el chat");
+        comprobar(subir(ana, Chats.APP.id(), NotasVoz.TIPO, 31, nota(c.id, sonido(60))).equals("hecha"), "la nota no entra");
+        String id = c.ultimo().adjunto().getString("id");
+        Path archivo = NotasVoz.carpeta(s).resolve(id + ".mvz");
+        long tam = Files.size(archivo), antes = NotasVoz.ocupado();
+        MovilDePrueba.conOpcion(Chats.HISTORIAL, 10, () -> capturar(() -> {
+            for (int i = 0; i < 10; i++) Chats.escribir(s, c, beto.getUUID(), "nvb_beto", "hola " + i, null);
+        }));
+        comprobar(!NotasVoz.enChat(c, id), "la nota sigue en el historial");
+        comprobar(!Files.exists(archivo), "el archivo de una nota que se ha ido del historial sigue ahí");
+        comprobar(NotasVoz.ocupado() == antes - tam, "lo que ocupan no baja: " + antes + " -> " + NotasVoz.ocupado());
+        comprobar(NotasVoz.deAutor(ana.getUUID())[0] == 0, "la nota sigue contando para Ana");
+
+        // un grupo que se queda sin nadie: sus notas se van con él
+        Chat g = Chats.crearGrupo(ana, "Grupo nvb", List.of(beto.getUUID(), carla.getUUID()));
+        comprobar(g != null, "no se crea el grupo");
+        comprobar(subir(carla, Chats.APP.id(), NotasVoz.TIPO, 32, nota(g.id, sonido(60))).equals("hecha"), "la nota no entra en el grupo");
+        String id2 = g.ultimo().adjunto().getString("id");
+        Path archivo2 = NotasVoz.carpeta(s).resolve(id2 + ".mvz");
+        capturar(() -> {
+            Chats.quitar(ana, g.id, carla.getUUID());
+            comprobar(Files.exists(archivo2), "al sacar a Carla se borra la nota que los demás aún oyen");
+            Chats.salir(beto, g.id);
+            Chats.salir(ana, g.id);
+        });
+        comprobar(DatosChats.de(s).chat(g.id) == null, "el grupo vacío no se borra");
+        comprobar(!Files.exists(archivo2), "la nota de un grupo borrado sigue en el disco");
+        comprobar(NotasVoz.deAutor(carla.getUUID())[0] == 0, "la nota del grupo borrado sigue contando para Carla");
+        h.succeed();
+    }
+
+    /** Al salir, las lecturas de notas a medias de ese jugador se olvidan. */
+    @GameTest(template = Pruebas.VACIA)
+    public static void notaDeVozOlvidaLecturasAlSalir(GameTestHelper h) {
+        ServerPlayer ana = jugador(h, "nvs_ana", true), beto = jugador(h, "nvs_beto", true);
+        Chat c = Chats.abrirPrivado(ana, beto.getUUID());
+        comprobar(subir(ana, Chats.APP.id(), NotasVoz.TIPO, 41, nota(c.id, sonido(60))).equals("hecha"), "la nota no entra");
+        String id = c.ultimo().adjunto().getString("id");
+        // la lectura se queda a medias (el disco no hace nada)
+        Executor disco = NotasVoz.disco;
+        NotasVoz.disco = r -> {};
+        try {
+            MovilRed.despachar(beto, Chats.APP.id(), "voz", buf(b -> {
+                b.writeVarInt(c.id);
+                b.writeUtf(id);
+            }));
+            comprobar(NotasVoz.leyendo(beto.getUUID()) == 1, "la lectura no se apunta");
+            NotasVoz.sale(new net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent(beto));
+            comprobar(NotasVoz.leyendo(beto.getUUID()) == 0, "al salir se queda la lectura a medias");
+        } finally {
+            NotasVoz.disco = disco;
+        }
+        h.succeed();
+    }
+
+    // ================================================================== arreglos de la revisión: el sonido es sonido
+
+    /** Un códec de mentira: «descomprime» lo que no empieza por 0x7F (lo que sí, no se puede) y «comprime» en 3 bytes. */
+    private static void conCodecDeMentira(Runnable que) {
+        var dec = com.miscelanea.movil.voz.MovilVoz.nuevoDecodificador;
+        var cod = com.miscelanea.movil.voz.MovilVoz.nuevoCodificador;
+        com.miscelanea.movil.voz.MovilVoz.nuevoDecodificador = () -> new com.miscelanea.movil.voz.MovilVoz.Decodificador() {
+            @Override
+            public short[] decodificar(byte[] opus) {
+                if (opus[0] == 0x7F) throw new IllegalStateException("no es opus");
+                if (opus[0] == 0x7E) return new short[480];
+                return new short[SonidoMvz.MUESTRAS];
+            }
+
+            @Override
+            public void cerrar() {}
+        };
+        com.miscelanea.movil.voz.MovilVoz.nuevoCodificador = () -> new com.miscelanea.movil.voz.MovilVoz.Codificador() {
+            @Override
+            public byte[] codificar(short[] pcm) {
+                return new byte[]{7, 7, 7};
+            }
+
+            @Override
+            public void cerrar() {}
+        };
+        try {
+            que.run();
+        } finally {
+            com.miscelanea.movil.voz.MovilVoz.nuevoDecodificador = dec;
+            com.miscelanea.movil.voz.MovilVoz.nuevoCodificador = cod;
+        }
+    }
+
+    /** Un sonido con una trama mala en medio (la 20 empieza por {@code malo}). */
+    private static byte[] sonidoConTrama(int tramas, byte malo) {
+        List<byte[]> p = new ArrayList<>();
+        for (int i = 0; i < tramas; i++) p.add(i == 20 ? new byte[]{malo, 1, 2} : new byte[]{(byte) i, 1, 2, 3, 4, 5});
+        return SonidoMvz.escribir(p);
+    }
+
+    /**
+     * Basura con forma de sonido: tramas de más de 400 bytes, segundos demasiado gordos o bytes al azar no valen; con
+     * códec en el servidor, lo que no se puede descomprimir tampoco, y lo que vale se guarda vuelto a comprimir.
+     */
+    @GameTest(template = Pruebas.VACIA)
+    public static void sonidoConBasura(GameTestHelper h) throws Exception {
+        comprobar(!SonidoMvz.valido(SonidoMvz.escribir(List.of(new byte[SonidoMvz.MAX_PAQUETE + 1])), 10), "vale una trama de 401 bytes");
+        comprobar(SonidoMvz.valido(SonidoMvz.escribir(java.util.Collections.nCopies(50, new byte[150])), 100), "no vale un segundo normal");
+        comprobar(!SonidoMvz.valido(SonidoMvz.escribir(java.util.Collections.nCopies(50, new byte[200])), 100), "vale un segundo de 10 KB");
+        java.util.Random azar = new java.util.Random(1234);
+        for (int i = 0; i < 50; i++) {
+            byte[] basura = new byte[8 + azar.nextInt(4000)];
+            azar.nextBytes(basura);
+            if (i % 2 == 0) System.arraycopy(SonidoMvz.MAGIA, 0, basura, 0, 4);
+            comprobar(SonidoMvz.limpiar(basura, 1500) == null, "vale basura al azar (" + i + ")");
+        }
+        // sin códec en el servidor: la forma basta y se guarda tal cual
+        byte[] bueno = sonido(60);
+        comprobar(Arrays.equals(SonidoMvz.limpiar(bueno, 100), bueno), "sin códec se cambia el sonido");
+        conCodecDeMentira(() -> {
+            byte[] limpio = SonidoMvz.limpiar(bueno, 100);
+            comprobar(limpio != null && SonidoMvz.tramas(limpio) == 60 && SonidoMvz.paquetes(limpio).stream().allMatch(x -> Arrays.equals(x, new byte[]{7, 7, 7})),
+                    "con códec no se vuelve a comprimir");
+            comprobar(SonidoMvz.limpiar(sonidoConTrama(60, (byte) 0x7F), 100) == null, "vale una trama que no se puede descomprimir");
+            comprobar(SonidoMvz.limpiar(sonidoConTrama(60, (byte) 0x7E), 100) == null, "vale una trama que no dura 20 ms");
+
+            // por las notas: la mala no entra y la buena se guarda vuelta a comprimir
+            ServerPlayer ana = jugador(h, "sb_ana", true), beto = jugador(h, "sb_beto", true);
+            Chat c = Chats.abrirPrivado(ana, beto.getUUID());
+            comprobar(subir(ana, Chats.APP.id(), NotasVoz.TIPO, 51, nota(c.id, sonidoConTrama(60, (byte) 0x7F))).equals(NotasVoz.NO_VALE),
+                    "entra una nota que no se puede descomprimir");
+            comprobar(subir(ana, Chats.APP.id(), NotasVoz.TIPO, 52, nota(c.id, bueno)).equals("hecha"), "no entra una nota buena");
+            try {
+                byte[] guardado = Files.readAllBytes(NotasVoz.carpeta(h.getLevel().getServer()).resolve(c.ultimo().adjunto().getString("id") + ".mvz"));
+                comprobar(Arrays.equals(guardado, limpio), "la nota no se guarda vuelta a comprimir");
+            } catch (java.io.IOException e) {
+                throw new IllegalStateException(e);
+            }
+            // y por los vídeos
+            String motivo;
+            try {
+                Videos.guardarYa(h.getLevel().getServer(), UUID.nameUUIDFromBytes("cons_sb_dueno".getBytes()), video(sonidoConTrama(90, (byte) 0x7F)));
+                motivo = "guardado";
+            } catch (Exception e) {
+                motivo = e.getMessage();
+            }
+            comprobar(VideoArchivo.SONIDO.equals(motivo), "un vídeo con un sonido que no se puede descomprimir acaba en " + motivo);
+        });
+        // basura como nota de voz, sin códec
+        ServerPlayer carla = jugador(h, "sb_carla", true), dani = jugador(h, "sb_dani", true);
+        Chat c2 = Chats.abrirPrivado(carla, dani.getUUID());
+        byte[] basura = new byte[3000];
+        new java.util.Random(99).nextBytes(basura);
+        comprobar(subir(carla, Chats.APP.id(), NotasVoz.TIPO, 53, nota(c2.id, basura)).equals(NotasVoz.NO_VALE), "entra basura como nota de voz");
+        h.succeed();
+    }
+
+    // ================================================================== arreglos de la revisión: cámaras de vigilancia
+
+    private static java.util.Set<Integer> mirar(ServerPlayer j, int... canales) {
+        com.miscelanea.camaras.CamarasServidor.recibir(j, com.miscelanea.camaras.CamarasRed.C_VER, buf(b -> {
+            b.writeVarInt(canales.length);
+            for (int c : canales) b.writeVarInt(c);
+        }));
+        return com.miscelanea.camaras.CamarasServidor.mira(j.getUUID());
+    }
+
+    /**
+     * Las cámaras solo se miran con la app (móvil encima, app activa, sin retener) o con una tele o un monitor cerca, y
+     * como mucho las que se pueden ver a la vez.
+     */
+    @GameTest(template = Pruebas.VACIA)
+    public static void camarasSoloConAppOTele(GameTestHelper h) {
+        ServerPlayer ana = jugador(h, "cam_ana", true), beto = jugador(h, "cam_beto", false);
+        BlockPos sitio = h.absolutePos(new BlockPos(1, 2, 1));
+        ana.moveTo(sitio.getX() + 0.5, sitio.getY(), sitio.getZ() + 0.5);
+        beto.moveTo(sitio.getX() + 0.5, sitio.getY(), sitio.getZ() + 0.5);
+        try {
+            comprobar(mirar(ana, 55).equals(java.util.Set.of(55)), "con el móvil y la app no se mira la cámara");
+            comprobar(mirar(beto, 55).isEmpty(), "sin móvil ni tele se mira una cámara");
+            MovilDePrueba.conOpcion(com.miscelanea.movil.Apps.claveActiva("camaras"), false, () ->
+                    comprobar(mirar(ana, 56).isEmpty(), "con la app apagada se mira una cámara"));
+            java.util.function.Predicate<ServerPlayer> retenido = MovilRed.retenido;
+            MovilRed.retenido = j -> j == ana;
+            try {
+                comprobar(mirar(ana, 57).isEmpty(), "con el móvil retenido se mira una cámara");
+            } finally {
+                MovilRed.retenido = retenido;
+            }
+            // con una tele al lado, sin móvil, sí
+            BlockPos tele = h.absolutePos(new BlockPos(3, 2, 3));
+            h.getLevel().setBlockAndUpdate(tele, com.miscelanea.camaras.CamarasRegistro.TELE.get().defaultBlockState());
+            comprobar(mirar(beto, 58).equals(java.util.Set.of(58)), "con una tele al lado no se mira la cámara");
+            // lejos de la tele, no
+            beto.moveTo(sitio.getX() + 200.5, sitio.getY(), sitio.getZ());
+            comprobar(mirar(beto, 58).isEmpty(), "lejos de la tele se sigue mirando");
+            // tope de canales
+            int[] muchos = new int[30];
+            for (int i = 0; i < muchos.length; i++) muchos[i] = 60 + i;
+            comprobar(mirar(ana, muchos).size() <= com.miscelanea.camaras.CamarasConfig.maxPorJugador() + 1, "se miran más canales de los que caben");
+        } finally {
+            mirar(ana);
+            h.getLevel().setBlockAndUpdate(h.absolutePos(new BlockPos(3, 2, 3)), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+        }
+        h.succeed();
+    }
+
+    // ================================================================== arreglos de la revisión: marcos
+
+    /** Un marco de antes cuya copia no está queda como fallido: ni se vuelve a leer ni se vuelve a apuntar. */
+    @GameTest(template = Pruebas.VACIA)
+    public static void marcoDeAntesSinCopia(GameTestHelper h) {
+        MinecraftServer s = h.getLevel().getServer();
+        int n = 800_000 + Math.floorMod(UUID.randomUUID().hashCode(), 90_000);
+        BlockPos p = h.absolutePos(new BlockPos(1, 2, 1));
+        h.getLevel().setBlock(p, com.miscelanea.registry.ModBlocks.MARCO_FOTO.get().defaultBlockState(), 3);
+        MarcoFotoBlockEntity be = (MarcoFotoBlockEntity) h.getLevel().getBlockEntity(p);
+        CompoundTag t = new CompoundTag();
+        t.putInt("foto", n);
+        be.load(t);
+        capturar(() -> Marcos.traerVieja(be));
+        comprobar(DatosMovil.de(s).general("marcos").getCompound("viejos").getString(Integer.toString(n)).equals(Marcos.FALLIDA),
+                "la copia que no está no se apunta como fallida");
+        int[] lecturas = {0};
+        Executor disco = Fotos.disco;
+        Fotos.disco = r -> lecturas[0]++;
+        try {
+            Marcos.traerVieja(be);
+        } finally {
+            Fotos.disco = disco;
+        }
+        comprobar(lecturas[0] == 0 && be.id().isEmpty(), "una copia fallida se vuelve a buscar");
+        h.succeed();
+    }
+
+    /** La foto de un marco que ya no está en la galería no se manda. */
+    @GameTest(template = Pruebas.VACIA)
+    public static void marcoConFotoBorrada(GameTestHelper h) {
+        MinecraftServer s = h.getLevel().getServer();
+        ServerPlayer carla = jugador(h, "mb_carla", false);
+        BlockPos pos = h.absolutePos(new BlockPos(1, 2, 1));
+        h.getLevel().setBlock(pos, com.miscelanea.registry.ModBlocks.MARCO_FOTO.get().defaultBlockState(), 3);
+        MarcoFotoBlockEntity be = (MarcoFotoBlockEntity) h.getLevel().getBlockEntity(pos);
+        be.poner("0123456789abcdef", 0);
+        carla.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 2.5, 0, 0);
+        List<Envio> e = capturar(() -> {
+            Canal.nuevoSegundo();
+            Marcos.CANAL.despachar(carla, "marco", "foto", buf(b -> b.writeBlockPos(pos)));
+            Bajadas.vaciar(s);
+        });
+        comprobar(e.stream().noneMatch(x -> x.es(carla, Fotos.APP.id(), "bajada")), "se manda la foto de un marco que ya no está en la galería");
+        h.succeed();
+    }
+
+    /** Las fotos traídas de los marcos de antes se borran cuando ya no las enseña ningún marco. */
+    @GameTest(template = Pruebas.VACIA)
+    public static void marcoDeAntesSeBorraSinMarcos(GameTestHelper h) throws Exception {
+        MinecraftServer s = h.getLevel().getServer();
+        int n = 700_000 + Math.floorMod(UUID.randomUUID().hashCode(), 90_000);
+        Path vieja = s.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("miscelanea_movil").resolve("adjuntos").resolve(n + ".jpg");
+        Files.createDirectories(vieja.getParent());
+        Files.write(vieja, fotograma(180, 320, 120));
+        BlockPos p1 = h.absolutePos(new BlockPos(1, 2, 1)), p2 = h.absolutePos(new BlockPos(3, 2, 1));
+        h.getLevel().setBlock(p1, com.miscelanea.registry.ModBlocks.MARCO_FOTO.get().defaultBlockState(), 3);
+        h.getLevel().setBlock(p2, com.miscelanea.registry.ModBlocks.MARCO_FOTO.get().defaultBlockState(), 3);
+        MarcoFotoBlockEntity a = (MarcoFotoBlockEntity) h.getLevel().getBlockEntity(p1), b = (MarcoFotoBlockEntity) h.getLevel().getBlockEntity(p2);
+        CompoundTag t = new CompoundTag();
+        t.putInt("foto", n);
+        a.load(t);
+        b.load(t);
+        capturar(() -> {
+            Marcos.traerVieja(a);
+            Marcos.traerVieja(b);
+        });
+        String id = a.id();
+        comprobar(!id.isEmpty() && Marcos.usos(s, id) == 2, "no se apunta que la enseñan dos marcos: " + Marcos.usos(s, id));
+        // uno pasa a una foto de su dueña: la traída sigue (la enseña el otro)
+        String otra = capturarFoto(s, UUID.nameUUIDFromBytes("cons_mbs_ana".getBytes()));
+        capturar(() -> a.poner(otra, 0));
+        comprobar(DatosFotos.de(s).foto(id) != null && Marcos.usos(s, id) == 1, "la foto traída se borra aunque la enseña otro marco");
+        // se quita el otro marco: ya no la enseña nadie
+        capturar(() -> h.getLevel().setBlock(p2, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3));
+        comprobar(DatosFotos.de(s).foto(id) == null, "la foto traída sigue aunque ya no la enseña ningún marco");
+        comprobar(Files.isRegularFile(vieja), "se toca el archivo viejo");
+        h.succeed();
+    }
+
+    private static String capturarFoto(MinecraftServer s, UUID dueno) {
+        String[] id = new String[1];
+        capturar(() -> {
+            try {
+                id[0] = Fotos.guardarYa(s, dueno, fotograma(120, 160, 70)).id;
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+        });
+        return id[0];
+    }
+
+    // ================================================================== arreglos de la revisión: la galería de antes
+
+    /** Índice viejo de mentira con tres fotos de un dueño nuevo; devuelve {índice, carpeta} y el dueño en {@code dueno}. */
+    private static Path[] galeriaVieja(UUID dueno) throws Exception {
+        Path dir = Files.createTempDirectory("miscelanea-galeria-vieja");
+        Path indice = dir.resolve("miscelanea_movil.dat"), carpeta = dir.resolve("fotos");
+        ListTag perfiles = new ListTag();
+        perfiles.add(perfil(dueno, new int[]{1, 2, 3}, new int[]{0, 0, 0}));
+        CompoundTag datos = new CompoundTag();
+        datos.put("perfiles", perfiles);
+        CompoundTag raiz = new CompoundTag();
+        raiz.put("data", datos);
+        NbtIo.writeCompressed(raiz, indice.toFile());
+        Files.createDirectories(carpeta.resolve(dueno.toString()));
+        for (int i = 1; i <= 3; i++) Files.write(carpeta.resolve(dueno.toString()).resolve(i + ".jpg"), fotograma(180, 320, 40 * i));
+        return new Path[]{indice, carpeta};
+    }
+
+    /** Lo que no cabía por los topes se apunta aparte y se vuelve a intentar al subirlos (solo entonces). */
+    @GameTest(template = Pruebas.VACIA)
+    public static void galeriaDeAntesReintentaLoQueNoCabia(GameTestHelper h) throws Exception {
+        MinecraftServer s = h.getLevel().getServer();
+        UUID ana = UUID.nameUUIDFromBytes(("cons_gt_ana_" + System.nanoTime()).getBytes());
+        Path[] g = galeriaVieja(ana);
+        DatosFotos d = DatosFotos.de(s);
+        CompoundTag marca = d.importado() == null ? null : d.importado().copy();
+        try {
+            d.ponerImportado(null);
+            MovilDePrueba.conOpcion(Fotos.POR_JUGADOR, 1, () -> {
+                capturar(() -> ImportarGaleria.importar(s, g[0], g[1]));
+                comprobar(d.cuantas(ana) == 1, "con tope 1 no se trae solo una: " + d.cuantas(ana));
+                CompoundTag m = d.importado();
+                comprobar(m.getBoolean("acabada") && m.getList("porTope", net.minecraft.nbt.Tag.TAG_STRING).size() == 2, "lo que no cabe no se apunta aparte: " + m);
+                // con los mismos topes no se vuelve a intentar
+                capturar(() -> ImportarGaleria.importar(s, g[0], g[1]));
+                comprobar(d.cuantas(ana) == 1, "con los mismos topes se vuelve a intentar");
+            });
+            // con el tope de siempre (200), sí
+            capturar(() -> ImportarGaleria.importar(s, g[0], g[1]));
+            comprobar(d.cuantas(ana) == 3, "al subir el tope no se trae lo que no cabía: " + d.cuantas(ana));
+            CompoundTag m = d.importado();
+            comprobar(m.getBoolean("acabada") && !m.contains("porTope") && m.getInt("fotos") == 3, "la marca no queda al día: " + m);
+        } finally {
+            d.ponerImportado(marca);
+        }
+        h.succeed();
+    }
+
+    /** Si el servidor se para a medias, la siguiente vez sigue donde se quedó (no trae dos veces lo ya traído). */
+    @GameTest(template = Pruebas.VACIA)
+    public static void galeriaDeAntesSigueTrasUnaParada(GameTestHelper h) throws Exception {
+        MinecraftServer s = h.getLevel().getServer();
+        UUID ana = UUID.nameUUIDFromBytes(("cons_gp_ana_" + System.nanoTime()).getBytes());
+        Path[] g = galeriaVieja(ana);
+        DatosFotos d = DatosFotos.de(s);
+        CompoundTag marca = d.importado() == null ? null : d.importado().copy();
+        try {
+            // como si se hubiera parado después de traer la primera (ya en la galería nueva)
+            capturarFoto(s, ana);
+            CompoundTag m = new CompoundTag();
+            m.putLong("empezada", 1L);
+            ListTag hechas = new ListTag();
+            hechas.add(net.minecraft.nbt.StringTag.valueOf(ana + "/1"));
+            m.put("hechas", hechas);
+            d.ponerImportado(m);
+            capturar(() -> ImportarGaleria.importar(s, g[0], g[1]));
+            comprobar(d.cuantas(ana) == 3, "no sigue donde se quedó (o trae dos veces la primera): " + d.cuantas(ana));
+            comprobar(d.importado().getBoolean("acabada") && d.importado().getInt("fotos") == 3, "no se acaba bien: " + d.importado());
+        } finally {
+            d.ponerImportado(marca);
+        }
+        h.succeed();
+    }
+
+    // ================================================================== arreglos de la revisión: la pantalla de vídeo
+
+    /** En la pantalla de vídeo solo se pone un vídeo tuyo: uno de otro no. */
+    @GameTest(template = Pruebas.VACIA)
+    public static void pantallaNoPoneVideoAjeno(GameTestHelper h) throws Exception {
+        MinecraftServer s = h.getLevel().getServer();
+        ServerPlayer ana = jugador(h, "pv_ana", true), beto = jugador(h, "pv_beto", true);
+        DatosFotos.Foto suyo = Videos.guardarYa(s, ana.getUUID(), video(null));
+        BlockPos pos = h.absolutePos(new BlockPos(2, 2, 2));
+        h.getLevel().setBlockAndUpdate(pos, com.miscelanea.rave.RaveRegistro.PANTALLA.get().defaultBlockState());
+        ana.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 3.5);
+        beto.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 3.5);
+        comprobar(h.getLevel().getBlockEntity(pos) instanceof com.miscelanea.rave.PantallaVideoBlockEntity, "no está la pantalla");
+        var be = (com.miscelanea.rave.PantallaVideoBlockEntity) h.getLevel().getBlockEntity(pos);
+        comprobar(!com.miscelanea.rave.RaveRed.ponerVideo(beto, pos, suyo.id) && be.video().isEmpty(), "Beto pone en la pantalla el vídeo de Ana");
+        comprobar(!com.miscelanea.rave.RaveRed.ponerVideo(beto, pos, "0123456789abcdef") && be.video().isEmpty(), "se pone un vídeo que no existe");
+        comprobar(com.miscelanea.rave.RaveRed.ponerVideo(ana, pos, suyo.id) && be.video().equals(suyo.id), "Ana no puede poner su vídeo");
+        h.succeed();
     }
 }

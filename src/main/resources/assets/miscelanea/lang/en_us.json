@@ -6867,6 +6867,9 @@
  "movil.miscelanea.ajustes.silencio": "Silent",
  "movil.miscelanea.ajustes.silencio_si": "Vibrate only",
  "movil.miscelanea.ajustes.silencio_no": "Everything rings",
+ "movil.miscelanea.ajustes.video_sonido": "Sound",
+ "movil.miscelanea.ajustes.video_sonido_si": "Videos record your mic",
+ "movil.miscelanea.ajustes.video_sonido_no": "Videos without sound",
  "movil.miscelanea.ajustes.tono": "Ringtone",
  "movil.miscelanea.ajustes.tono_contacto": "Per contact: in contacts",
  "movil.miscelanea.ajustes.tono_general": "Default",
@@ -7345,6 +7348,7 @@
  "movil.miscelanea.camara.modo.foto": "Photo",
  "movil.miscelanea.camara.modo.video": "Video",
  "movil.miscelanea.camara.video_guardado": "Video saved to Photos",
+ "movil.miscelanea.camara.sin_micro": "Mic off: no sound",
  "movil.miscelanea.camara.video_corto": "Video too short",
  "movil.miscelanea.camara.video_lleno": "Full: recording stopped",
  "movil.miscelanea.camara.error.lleno_videos": "No room for more videos",
@@ -7616,5 +7620,7 @@
  "panel.miscelanea.registro.ver_llamadas": "Viewed their calls",
  "panel.miscelanea.registro.llamada": "Call",
  "panel.miscelanea.moviles.nota_voz": "Voice note",
- "panel.miscelanea.registro.oir_nota": "Listened to a voice note"
+ "panel.miscelanea.registro.oir_nota": "Listened to a voice note",
+ "movil.miscelanea.chats.voz.error.tope": "You have too many notes in chats",
+ "movil.miscelanea.chats.voz.error.micro": "Turn your Voice Chat mic on"
 }

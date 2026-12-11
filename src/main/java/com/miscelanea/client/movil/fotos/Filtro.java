@@ -1,8 +1,8 @@
 package com.miscelanea.client.movil.fotos;
 
 /**
- * Los filtros de la cámara. Se aplican a la foto ya hecha (sobre sus píxeles, fuera del hilo del juego), nunca al
- * visor, que es el mundo tal cual. Los siete primeros son los de Nova 3; los cuatro últimos (visión nocturna, 8 bits,
+ * Los filtros de la cámara. Se aplican a la foto ya hecha (sobre sus píxeles, fuera del hilo del juego) y a la previa
+ * pequeña que enseña el visor ({@link PreviaFiltro}). Los siete primeros son los de Nova 3; los cuatro últimos (visión nocturna, 8 bits,
  * Game Boy y térmica) son los que tenía la cámara de Miscelánea y Nova 3 no.
  */
 public enum Filtro {
@@ -11,6 +11,11 @@ public enum Filtro {
 
     /** Los cuatro verdes de la Game Boy, del más oscuro al más claro. */
     private static final int[] GAMEBOY_COLORES = {0x0F380F, 0x306230, 0x8BAC0F, 0x9BBC0F};
+
+    /** Los cuatro verdes de la Game Boy ({@code 0xRRGGBB}), para la prueba en el juego. */
+    public static int[] paletaGameboy() {
+        return GAMEBOY_COLORES.clone();
+    }
 
     /** Un color que lo representa (la bolita de la elección). */
     public final int muestra;

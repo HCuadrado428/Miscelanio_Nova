@@ -268,10 +268,12 @@ public class MovilViejoPruebas {
 
             [movil.notas_voz]
             max_segundos = 45
+            max_bytes = 300000
 
             [movil.camara]
             flash_deslumbra = false
             video_max_bytes = 900000
+            videos_cortos = false
             """;
 
     /**
@@ -304,7 +306,10 @@ public class MovilViejoPruebas {
             esperado.put(Banco.MAX_BIZUM, 1000000000);
             esperado.put(Linterna.ALCANCE, 24);
             esperado.put(com.miscelanea.movil.voz.NotasVoz.SEGUNDOS, 45);
+            esperado.put(com.miscelanea.movil.voz.NotasVoz.MAX_KB, 293);
             esperado.put(com.miscelanea.movil.fotos.Flash.DESLUMBRA, false);
+            // sin vídeos cortos, nadie puede guardar vídeos
+            esperado.put(com.miscelanea.movil.fotos.Videos.POR_JUGADOR, 0);
             comprobar(puesto.equals(esperado), "no se traen los valores que tocan: " + puesto);
             String todo = String.join("\n", lineas);
             for (String no : new String[]{"movil.max_chats", "movil.banco.max_concepto", "movil.linterna.luz_real", "movil.camara.video_max_bytes"})

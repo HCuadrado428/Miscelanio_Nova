@@ -95,6 +95,14 @@ public class MarcoFotoBlock extends Block implements EntityBlock {
         return InteractionResult.CONSUME;
     }
 
+    /** Al quitar el marco (romperlo, cambiarlo por otro bloque), su foto deja de contar como enseñada aquí. */
+    @Override
+    public void onRemove(BlockState s, Level l, BlockPos p, BlockState nuevo, boolean mover) {
+        if (!s.is(nuevo.getBlock()) && l instanceof net.minecraft.server.level.ServerLevel sl && l.getBlockEntity(p) instanceof MarcoFotoBlockEntity be)
+            Marcos.cambiaFoto(sl, p, be.id(), "");
+        super.onRemove(s, l, p, nuevo, mover);
+    }
+
     @Override
     public BlockState rotate(BlockState s, Rotation r) {
         return s.setValue(FACING, r.rotate(s.getValue(FACING)));
