@@ -1,8 +1,6 @@
 package com.miscelanea.client.prueba;
 
 import com.miscelanea.Miscelanea;
-import com.miscelanea.client.movil.viejo.*;
-import com.miscelanea.movil.viejo.MovilRed;
 import com.miscelanea.movil.MovilRegistro;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
@@ -24,15 +22,11 @@ import java.util.UUID;
 
 /**
  * La prueba en el juego de antes (la de {@code probar.yml} en main), sacada del paquete del móvil viejo tal cual, sin los
- * pasos de lo que el móvil nuevo ya sustituye (inicio, chats, banco, cajero, agenda, ajustes, reloj y linterna: esos
- * tienen sus capturas en {@code client/prueba/Pasos}). Lo demás del móvil (cámara, fotos, llamadas) sigue aquí hasta
- * {@code nova-movil-2} y {@code nova-movil-3}.
+ * pasos del móvil (el móvil nuevo entero tiene sus capturas en {@code client/prueba/Pasos}).
  *
- * <p>Prueba automática del móvil para GitHub Actions (NUNCA se activa jugando: solo con {@code -Dmiscelanea.prueba=true}).
- * La partida la crea MC-Runtime-Test; esto, ya dentro del mundo, abre el móvil y va pasando por la cámara (filtros,
- * zoom, horizontal, temporizador, flash, foto y vídeo corto), la galería y el visor, y las pantallas de llamada con
- * datos de mentira (grupo, una persona, entrante y manos libres), sacando una captura en cada paso a
- * {@code screenshots/} y apuntando en {@code prueba_miscelanea.txt} qué paso falló. Mientras dura, mantiene la edad del
+ * <p>Prueba automática del mod para GitHub Actions (NUNCA se activa jugando: solo con {@code -Dmiscelanea.prueba=true}).
+ * La partida la crea MC-Runtime-Test; esto, ya dentro del mundo, va pasando por los sistemas del mod, sacando una
+ * captura en cada paso a {@code screenshots/} y apuntando en {@code prueba_miscelanea.txt} qué paso falló. Mientras dura, mantiene la edad del
  * jugador por debajo de 100 ticks para que MC-Runtime-Test no cierre el juego antes de tiempo.
  */
 @Mod.EventBusSubscriber(modid = Miscelanea.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
@@ -100,52 +94,6 @@ public final class PruebaVieja {
         PASOS.add(new Paso(nombre, espera, accion, false, null));
     }
 
-    private static MovilScreen movil() {
-        return Minecraft.getInstance().screen instanceof MovilScreen s ? s : null;
-    }
-
-    private static void abrirVista(Vista v) {
-        MovilScreen s = movil();
-        if (s == null) throw new IllegalStateException("el móvil no está abierto");
-        s.abrir(v, false);
-    }
-
-    private static void tecla(int k) {
-        MovilScreen s = movil();
-        if (s == null || !s.arriba().tecla(k, 0, 0)) throw new IllegalStateException("la vista no ha cogido la tecla " + k);
-    }
-
-    private static Vista arriba() {
-        MovilScreen s = movil();
-        if (s == null) throw new IllegalStateException("el móvil no está abierto");
-        return s.arriba();
-    }
-
-    private static void llamadaFalsa(int estado, boolean grupo, int personas, int dos) {
-        MovilCliente.PARTES.clear();
-        String[] nombres = {"Dtuoncat", "Elena", "Wemmbu_Fan"};
-        for (int i = 0; i < personas; i++)
-            MovilCliente.PARTES.add(new MovilCliente.Parte(UUID.nameUUIDFromBytes(nombres[i].getBytes()), nombres[i],
-                    i == 2 ? com.miscelanea.movil.viejo.Llamadas.P_SONANDO : i == 1 && grupo ? com.miscelanea.movil.viejo.Llamadas.P_ESPERA : com.miscelanea.movil.viejo.Llamadas.P_DENTRO));
-        MovilCliente.llGrupo = grupo;
-        MovilCliente.llNombre = grupo ? "Los del server" : nombres[0];
-        MovilCliente.llOtro = MovilCliente.PARTES.isEmpty() ? null : MovilCliente.PARTES.get(0).id();
-        MovilCliente.llEstado = estado;
-        MovilCliente.llInicio = net.minecraft.Util.getMillis() - 83_000;
-        MovilCliente.llVideoPermitido = true;
-        MovilCliente.dosEstado = dos;
-        MovilCliente.dosId = com.miscelanea.movil.viejo.Llamadas.OCULTO;
-        MovilCliente.dosNombre = "Desconocido";
-    }
-
-    private static void sinLlamada() {
-        MovilCliente.llEstado = MovilRed.LL_FIN;
-        MovilCliente.PARTES.clear();
-        MovilCliente.dosEstado = -1;
-        MovilCliente.manosLibres = false;
-        MovilCliente.miVideo = false;
-    }
-
     private static void preparar() {
         Minecraft mc = Minecraft.getInstance();
         sin("preparar", 40, () -> {
@@ -169,23 +117,8 @@ public final class PruebaVieja {
         });
         // el inicio es ya el del móvil nuevo (sus capturas están en la prueba de las ramas nova: client/prueba/Pasos)
         paso("01_inicio", 30, () -> com.miscelanea.client.movil.MovilCliente.abrir(0));
-        // la cámara, la galería, el flash y los filtros son ya los del móvil nuevo (sus capturas, en client/prueba/Pasos)
-        paso("12_llamada_grupo", 20, () -> {
-            llamadaFalsa(MovilRed.LL_ACTIVA, true, 3, MovilRed.LL_ENTRANTE);
-            MovilCliente.abrir(0, new VistasTelefono.Llamada());
-        });
-        paso("13_llamada", 20, () -> llamadaFalsa(MovilRed.LL_ACTIVA, false, 1, MovilRed.LL_ESPERA));
-        paso("14_entrante", 20, () -> llamadaFalsa(MovilRed.LL_ENTRANTE, false, 1, -1));
-        paso("15_manos_libres", 20, () -> {
-            llamadaFalsa(MovilRed.LL_ACTIVA, false, 1, -1);
-            MovilCliente.manosLibres = true;
-            mc.setScreen(null);
-            mc.getToasts().clear();
-        });
-        paso("16_teclado", 20, () -> {
-            sinLlamada();
-            MovilCliente.abrir(0, new VistasTelefono.Telefono());
-        });
+        // la cámara, la galería, el flash, los filtros y las llamadas son ya los del móvil nuevo (sus capturas, en
+        // client/prueba/Pasos)
         // ---- gramola: el videoclip y la cámara de cine
         sin("gramola_poner", 20, () -> {
             mc.setScreen(null);
@@ -4211,7 +4144,7 @@ public final class PruebaVieja {
             RESUMEN.add(String.format("  eco activo: niebla hasta %.2f bloques · %s · %s · hablo (solo ruido del micro): %s", nieblaFin, est, img,
                     com.miscelanea.client.pociones.EcoCliente.yoHablando() ? "sí" : "no"));
             if (com.miscelanea.client.pociones.EcoCliente.entesVistos() < 2) throw new IllegalStateException("no se ven el zombi y el que habla");
-            if (!MovilCaptura.shaders() && ecoOscuros < 0.5) throw new IllegalStateException("con el efecto no está todo a oscuras");
+            if (!com.miscelanea.client.base.ImagenesGl.shaders() && ecoOscuros < 0.5) throw new IllegalStateException("con el efecto no está todo a oscuras");
             if (com.miscelanea.client.pociones.EcoCliente.yoHablando()) throw new IllegalStateException("el ruido de fondo del micro cuenta como hablar");
         });
         paso("91_eco_tercera", 8, () -> {
@@ -4230,7 +4163,7 @@ public final class PruebaVieja {
             // el sol son miles de píxeles; unas decenas son del HUD (la mira y los números de la barra)
             if (ecoClaros > 200) {
                 // con shaders el cielo lo pinta el pack: solo aviso
-                if (MovilCaptura.shaders()) RESUMEN.add("  AVISO eco: con shaders se ve el sol a ciegas");
+                if (com.miscelanea.client.base.ImagenesGl.shaders()) RESUMEN.add("  AVISO eco: con shaders se ve el sol a ciegas");
                 else throw new IllegalStateException("se ve el sol a ciegas");
             }
         });
@@ -6632,7 +6565,6 @@ public final class PruebaVieja {
 
     private static void terminar() {
         terminada = true;
-        sinLlamada();
         RESUMEN.add(fallos == 0 ? "TODO BIEN" : fallos + " PASOS FALLARON");
         try {
             Files.write(new File(Minecraft.getInstance().gameDirectory, "prueba_miscelanea.txt").toPath(), RESUMEN);

@@ -13,8 +13,6 @@ import com.miscelanea.movil.MovilRegistro;
 import com.miscelanea.movil.chats.Agenda;
 import com.miscelanea.movil.chats.Chat;
 import com.miscelanea.movil.chats.Chats;
-import com.miscelanea.movil.viejo.MovilDatos;
-import com.miscelanea.movil.viejo.MovilServidor;
 import com.miscelanea.movil.voz.NotasVoz;
 import com.mojang.authlib.GameProfile;
 import io.netty.buffer.Unpooled;
@@ -43,8 +41,8 @@ import java.util.function.Predicate;
 
 /**
  * La moderación con lo que es propio de Miscelánea (lo que Nova 3 no tiene): los paquetes del mod de un congelado, lo
- * que le movería el servidor (la pista de baile, el laberinto...), subirse a las atracciones, el teléfono de antes,
- * escuchar las notas de voz desde el panel y el historial de llamadas.
+ * que le movería el servidor (la pista de baile, el laberinto...), subirse a las atracciones y escuchar las
+ * notas de voz desde el panel. Lo del teléfono (llamadas y moderación) está en {@link Junta2Pruebas}.
  */
 @GameTestHolder(Miscelanea.MOD_ID)
 @PrefixGameTestTemplate(false)
@@ -173,24 +171,6 @@ public class ModeracionMiscelaneaPruebas {
         h.succeed();
     }
 
-    /** El teléfono de antes: ni el congelado ni el silenciado empiezan una llamada; el silenciado tampoco la coge. */
-    @GameTest(template = Pruebas.VACIA)
-    public static void telefonoViejo(GameTestHelper h) {
-        ServerPlayer op = jugador(h, "op_tel", false), quien = jugador(h, "llama_tel", true);
-        conOps(h, Set.of(op), List.of(op, quien), () -> {
-            int llamar = com.miscelanea.movil.viejo.MovilRed.C_LLAMAR, coger = com.miscelanea.movil.viejo.MovilRed.C_CONTESTAR;
-            comprobar(MovilServidor.seAtiende(quien, llamar, buf(b -> {})), "sin castigo no puede llamar: la prueba no sirve");
-            Moderar.congelar(op, quien.getUUID(), true);
-            comprobar(!MovilServidor.seAtiende(quien, llamar, buf(b -> {})), "un congelado empieza una llamada");
-            comprobar(MovilServidor.seAtiende(quien, coger, buf(b -> {})), "un congelado no puede coger una llamada");
-            Moderar.congelar(op, quien.getUUID(), false);
-            Moderar.silenciar(op, quien.getUUID(), 0);
-            comprobar(!MovilServidor.seAtiende(quien, llamar, buf(b -> {})), "un silenciado empieza una llamada");
-            comprobar(!MovilServidor.seAtiende(quien, coger, buf(b -> {})), "un silenciado coge una llamada");
-        });
-        h.succeed();
-    }
-
     /** Un op escucha una nota de voz de un chat de alguien: solo si está en un chat suyo, y queda apuntado. */
     @GameTest(template = Pruebas.VACIA)
     public static void oirNotaDeVozQuedaApuntado(GameTestHelper h) {
@@ -227,32 +207,6 @@ public class ModeracionMiscelaneaPruebas {
                 b.writeVarInt(c.id);
                 b.writeUtf("0123456789abcdef");
             }), "un jugador oye notas por el panel");
-        });
-        h.succeed();
-    }
-
-    /** El historial de llamadas de alguien sale del teléfono de antes (hasta que lleguen las llamadas nuevas). */
-    @GameTest(template = Pruebas.VACIA)
-    public static void historialDeLlamadasViejo(GameTestHelper h) {
-        ServerPlayer op = jugador(h, "op_llamadas", false), carla = jugador(h, "carla_tel", true), dani = jugador(h, "dani_tel", true);
-        MinecraftServer s = h.getLevel().getServer();
-        MovilDatos d = MovilServidor.datos(s);
-        d.perfil(carla.getUUID(), "carla_tel");
-        d.perfil(dani.getUUID(), "dani_tel");
-        d.registrar(carla.getUUID(), new MovilDatos.Registro(dani.getUUID(), 1000L, MovilDatos.R_PERDIDA, 0, false));
-        d.registrar(carla.getUUID(), new MovilDatos.Registro(dani.getUUID(), 2000L, MovilDatos.R_SALIENTE, 65, true));
-        ListTag l = Moviles.historialViejo(s, carla.getUUID());
-        comprobar(l.size() >= 2, "el historial viejo no se lee");
-        CompoundTag ultima = l.getCompound(0), antes = l.getCompound(1);
-        comprobar(ultima.getByte("t") == Moviles.LLAMADA_HECHA && ultima.getBoolean("v") && ultima.getLong("d") == 65_000L,
-                "la última llamada no cuadra: " + ultima);
-        comprobar(antes.getByte("t") == Moviles.LLAMADA_PERDIDA && antes.getString("n").equals("dani_tel"), "la perdida no cuadra: " + antes);
-        conOps(h, Set.of(op), List.of(op, carla, dani), () -> {
-            comprobar(pedirPanel(op, Moderacion.MOVILES, "pedir_llamadas", b -> {
-                b.writeUUID(carla.getUUID());
-                b.writeVarInt(0);
-            }), "no deja ver las llamadas");
-            comprobar(apuntadas(h, op, "ver_llamadas").size() == 1, "ver las llamadas no queda apuntado");
         });
         h.succeed();
     }

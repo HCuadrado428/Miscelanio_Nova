@@ -208,7 +208,7 @@ public final class Moderar {
         d.cambiado();
         ServerPlayer otro = Agenda.conectado(id);
         // si estaba en una llamada (o le estaba sonando), se le corta ya, sin esperar al repaso de cada segundo
-        if (otro != null && poner) com.miscelanea.movil.viejo.Llamadas.colgar(otro);
+        if (otro != null && poner) com.miscelanea.movil.llamadas.Llamadas.revisar(otro);
         if (otro != null) otro.sendSystemMessage(poner
                 ? Component.translatable("moderar.miscelanea.silencio.puesto"
 , Moderacion.tiempo(Moderacion.DURACIONES[duracion])).withStyle(ChatFormatting.RED)

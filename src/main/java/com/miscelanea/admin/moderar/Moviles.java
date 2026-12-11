@@ -13,6 +13,7 @@ import com.miscelanea.movil.chats.DatosChats;
 import com.miscelanea.movil.fotos.DatosFotos;
 import com.miscelanea.movil.fotos.Fotos;
 import com.miscelanea.movil.fotos.Videos;
+import com.miscelanea.movil.llamadas.Llamadas;
 import com.miscelanea.movil.minegram.DatosMinegram;
 import com.miscelanea.movil.minegram.Minegram;
 import com.miscelanea.movil.Movil;
@@ -440,7 +441,7 @@ public final class Moviles {
         ServerPlayer otro = Agenda.conectado(id);
         if (otro != null && Linterna.encendida(id)) Linterna.cambiar(otro, false);
         // la llamada en la que estuviera (o la que le sonaba), cortada ya
-        if (otro != null) com.miscelanea.movil.viejo.Llamadas.colgar(otro);
+        if (otro != null) Llamadas.revisar(otro);
         Ubicacion.pararTodas(s, id);
         Subidas.olvidar(id);
         Bajadas.olvidar(id);
@@ -451,39 +452,8 @@ public final class Moviles {
 
     // ------------------------------------------------------------------ llamadas
 
-    /** Los tipos de llamada del historial: perdida, hecha por él o recibida. */
-    public static final int LLAMADA_PERDIDA = 0, LLAMADA_HECHA = 1, LLAMADA_RECIBIDA = 2;
-    /** Lo más que se mira del historial de llamadas de alguien. */
-    public static final int HISTORIAL_LLAMADAS_MAX = 50;
-
-    /**
-     * El historial de llamadas de un jugador, lo más nuevo primero: cada una con {@code n} (con quién), {@code g} (el chat
-     * de grupo, o -1), {@code t} (uno de los tipos de arriba), {@code v} (videollamada), {@code c} (cuándo, ms) y
-     * {@code d} (lo que duró, ms). Por ahora lo saca del teléfono de antes ({@link #historialViejo});
-     * {@code nova-movil-3} lo cambia por el de las llamadas nuevas con una línea.
-     */
-    public static java.util.function.BiFunction<MinecraftServer, UUID, net.minecraft.nbt.ListTag> historialLlamadas = Moviles::historialViejo;
-
-    /** El registro de llamadas del teléfono de antes ({@code movil.viejo}), con la forma de {@link #historialLlamadas}. */
-    public static net.minecraft.nbt.ListTag historialViejo(MinecraftServer s, UUID id) {
-        net.minecraft.nbt.ListTag l = new net.minecraft.nbt.ListTag();
-        com.miscelanea.movil.viejo.MovilDatos.Perfil p = com.miscelanea.movil.viejo.MovilServidor.datos(s).perfiles.get(id);
-        if (p == null) return l;
-        for (com.miscelanea.movil.viejo.MovilDatos.Registro r : p.llamadas) {
-            if (l.size() >= HISTORIAL_LLAMADAS_MAX) break;
-            net.minecraft.nbt.CompoundTag e = new net.minecraft.nbt.CompoundTag();
-            e.putInt("g", -1);
-            e.putString("n", r.otro() == null || r.otro().equals(com.miscelanea.movil.viejo.Llamadas.OCULTO) ? "?"
-                    : com.miscelanea.movil.viejo.MovilServidor.nombreDe(s, r.otro()));
-            e.putByte("t", (byte) (r.tipo() == com.miscelanea.movil.viejo.MovilDatos.R_PERDIDA ? LLAMADA_PERDIDA
-                    : r.tipo() == com.miscelanea.movil.viejo.MovilDatos.R_ENTRANTE ? LLAMADA_RECIBIDA : LLAMADA_HECHA));
-            e.putBoolean("v", r.video());
-            e.putLong("c", r.t());
-            e.putLong("d", Math.max(0, r.dur()) * 1000L);
-            l.add(e);
-        }
-        return l;
-    }
+    /** Los tipos de llamada del historial (los del teléfono): perdida, hecha por él o recibida. */
+    public static final int LLAMADA_PERDIDA = Llamadas.PERDIDA, LLAMADA_HECHA = Llamadas.HECHA, LLAMADA_RECIBIDA = Llamadas.RECIBIDA;
 
     /**
      * Una página del historial de llamadas de alguien (el que ve él en su app Teléfono, lo más nuevo primero): con quién
@@ -491,10 +461,10 @@ public final class Moviles {
      * o se vio, que no se guarda. Cada página queda apuntada como lectura ({@code ver_llamadas}).
      */
     static void enviarLlamadas(ServerPlayer j, UUID id, int desde) {
-        Rangos.exigir(desde >= 0 && desde <= HISTORIAL_LLAMADAS_MAX, "página fuera de rango");
+        Rangos.exigir(desde >= 0 && desde <= Llamadas.HISTORIAL_MAX, "página fuera de rango");
         MinecraftServer s = j.server;
         Moderacion.apuntar(s, j, "ver_llamadas", id, desde == 0 ? "" : "desde la " + desde);
-        net.minecraft.nbt.ListTag h = historialLlamadas.apply(s, id);
+        net.minecraft.nbt.ListTag h = Llamadas.historial(s, id);
         int total = h.size(), hasta = Math.min(total, desde + LLAMADAS_POR_PAGINA);
         PanelRed.enviar(j, S, "llamadas", b -> {
             b.writeUUID(id);

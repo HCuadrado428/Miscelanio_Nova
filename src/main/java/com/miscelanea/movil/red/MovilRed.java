@@ -34,7 +34,7 @@ public final class MovilRed {
     public static final int MAX_NOMBRE = Canal.MAX_NOMBRE;
 
     /** Grupos del canal que no son apps pero son del móvil (y piden llevarlo encima). */
-    private static final Set<String> GRUPOS_PROPIOS = Set.of("caras");
+    private static final Set<String> GRUPOS_PROPIOS = Set.of("caras", "pose");
 
     /** Quién lleva un móvil encima. Lo rellena el registro del móvil; por defecto, nadie. */
     public static Predicate<ServerPlayer> llevaMovil = j -> false;

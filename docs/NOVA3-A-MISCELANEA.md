@@ -368,3 +368,73 @@ foto o vídeo, avisos con tope global, foto conservada hasta cerrar, «atender»
   (`historialViejo`). **Gancho para `nova-movil-3`:** cambiarlo con una línea por el historial de las llamadas nuevas
   (mismo formato: `n`, `g`, `t`, `v`, `c`, `d`) y llamar a `Moderacion.apuntarLlamada` al acabar cada llamada (la cola
   de llamadas del registro ya existe).
+
+## Lo que deja `nova-movil-3` (para `nova-panel-2`)
+Hecho: la app Teléfono de Nova 3 (`movil.llamadas.*`: `Llamadas`, `Llamada`, `EstadoLlamada`, `Cara`, `Voz`, `Jpeg`,
+`TopeBytes`; `client.movil.llamadas.*`) con todos los arreglos de su revisión (expulsar del grupo corta, vanish, spam,
+HUD fuera del primer fotograma, canal atascado, fps y tamaño según el presupuesto). La voz va por el plugin de SVC que ya
+había (`movil.voz.MovilVozPlugin`, que ahora consulta `llamadas.Voz`; `MovilVoz` se queda solo con el códec para notas de
+voz, vídeos y la mesa de DJ).
+
+- **Ganchos para la moderación** (`Llamadas`): `puedeUsar` (puede estar en una llamada; el repaso de cada segundo saca a
+  quien deja de poder), `puedeLlamar` (puede EMPEZAR una; si no, `FIN_NO_PUEDES`), `permisoLlamar` (regla por pareja) y
+  `apunte` (quién llamó a quién y cuánto duró). Además `puedeEstar` ya mira `MovilRed.CANAL.bloqueado` y `MovilRed.retenido`.
+- **Se conserva de Miscelánea:** el tono por contacto y el modo silencio de Ajustes (`Llamadas.tonoPara`; suena con
+  `playNotifySound`, solo para quien recibe), la cobertura (`movil.llamadas.sin_limite`/`distancia`/`entre_dimensiones`,
+  de fábrica sin límite, `FIN_SIN_COBERTURA`), el interruptor de las videollamadas (`movil.llamadas.video`, el cliente lo
+  sabe por `llamadas/config`), los logros `llamada`, `videollamada` y `sin_cobertura`, los botones de llamar y
+  videollamada de la ficha de un contacto, el móvil que se abre en la llamada en marcha y las caras de CPM (avatar de la
+  llamada y, en la videollamada delantera de alguien que no está cargado, la cara de su modelo en vez del maniquí).
+- **La pose de mirar el móvil** pasa al canal nuevo: `movil.PoseMovil` (grupo `pose`, a quien ve al jugador) +
+  `client.movil.PoseMovilCliente`, `AnimMovil` y `MovilManoLayer` (fuera de `viejo`).
+- **Borrado:** `movil.viejo` y `client.movil.viejo` enteros (canal `miscelanea:movil`, `MovilServidor`, `AppsViejas`,
+  `PuenteViejo`, `MovilDatos`, las llamadas viejas), `MovilConfig` (sus opciones pasan solas, ver `ConfigViejaMovil`) y
+  `MovilViejoPruebas` (lo que no era del canal viejo sigue en `MovilAntesPruebas`). De `MovilCaptura` solo quedaba en uso
+  `shaders`, `descargar` y `decodificar`: están en `client.base.ImagenesGl`. Las claves de idioma del móvil viejo se dejan.
+- **Datos:** el registro de llamadas viejo (`perfiles[].llamadas`) se trae una vez al historial nuevo
+  (`ImportarHistorial`, marca `general.llamadas.importado` en `miscelanea_movil_nova.dat`); el archivo viejo no se toca.
+- **No se trae (pregunta al dueño):** el número oculto (#31#) y su logro `numero_oculto` (queda sin forma de conseguirse),
+  la llamada en espera (en Nova da «ocupado») y el botón de manos libres (guardar el móvil ya deja la llamada en marcha).
+  Los números y el teclado se fueron con P1.
+
+## Junta 2 (`nova-junta-2`): `nova-panel-2` + `nova-movil-2` (lo último) + `nova-movil-3`
+Sale de `nova-panel-2` (que ya lleva la junta 1 y un `nova-movil-2` de antes de su revisión) y fusiona (merge, sin
+rebase) primero `nova-movil-2` y luego `nova-movil-3`. Ojo: `nova-movil-3` no sale de lo último de `nova-movil-2`, sino
+del mismo commit que `nova-panel-2` (`d2153bc`), así que los arreglos de la revisión del móvil 2 solo están aquí juntos
+con las llamadas.
+
+**Choques y cómo se han juntado:**
+- **`nova-movil-2`:** solo de añadir. CHANGELOG (la línea «Para los admins» del móvil 2, la nueva; debajo, el panel 2),
+  README (la fila de Ayuda del panel 2 + la de Ajustes nueva) e idiomas (lo de los dos; ninguna clave con dos valores).
+- **`movil.viejo` y `client.movil.viejo`:** borrados, como en `nova-movil-3`. `nova-panel-2` solo había tocado
+  `viejo.MovilServidor` (`puedeLlamar`/`puedeContestar` en `seAtiende`): no se resucita; eso pasa a los ganchos de
+  `llamadas.Llamadas` (abajo). `Moviles.historialViejo`/`historialLlamadas` y `Moviles.HISTORIAL_LLAMADAS_MAX` se quitan
+  (ahora `Llamadas.historial` y `Llamadas.HISTORIAL_MAX`); `Moviles.LLAMADA_*` son los tipos de `Llamadas`.
+- **`Movil.cargarApps`:** `..., AppCamaras.APP, Llamadas.APP, Reportes.APP`; fuera `AppsViejas.cargar()`.
+- **`miscelanea.mixins.json`:** los del panel, pociones y moderación + `ConexionJuegoAccessor` y `CanalAccessor`.
+- **`EcoCliente`:** el de `nova-pociones` (el móvil 3 solo cambiaba `MovilCaptura.shaders` por `ImagenesGl.shaders`, y el
+  rehecho ya no lo usa). **`PruebaVieja`:** la comprobación del eco de pociones (`entesVistos`) con `ImagenesGl.shaders`.
+- **`MovilAntesPruebas.configuracionViejaSeTrae`:** espera las dos cosas (`Videos.POR_JUGADOR` = 0 del móvil 2 y las
+  tres claves de las llamadas).
+- **`Pasos.definir`:** móvil, panel, pociones, junta 1, fotos, **llamadas**, moderación, reportes y junta 2. Capturas:
+  llamadas 180–191, moderación 500–530, reportes 540–562, junta 2 570–571 (ningún número repetido).
+- **CHANGELOG, README y este diseño:** una sección por cosa (móvil 3 antes que panel 2); el historial de llamadas del
+  panel ya no habla del teléfono de antes.
+- **Pruebas:** `ModeracionMiscelaneaPruebas.telefonoViejo` e `historialDeLlamadasViejo` se quitan (probaban el canal
+  viejo); lo mismo, sobre las llamadas nuevas, está en `Junta2Pruebas`. `RevisionPanelPruebas.movilVeDesconectadoAlDelVanish`
+  prueba ahora `llamadas.Llamadas.alcanzable` con la regla de Nova 3 (otro admin sí puede llamar a quien está en vanish).
+
+**Enchufado** (en `Moderacion.registrar`, como en Nova 3), con sus GameTests en `Junta2Pruebas`:
+- `Llamadas.puedeUsar.and(ni silenciado ni sin móvil)`: ni llaman ni cogen, a quien les llama le sale «No disponible»
+  y se les corta la que tuvieran (`Moderar.silenciar` y `Moviles.apagarSuMovil` llaman a `Llamadas.revisar`, sin esperar
+  al repaso de cada segundo).
+- `Llamadas.puedeLlamar.and(ni congelado ni silenciado, con aviso)`: el congelado sigue en la suya y coge, pero no
+  empieza ninguna (`FIN_NO_PUEDES` + `moderar.miscelanea.congelado.llamar`).
+- `Llamadas.apunte = Moderacion::apuntarLlamada`: cada llamada a la cola de llamadas del registro (`moderacion.llamadas_maximo`).
+- Móvil → Llamadas del panel lee `Llamadas.historial` (el registro de antes ya lo trae `ImportarHistorial` una vez).
+- El vanish no necesita nada nuevo: `Llamadas.permitido` usa `Chats.permisoAbrir` y la agenda, que ya enchufó la junta 1.
+- Prueba en el juego: `PasosJunta2` (570 `moviles_llamadas`, 571 `moviles_lecturas_llamadas`).
+
+**Para volver a fusionar** `nova-movil-3` o `nova-panel-2` cuando cambien: los choques volverán a salir en los mismos
+sitios. Lo que `nova-panel-2` toque del teléfono viejo (`viejo.*`, `historialViejo`, `telefonoViejo`) aquí no existe:
+se pasa a `Llamadas` como arriba.

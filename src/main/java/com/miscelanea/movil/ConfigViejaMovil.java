@@ -28,7 +28,8 @@ import java.util.function.Consumer;
 
 /**
  * La configuración del móvil de antes ({@code [movil]}, {@code [movil.banco]}, {@code [movil.linterna]},
- * {@code [movil.minegram]}, {@code [movil.notas_voz]}, {@code [movil.ubicacion]} y {@code [movil.camara]} de 1.3.2) pasa una sola vez a las claves nuevas. Forge quita del archivo las claves que ya no
+ * {@code [movil.minegram]}, {@code [movil.notas_voz]}, {@code [movil.ubicacion]} y {@code [movil.camara]} de 1.3.2, y las
+ * de las llamadas de {@code [movil]}) pasa una sola vez a las claves nuevas. Forge quita del archivo las claves que ya no
  * existen en cuanto lo lee, así que se hace en dos tiempos:
  * <ol>
  *   <li><b>Antes de que Forge lo lea</b> ({@link #antesDeCargar}, desde un mixin al empezar el hilo del servidor): si el
@@ -98,7 +99,16 @@ public final class ConfigViejaMovil {
             new Paso("movil.minegram.max_comentario", 120, null, "cada comentario mide siempre como mucho lo mismo"),
             new Paso("movil.minegram.max_comentarios_post", 100, com.miscelanea.movil.minegram.Minegram.COMENTARIOS_POR_PUBLICACION, null, 10, 5000),
             new Paso("movil.ubicacion.activada", true, com.miscelanea.movil.mapa.Mapa.COMPARTIR, null),
-            new Paso("movil.ubicacion.max_minutos", 60, null, "la ubicación se comparte 15, 30 o 60 minutos"));
+            new Paso("movil.ubicacion.max_minutos", 60, null, "la ubicación se comparte 15, 30 o 60 minutos"),
+            // las de las llamadas (nova-movil-3)
+            new Paso("movil.timbre_segundos", 30, com.miscelanea.movil.llamadas.Llamadas.SEGUNDOS_TONO, null, 5, 120),
+            new Paso("movil.videollamadas", true, com.miscelanea.movil.llamadas.Llamadas.VIDEO, null),
+            new Paso("movil.llamadas_sin_limite", true, com.miscelanea.movil.llamadas.Llamadas.SIN_LIMITE, null),
+            new Paso("movil.distancia_llamadas", 512, com.miscelanea.movil.llamadas.Llamadas.DISTANCIA, null, 16, 1000000),
+            new Paso("movil.llamadas_entre_dimensiones", false, com.miscelanea.movil.llamadas.Llamadas.ENTRE_DIMENSIONES, null),
+            new Paso("movil.video_fps_v3", 10, null, "el vídeo de la cámara de atrás ajusta solo sus imágenes por segundo a movil.llamadas.kbps_video y kbps_total"),
+            new Paso("movil.video_ancho_v3", 180, null, "el vídeo de la cámara de atrás ajusta solo su tamaño a movil.llamadas.kbps_video y kbps_total"),
+            new Paso("movil.video_max_bytes_v3", 20000, null, "cada imagen de la cámara de atrás ocupa como mucho 24 KB; el tope está en movil.llamadas.kbps_video y kbps_total"));
 
     /** Por dónde se cuenta lo que se ha traído. Solo se cambia en las pruebas. */
     public static Consumer<String> registro = linea -> Miscelanea.LOGGER.warn(linea);

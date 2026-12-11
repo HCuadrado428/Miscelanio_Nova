@@ -2,7 +2,7 @@ package com.miscelanea.client.rave;
 
 import com.miscelanea.Miscelanea;
 import com.miscelanea.client.movil.fotos.FotosCliente;
-import com.miscelanea.client.movil.viejo.MovilCaptura;
+import com.miscelanea.client.base.ImagenesGl;
 import com.miscelanea.client.movil.voz.AudioCliente;
 import com.miscelanea.movil.fotos.Imagenes;
 import com.miscelanea.movil.fotos.VideoArchivo;
@@ -147,7 +147,7 @@ public final class VideosPantalla {
                 AudioCliente.sonarEn(p.immutable(), c.pcm, (int) (ms % dur), p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5);
         }
         if (i != im.mostrada || im.tex == null) {
-            NativeImage img = MovilCaptura.decodificar(c.ix.fotograma(c.datos, i));
+            NativeImage img = ImagenesGl.decodificar(c.ix.fotograma(c.datos, i));
             if (img != null) {
                 if (im.tex != null && im.tex.getPixels() != null && im.tex.getPixels().getWidth() == img.getWidth() && im.tex.getPixels().getHeight() == img.getHeight()) {
                     im.tex.getPixels().copyFrom(img);

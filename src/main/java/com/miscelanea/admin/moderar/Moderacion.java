@@ -12,6 +12,7 @@ import com.miscelanea.movil.chats.Agenda;
 import com.miscelanea.movil.chats.Chats;
 import com.miscelanea.movil.chats.DatosChats;
 import com.miscelanea.movil.fotos.Fotos;
+import com.miscelanea.movil.llamadas.Llamadas;
 import com.miscelanea.movil.minegram.Minegram;
 import com.miscelanea.movil.red.MovilRed;
 import com.miscelanea.base.FiltroRed;
@@ -141,12 +142,11 @@ public final class Moderacion {
         Chats.puedeEscribir = Chats.puedeEscribir.and(j -> !silenciadoConAviso(j));
         Minegram.puedeComentar = Minegram.puedeComentar.and(j -> !silenciadoConAviso(j));
         Fotos.verComoAdmin = Fotos.verComoAdmin.or(Moviles::verFotoComoAdmin);
-        // el teléfono (aún el viejo): el silenciado y el que tiene el móvil retenido no llaman; el congelado tampoco
-        // empieza ninguna (sigue en la suya y coge las que le lleguen)
-        com.miscelanea.movil.viejo.MovilServidor.puedeLlamar = com.miscelanea.movil.viejo.MovilServidor.puedeLlamar
-                .and(j -> !congeladoConAviso(j) && !silenciadoConAviso(j));
-        com.miscelanea.movil.viejo.MovilServidor.puedeContestar = com.miscelanea.movil.viejo.MovilServidor.puedeContestar
-                .and(j -> !silenciadoConAviso(j));
+        // el teléfono: el silenciado y el que tiene el móvil retenido ni llaman, ni cogen, ni siguen en una (se les corta);
+        // el congelado sigue en la suya y coge las que le lleguen, pero no empieza ninguna
+        Llamadas.puedeUsar = Llamadas.puedeUsar.and(j -> !silenciado(j) && !sinMovil(j));
+        Llamadas.puedeLlamar = Llamadas.puedeLlamar.and(j -> !congeladoConAviso(j) && !silenciadoConAviso(j));
+        Llamadas.apunte = Moderacion::apuntarLlamada;
     }
 
     /** Lo que la moderación tiene que oír del juego (bus de Forge). */
@@ -471,7 +471,7 @@ public final class Moderacion {
     }
 
     /**
-     * Apunta una llamada que ha acabado ({@code nova-movil-3}): en el registro del servidor ({@code [Moderación] ...})
+     * Apunta una llamada que ha acabado (lo llama {@link Llamadas#apunte}): en el registro del servidor ({@code [Moderación] ...})
      * y en el archivo, en su propia cola ({@link #LLAMADA}). Quién llamó a quién, si era videollamada y cuánto duró;
      * nunca lo que se dijo o se vio.
      *

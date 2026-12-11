@@ -13,9 +13,6 @@ import com.miscelanea.movil.chats.Chat;
 import com.miscelanea.movil.chats.Chats;
 import com.miscelanea.movil.chats.DatosChats;
 import com.miscelanea.movil.linterna.Linterna;
-import com.miscelanea.movil.viejo.Llamadas;
-import com.miscelanea.movil.viejo.MovilRed;
-import com.miscelanea.movil.viejo.MovilServidor;
 import io.netty.buffer.Unpooled;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -42,13 +39,13 @@ import java.util.function.Predicate;
 import static com.miscelanea.pruebas.Pruebas.comprobar;
 
 /**
- * Lo que queda del móvil de antes (su canal, la lista de perfiles, las llamadas) con las reglas del nuevo: interruptores
- * de cada app, móvil bloqueado o retenido, vanish. Y lo que se trae de antes: la configuración vieja del móvil. También
- * las caras de CPM y la marca de pruebas de la configuración.
+ * Lo que se trae del móvil de antes (la configuración vieja, con la de las llamadas) y lo que se conserva de él: un solo
+ * interruptor de Minegram, las caras de CPM y la marca de pruebas de la configuración. (Las pruebas del canal viejo se
+ * fueron con él: las llamadas, lo último que lo usaba, son ya las nuevas, ver {@link LlamadasPruebas}.)
  */
 @GameTestHolder(Miscelanea.MOD_ID)
 @PrefixGameTestTemplate(false)
-public class MovilViejoPruebas {
+public class MovilAntesPruebas {
 
     /** Un jugador de mentira, con móvil (en la última casilla) o sin él, que el servidor ya ha visto. */
     private static ServerPlayer jugador(GameTestHelper h, String nombre, boolean conMovil) {
@@ -56,7 +53,6 @@ public class MovilViejoPruebas {
         j.getInventory().clearContent();
         if (conMovil) j.getInventory().setItem(35, new ItemStack(MovilRegistro.MOVIL.get()));
         Agenda.revisar(j);
-        MovilServidor.datos(j.server).perfil(j.getUUID(), j.getGameProfile().getName());
         return j;
     }
 
@@ -64,82 +60,6 @@ public class MovilViejoPruebas {
         FriendlyByteBuf b = new FriendlyByteBuf(Unpooled.buffer());
         escribir.accept(b);
         return b;
-    }
-
-    /** Lo que el canal viejo le manda a ese jugador mientras se hace algo: los tipos de paquete y sus datos. */
-    private static List<MovilRed.Paquete> capturar(ServerPlayer para, Runnable que) {
-        List<MovilRed.Paquete> l = new ArrayList<>();
-        BiConsumer<ServerPlayer, MovilRed.Paquete> antes = MovilRed.salida;
-        MovilRed.salida = (quien, p) -> {
-            if (quien == para) l.add(p);
-        };
-        try {
-            que.run();
-        } finally {
-            MovilRed.salida = antes;
-        }
-        return l;
-    }
-
-    private static boolean llega(List<MovilRed.Paquete> l, int tipo) {
-        return l.stream().anyMatch(p -> p.tipo == tipo);
-    }
-
-    private static List<MovilRed.Paquete> pedir(ServerPlayer j, int tipo, Consumer<FriendlyByteBuf> datos) {
-        return capturar(j, () -> MovilServidor.recibir(j, tipo, buf(datos)));
-    }
-
-    // ================================================================== el canal viejo
-
-    /**
-     * El canal viejo atiende con las reglas del nuevo: sin móvil, con el móvil bloqueado o retenido, o con su app
-     * apagada, no se atiende nada; colgar y dejar la pose, siempre. Y ya solo atiende las llamadas: la cámara, las fotos,
-     * los vídeos, Minegram, la ubicación, el flash y las notas de voz son del móvil nuevo.
-     */
-    @GameTest(template = Pruebas.VACIA)
-    public static void canalViejoConLasReglasDelNuevo(GameTestHelper h) {
-        ServerPlayer j = jugador(h, "canal_ana", true), sin = jugador(h, "canal_beto", false);
-        comprobar(llega(pedir(j, MovilRed.C_SYNC, b -> {}), MovilRed.S_SYNC), "con móvil no se atiende el canal viejo");
-        comprobar(pedir(sin, MovilRed.C_SYNC, b -> {}).isEmpty(), "sin móvil se atiende el canal viejo");
-
-        // bloqueado o retenido por un admin: nada
-        Predicate<ServerPlayer> bloqueadoAntes = com.miscelanea.movil.red.MovilRed.CANAL.bloqueado, retenidoAntes = com.miscelanea.movil.red.MovilRed.retenido;
-        try {
-            com.miscelanea.movil.red.MovilRed.bloquear(x -> x == j);
-            comprobar(pedir(j, MovilRed.C_SYNC, b -> {}).isEmpty(), "con el móvil bloqueado se atiende el canal viejo");
-            com.miscelanea.movil.red.MovilRed.CANAL.bloqueado = bloqueadoAntes;
-            com.miscelanea.movil.red.MovilRed.retenido = retenidoAntes.or(x -> x == j);
-            comprobar(pedir(j, MovilRed.C_SYNC, b -> {}).isEmpty(), "con el móvil retenido se atiende el canal viejo");
-            // lo que solo para algo se atiende igual
-            comprobar(MovilServidor.seAtiende(j, MovilRed.C_COLGAR, buf(b -> {})), "con el móvil retenido no se puede colgar");
-        } finally {
-            com.miscelanea.movil.red.MovilRed.CANAL.bloqueado = bloqueadoAntes;
-            com.miscelanea.movil.red.MovilRed.retenido = retenidoAntes;
-        }
-
-        // sin móvil: colgar y dejar la pose sí; lo demás no
-        comprobar(MovilServidor.seAtiende(sin, MovilRed.C_COLGAR, buf(b -> {})), "sin móvil no se puede colgar");
-        comprobar(MovilServidor.seAtiende(sin, MovilRed.C_POSE, buf(b -> b.writeByte(MovilRed.POSE_NADA))), "sin móvil no se puede dejar la pose");
-        comprobar(!MovilServidor.seAtiende(sin, MovilRed.C_POSE, buf(b -> b.writeByte(MovilRed.POSE_MIRAR))), "sin móvil se puede poner la pose de mirarlo");
-        for (int tipo : new int[]{MovilRed.C_LLAMAR, MovilRed.C_CONTESTAR})
-            comprobar(!MovilServidor.seAtiende(sin, tipo, buf(b -> b.writeByte(0))), "sin móvil se atiende el paquete " + tipo);
-
-        // las llamadas, con su app
-        for (int tipo : new int[]{MovilRed.C_LLAMAR, MovilRed.C_CONTESTAR, MovilRed.C_VIDEO}) {
-            comprobar(MovilServidor.seAtiende(j, tipo, buf(b -> b.writeByte(0))), "con su app encendida no se atiende el paquete " + tipo);
-            MovilDePrueba.conOpcion(Apps.claveActiva("llamadas"), false,
-                    () -> comprobar(!MovilServidor.seAtiende(j, tipo, buf(b -> b.writeByte(0))), "con las llamadas apagadas se atiende el paquete " + tipo));
-        }
-        // lo que ya es del móvil nuevo no se atiende por aquí, ni con móvil
-        for (int tipo : new int[]{MovilRed.C_FOTO_SUBIR, MovilRed.C_FOTOS, MovilRed.C_FOTO_PEDIR, MovilRed.C_FOTO_BORRAR, MovilRed.C_FLASH,
-                MovilRed.C_CLIP_TROZO, MovilRed.C_CLIP_PEDIR, MovilRed.C_MG_FEED, MovilRed.C_MG_PUBLICAR, MovilRed.C_UBI_COMPARTIR,
-                MovilRed.C_UBI_PARAR, MovilRed.C_VOZ_TROZO, MovilRed.C_VOZ_PEDIR}) {
-            comprobar(!MovilServidor.seAtiende(j, tipo, buf(b -> b.writeByte(MovilRed.FOTO_ADJUNTA))), "el canal viejo atiende aún el paquete " + tipo);
-            comprobar(pedir(j, tipo, b -> b.writeByte(MovilRed.FOTO_ADJUNTA)).isEmpty(), "el canal viejo contesta aún al paquete " + tipo);
-        }
-        comprobar(!MovilServidor.seAtiende(j, 99, buf(b -> {})) && !MovilServidor.seAtiende(j, MovilRed.C_BANCO, buf(b -> {})),
-                "se atiende un paquete que ya no existe");
-        h.succeed();
     }
 
     /** Minegram tiene un solo interruptor, el de las apps: el viejo ({@code [movil.minegram] activada}) ya no existe. */
@@ -150,96 +70,6 @@ public class MovilViejoPruebas {
         h.succeed();
     }
 
-    // ================================================================== el vanish por el móvil viejo
-
-    private static final class Sync {
-        final Map<UUID, Boolean> conectados = new LinkedHashMap<>();
-    }
-
-    /** Lee el {@code S_SYNC} del móvil viejo: la lista de perfiles (con si se le ve conectado). */
-    private static Sync sync(List<MovilRed.Paquete> l) {
-        MovilRed.Paquete p = null;
-        for (MovilRed.Paquete x : l) if (x.tipo == MovilRed.S_SYNC) p = x;
-        comprobar(p != null, "no llega el sync del móvil viejo");
-        FriendlyByteBuf b = new FriendlyByteBuf(Unpooled.wrappedBuffer(p.datos));
-        Sync s = new Sync();
-        b.readUtf();
-        b.readBoolean();
-        b.readByte();
-        b.readByte();
-        b.readInt();
-        b.readBoolean();
-        b.readBoolean();
-        int n = b.readVarInt();
-        for (int i = 0; i < n; i++) {
-            UUID id = b.readUUID();
-            b.readUtf();
-            b.readUtf();
-            s.conectados.put(id, b.readBoolean());
-            b.readByte();
-        }
-        int chats = b.readVarInt();
-        comprobar(chats == 0, "el móvil viejo manda chats");
-        int llamadas = b.readVarInt();
-        for (int i = 0; i < llamadas; i++) {
-            b.readUUID();
-            b.readUtf();
-            b.readLong();
-            b.readByte();
-            b.readVarInt();
-            b.readBoolean();
-        }
-        return s;
-    }
-
-    /**
-     * La lista de perfiles del móvil viejo solo enseña a quien lleva móvil, y a quien está en vanish como desconectado.
-     * Llamar a alguien en vanish, a quien no lleva móvil o lo tiene retenido acaba igual que llamar a un desconectado.
-     */
-    @GameTest(template = Pruebas.VACIA)
-    public static void vanishPorElMovilViejo(GameTestHelper h) {
-        ServerPlayer yo = jugador(h, "van_yo", true), vecino = jugador(h, "van_vecino", true), admin = jugador(h, "van_admin", true),
-                sin = jugador(h, "van_sin", false);
-        Predicate<UUID> comoAntes = Agenda.comoDesconectado;
-        BiPredicate<ServerPlayer, UUID> verAntes = Agenda.verConectado;
-        Predicate<ServerPlayer> retenidoAntes = com.miscelanea.movil.red.MovilRed.retenido, bloqueadoAntes = com.miscelanea.movil.red.MovilRed.CANAL.bloqueado;
-        // el gancho del vanish, puesto a mano (como lo pondrá el panel de admins)
-        Agenda.comoDesconectado = comoAntes.or(u -> u.equals(admin.getUUID()));
-        try {
-            Sync s = sync(pedir(yo, MovilRed.C_SYNC, b -> {}));
-            comprobar(Boolean.TRUE.equals(s.conectados.get(vecino.getUUID())), "el vecino no sale conectado");
-            comprobar(Boolean.FALSE.equals(s.conectados.get(admin.getUUID())), "el admin en vanish no sale como desconectado: " + s.conectados.get(admin.getUUID()));
-            comprobar(!s.conectados.containsKey(sin.getUUID()), "sale quien no lleva móvil");
-            comprobar(!s.conectados.containsKey(yo.getUUID()), "sale uno mismo");
-
-            comprobar(Llamadas.alcanzable(yo, vecino.getUUID()) == vecino, "no se puede llamar al vecino");
-            comprobar(Llamadas.alcanzable(yo, admin.getUUID()) == null, "se puede llamar a un admin en vanish");
-            comprobar(Llamadas.alcanzable(yo, sin.getUUID()) == null, "se puede llamar a quien no lleva móvil");
-            comprobar(Llamadas.alcanzable(yo, UUID.nameUUIDFromBytes("viejo_nadie".getBytes())) == null, "se puede llamar a quien no está");
-            comprobar(Llamadas.alcanzable(yo, yo.getUUID()) == null, "uno se puede llamar a sí mismo");
-
-            // el otro gancho del vanish (quién ve a quién), también
-            Agenda.comoDesconectado = comoAntes;
-            Agenda.verConectado = verAntes.and((para, quien) -> !quien.equals(vecino.getUUID()));
-            comprobar(Boolean.FALSE.equals(sync(pedir(yo, MovilRed.C_SYNC, b -> {})).conectados.get(vecino.getUUID())), "con verConectado el vecino sale conectado");
-            comprobar(Llamadas.alcanzable(yo, vecino.getUUID()) == null, "se puede llamar a quien no se ve conectado");
-            Agenda.verConectado = verAntes;
-
-            // retenido o bloqueado: no le entra la llamada
-            com.miscelanea.movil.red.MovilRed.retenido = retenidoAntes.or(x -> x == vecino);
-            comprobar(Llamadas.alcanzable(yo, vecino.getUUID()) == null, "a quien tiene el móvil retenido le entra la llamada");
-            com.miscelanea.movil.red.MovilRed.retenido = retenidoAntes;
-            com.miscelanea.movil.red.MovilRed.bloquear(x -> x == vecino);
-            comprobar(Llamadas.alcanzable(yo, vecino.getUUID()) == null, "a quien tiene el móvil bloqueado le entra la llamada");
-        } finally {
-            Agenda.comoDesconectado = comoAntes;
-            Agenda.verConectado = verAntes;
-            com.miscelanea.movil.red.MovilRed.retenido = retenidoAntes;
-            com.miscelanea.movil.red.MovilRed.CANAL.bloqueado = bloqueadoAntes;
-        }
-        h.succeed();
-    }
-
     // ================================================================== la configuración de antes
 
     private static final String TOML_VIEJO = """
@@ -247,6 +77,12 @@ public class MovilViejoPruebas {
             max_fotos = 40
             historial_mensajes = 120
             max_chats = 30
+            timbre_segundos = 45
+            videollamadas = false
+            llamadas_sin_limite = true
+            distancia_llamadas = 9
+            video_fps_v3 = 5
+            video_ancho_v3 = 180
 
             [movil.minegram]
             activada = false
@@ -288,7 +124,7 @@ public class MovilViejoPruebas {
                 "no se copia la configuración vieja tal cual");
         comprobar(!ConfigViejaMovil.copiarSiHaceFalta(toml), "se copia dos veces");
         // Forge la corrige al cargarla: las claves viejas desaparecen del archivo
-        Files.writeString(toml, "[movil]\nvideo_fps_v3 = 10\n", StandardCharsets.UTF_8);
+        Files.writeString(toml, "[movil.llamadas]\nmax_grupo = 6\n", StandardCharsets.UTF_8);
 
         Map<String, Object> puesto = new LinkedHashMap<>();
         List<String> lineas = new ArrayList<>();
@@ -310,11 +146,16 @@ public class MovilViejoPruebas {
             esperado.put(com.miscelanea.movil.fotos.Flash.DESLUMBRA, false);
             // sin vídeos cortos, nadie puede guardar vídeos
             esperado.put(com.miscelanea.movil.fotos.Videos.POR_JUGADOR, 0);
+            esperado.put(com.miscelanea.movil.llamadas.Llamadas.SEGUNDOS_TONO, 45);
+            esperado.put(com.miscelanea.movil.llamadas.Llamadas.VIDEO, false);
+            // una distancia que no llega al mínimo se recorta
+            esperado.put(com.miscelanea.movil.llamadas.Llamadas.DISTANCIA, 16);
             comprobar(puesto.equals(esperado), "no se traen los valores que tocan: " + puesto);
             String todo = String.join("\n", lineas);
-            for (String no : new String[]{"movil.max_chats", "movil.banco.max_concepto", "movil.linterna.luz_real", "movil.camara.video_max_bytes"})
+            for (String no : new String[]{"movil.max_chats", "movil.banco.max_concepto", "movil.linterna.luz_real", "movil.camara.video_max_bytes",
+                    "movil.video_fps_v3"})
                 comprobar(todo.contains(no + " = ") && lineas.stream().anyMatch(l -> l.contains(no) && l.contains("NO se trae")), "no se dice que " + no + " no se trae");
-            for (String igual : new String[]{"movil_max_dia", "movil_max_operacion", "linterna.nivel", "max_fotos"})
+            for (String igual : new String[]{"movil_max_dia", "movil_max_operacion", "linterna.nivel", "max_fotos", "llamadas_sin_limite", "video_ancho_v3"})
                 comprobar(!todo.contains(igual), "se habla de " + igual + ", que estaba como venía de fábrica");
             comprobar(Files.isRegularFile(ConfigViejaMovil.marca(toml)), "no queda la marca");
 
@@ -327,7 +168,7 @@ public class MovilViejoPruebas {
 
             // una configuración sin nada del móvil de antes no se copia
             Path otra = Files.createTempDirectory("miscelanea-config-nueva").resolve("miscelanea-server.toml");
-            Files.writeString(otra, "[movil]\nvideo_fps_v3 = 10\n[movil.banco]\nactiva = true\n", StandardCharsets.UTF_8);
+            Files.writeString(otra, "[movil.llamadas]\nmax_grupo = 6\n[movil.banco]\nactiva = true\n", StandardCharsets.UTF_8);
             comprobar(!ConfigViejaMovil.copiarSiHaceFalta(otra) && !Files.exists(ConfigViejaMovil.copia(otra)), "se copia una configuración sin nada viejo");
             comprobar(ConfigViejaMovil.traer(otra, (c, v) -> true).isEmpty(), "sin copia se trae algo");
         } finally {

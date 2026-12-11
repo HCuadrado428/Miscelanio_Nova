@@ -36,7 +36,9 @@
     "ConexionPocionesMixin",
     "ObjetoSueltoMixin",
     "CongelarMixin",
-    "CongelarMovimientoMixin"
+    "CongelarMovimientoMixin",
+    "ConexionJuegoAccessor",
+    "CanalAccessor"
   ],
   "client": [
     "CameraMixin",

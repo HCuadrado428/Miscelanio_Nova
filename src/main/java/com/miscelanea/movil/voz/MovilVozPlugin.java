@@ -16,7 +16,10 @@ import de.maxhenkel.voicechat.api.events.MicrophonePacketEvent;
 import de.maxhenkel.voicechat.api.events.PacketEvent;
 import de.maxhenkel.voicechat.api.events.VoicechatServerStartedEvent;
 import de.maxhenkel.voicechat.api.events.VoicechatServerStoppedEvent;
+import de.maxhenkel.voicechat.api.packets.StaticSoundPacket;
+import com.miscelanea.movil.llamadas.Voz;
 
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -115,11 +118,11 @@ public class MovilVozPlugin implements VoicechatPlugin {
         });
         r.registerEvent(VoicechatServerStartedEvent.class, e -> {
             api = e.getVoicechat();
-            MovilVoz.activar(MovilVozPlugin::conectado);
+            Voz.activar(MovilVozPlugin::conectado);
         });
         r.registerEvent(VoicechatServerStoppedEvent.class, e -> {
             api = null;
-            MovilVoz.desactivar();
+            Voz.desactivar();
         });
         r.registerEvent(MicrophonePacketEvent.class, MovilVozPlugin::micro);
         r.registerEvent(EntitySoundPacketEvent.class, MovilVozPlugin::quitarCopia);
@@ -151,27 +154,36 @@ public class MovilVozPlugin implements VoicechatPlugin {
         return ga != null && gb != null && ga.getId().equals(gb.getId());
     }
 
+    /**
+     * Lo que dice alguien que está en una llamada va también a los demás de la llamada (la regla está en {@link Voz},
+     * Java puro y probada sin el chat de voz), como sonido estático. Lo que otro plugin haya cancelado (le ha silenciado,
+     * por ejemplo) tampoco va por el móvil; a quien tiene el chat de voz apagado no se le manda.
+     */
     private static void micro(MicrophonePacketEvent e) {
         VoicechatServerApi a = api;
         VoicechatConnection yo = e.getSenderConnection();
-        if (a == null || yo == null) return;
+        if (a == null || yo == null || e.isCancelled()) return;
         UUID mio = yo.getPlayer().getUuid();
-        java.util.Set<UUID> otros = MovilVoz.SOCIOS.get(mio);
-        if (otros == null || otros.isEmpty() || MovilVoz.MUTE.contains(mio)) return;
-        for (UUID otro : otros) {
-            VoicechatConnection oc = a.getConnectionOf(otro);
-            if (oc == null || !oc.isInstalled() || mismoGrupo(yo, oc)) continue;
+        Voz.marcarHabla(mio, System.currentTimeMillis());
+        Set<UUID> destinos = Voz.destinos(mio);
+        if (destinos.isEmpty()) return;
+        StaticSoundPacket paquete = null;
+        for (UUID otro : destinos) {
+            VoicechatConnection c = a.getConnectionOf(otro);
+            if (c == null || !c.isInstalled() || c.isDisabled() || mismoGrupo(yo, c)) continue;
             try {
-                a.sendStaticSoundPacketTo(oc, e.getPacket().toStaticSoundPacket());
-            } catch (Throwable ignored) {
+                if (paquete == null) paquete = e.getPacket().toStaticSoundPacket();
+                a.sendStaticSoundPacketTo(c, paquete);
+            } catch (Throwable ignorado) {
+                // un paquete que no se puede reenviar no corta la llamada
             }
         }
     }
 
+    /** A quien ya le llega por el móvil se le quita la copia de cercanía: si están al lado, no lo oye dos veces. */
     private static void quitarCopia(PacketEvent<?> e) {
         VoicechatConnection de = e.getSenderConnection(), para = e.getReceiverConnection();
-        if (de == null || para == null) return;
-        java.util.Set<UUID> otros = MovilVoz.SOCIOS.get(de.getPlayer().getUuid());
-        if (otros != null && otros.contains(para.getPlayer().getUuid()) && !mismoGrupo(de, para)) e.cancel();
+        if (de == null || para == null || mismoGrupo(de, para)) return;
+        if (Voz.quitarCopia(de.getPlayer().getUuid(), para.getPlayer().getUuid())) e.cancel();
     }
 }
