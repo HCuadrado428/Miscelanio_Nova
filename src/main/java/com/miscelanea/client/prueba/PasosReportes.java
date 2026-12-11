@@ -37,7 +37,8 @@ import static com.miscelanea.client.prueba.PruebaCI.sin;
  * y 2, la foto que su autor borró y «Atender» uno que atiende otro admin. Van en su propia clase y se llaman desde {@link Pasos#definir()}.
  * El jugador de la prueba manda un reporte desde la app Ayuda (con una foto suya); Ana (de mentira) manda otro con foto
  * contra Beto, y al jugador, que es op, le llega el aviso en el chat. Un clic en el aviso abre el panel en ese reporte;
- * desde ahí se atiende y se responde el del jugador, y la respuesta le llega al móvil.
+ * desde ahí lo atiende y lo responde. El suyo no lo puede atender él (es cosa de otro admin): lo responde Carla (otra
+ * admin, de mentira), y la respuesta le llega al móvil.
  */
 final class PasosReportes {
 
@@ -175,9 +176,9 @@ final class PasosReportes {
             pulsar("panel.miscelanea.reportes.atender");
         });
 
-        // el mío: responderlo desde el panel
-        paso("548_panel_respuesta_escrita", 15, () -> reportes().abrirReporte(mio));
-        sin("escribir_respuesta", 5, () -> reportes().escribir("Ya te hemos sacado. A Beto le hemos congelado un rato; si vuelve a pasar, avisa."));
+        // el de Ana, que ya atiende: responderlo desde el panel (el mío no: nadie atiende su propio reporte)
+        paso("548_panel_respuesta_escrita", 15, () -> reportes().abrirReporte(deAna));
+        sin("escribir_respuesta", 5, () -> reportes().escribir("Hemos apagado el fuego y a Beto le hemos congelado un rato; si vuelve a pasar, avisa."));
         paso("549_panel_cerrado", 15, () -> pulsar("panel.miscelanea.reportes.cerrar"));
         paso("550_panel_filtro_cerrados", 15, () -> {
             PruebaCI.comprobar("no se ha cerrado", ReportesCliente.detalle != null && ReportesCliente.detalle.estado() == Reporte.CERRADO);
@@ -187,11 +188,19 @@ final class PasosReportes {
         // la respuesta en el móvil: el cartel y la app
         sin("cerrar_panel", 2, () -> mc.setScreen(null));
         paso("551_respuesta_aviso", 2, () -> enServidor(sp -> {
-            // otra respuesta, ahora que no está el panel delante, para ver el cartel
+            // la respuesta al mío, ahora que no está el panel delante, para ver el cartel: yo no puedo cerrarlo (es mío),
+            // así que lo cierra Carla, otra admin (de mentira; op solo mientras dura esto)
             Reporte r = DatosReportes.de(sp.server).reporte(mio);
-            PruebaCI.comprobar("mi reporte no está cerrado", r != null && r.cerrado());
-            Reportes.reabrir(sp, mio);
-            Reportes.cerrar(sp, mio, "Ya te hemos sacado. A Beto le hemos congelado un rato; si vuelve a pasar, avisa.");
+            PruebaCI.comprobar("mi reporte no sigue abierto", r != null && !r.cerrado());
+            ServerPlayer carla = deMentira(sp, "Carla", 5);
+            java.util.function.Predicate<ServerPlayer> esOp = com.miscelanea.admin.Panel.esOp;
+            com.miscelanea.admin.Panel.esOp = esOp.or(j -> j == carla);
+            try {
+                PruebaCI.comprobar("Carla no puede cerrar mi reporte",
+                        Reportes.cerrar(carla, mio, "Ya te hemos sacado. A Beto le hemos congelado un rato; si vuelve a pasar, avisa."));
+            } finally {
+                com.miscelanea.admin.Panel.esOp = esOp;
+            }
         }));
         paso("552_ayuda_respuesta", 20, () -> {
             PruebaCI.comprobar("no hay número sobre el icono", AyudaCliente.avisos > 0);
