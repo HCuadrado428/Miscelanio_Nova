@@ -60,8 +60,9 @@ import java.util.function.Predicate;
  * {@code camara}, mandar un {@code fotograma} de su cámara de atrás y marcar las perdidas como {@code visto}.
  *
  * <p>Lo que recibe: el {@code estado} de su llamada cada vez que cambia, el {@code fin} con su motivo, unas veces por
- * segundo las {@code caras} de los demás (giro de cabeza, si hablan, lo que llevan en la cabeza y el color de su cielo:
- * con eso su móvil dibuja a cada uno en local, sin vídeo) y los {@code fotograma} de quien tiene la cámara de atrás.
+ * segundo las {@code caras} de los demás (giro de cabeza, si hablan y el color de su cielo; lo que llevan en la cabeza,
+ * solo cuando cambia: con eso su móvil dibuja a cada uno en local, sin vídeo) y los {@code fotograma} de quien tiene la
+ * cámara de atrás.
  * El historial va en sus datos guardados del móvil ({@code h}: lista, la más nueva primero; {@code sin_ver}).
  *
  * <p>De Miscelánea se conservan: el tono de cada contacto y el modo silencio de Ajustes, la cobertura (opcional: por
@@ -857,6 +858,14 @@ public final class Llamadas {
         for (UUID u : new ArrayList<>(l.miembros.keySet())) enviarEstado(s, l, u);
     }
 
+    /**
+     * Si en esa llamada {@code para} sabe de {@code quien}: en una de grupo, de un admin en vanish no se sabe nada (ni
+     * que está, ni su cara), salvo que sea quien llama.
+     */
+    private static boolean sabeDe(Llamada l, ServerPlayer para, UUID quien) {
+        return !l.esGrupo() || quien.equals(para.getUUID()) || quien.equals(l.quien) || Agenda.seVeConectado(para, quien);
+    }
+
     /** El estado de su llamada, como lo ve ese jugador. */
     static void enviarEstado(MinecraftServer s, Llamada l, UUID para) {
         ServerPlayer j = Agenda.conectado(para);
@@ -870,7 +879,7 @@ public final class Llamadas {
         List<EstadoLlamada.Persona> gente = new ArrayList<>();
         for (Llamada.Miembro m : l.miembros.values()) {
             // en una de grupo, de un admin en vanish no se sabe nada (salvo que llame él)
-            if (l.esGrupo() && !m.id.equals(para) && !m.id.equals(l.quien) && !Agenda.seVeConectado(j, m.id)) continue;
+            if (!sabeDe(l, j, m.id)) continue;
             gente.add(new EstadoLlamada.Persona(m.id, m.nombre, m.estado, m.camara, m.silenciado, Voz.conectado(m.id)));
         }
         EstadoLlamada e = new EstadoLlamada(l.id, l.video, l.chat, nombre, l.quien,
@@ -892,21 +901,36 @@ public final class Llamadas {
      * Lo que cada uno de los de dentro necesita para dibujar a los demás sin vídeo: si hablan y, de los que tienen la
      * cámara de delante, el giro de la cabeza, lo que llevan puesto en ella y el color de su cielo. Cada
      * {@link #TICS_CARAS} tics (y en las pruebas, a mano).
+     *
+     * <p>Lo que llevan en la cabeza (una cabeza de jugador pesa lo suyo) no va cada vez: solo cuando cambia, y a quien
+     * aún no lo tiene (el que entra después). Y, como en el estado, en una de grupo no va la cara de un admin en vanish.
      */
     public static void enviarCaras(MinecraftServer s, Llamada l, long ahora) {
         List<Llamada.Miembro> dentro = l.dentro();
         if (dentro.size() < 2) return;
-        List<Cara> caras = new ArrayList<>();
+        Map<Llamada.Miembro, Cara> caras = new LinkedHashMap<>();
         for (Llamada.Miembro m : dentro) {
             ServerPlayer p = Agenda.conectado(m.id);
             if (p == null) continue;
             boolean delante = m.camara == Llamada.CAM_DELANTERA;
-            caras.add(new Cara(m.id, delante ? Mth.wrapDegrees(p.getYHeadRot() - p.yBodyRot) : 0F, delante ? p.getXRot() : 0F,
-                    Voz.habla(m.id, ahora) && !m.silenciado, delante ? casco(p) : ItemStack.EMPTY, delante ? cielo(p) : 0));
+            ItemStack casco = delante ? casco(p) : ItemStack.EMPTY;
+            if (!ItemStack.matches(casco, m.casco)) {
+                m.casco = casco;
+                m.cascoVisto.clear();
+            }
+            caras.put(m, new Cara(m.id, delante ? Mth.wrapDegrees(p.getYHeadRot() - p.yBodyRot) : 0F, delante ? p.getXRot() : 0F,
+                    Voz.habla(m.id, ahora) && !m.silenciado, null, delante ? cielo(p) : 0));
         }
         for (Llamada.Miembro para : dentro) {
             ServerPlayer j = Agenda.conectado(para.id);
-            if (j != null) MovilRed.enviar(j, APP.id(), "caras", b -> b.writeCollection(caras, (x, c) -> c.escribir(x)));
+            if (j == null) continue;
+            List<Cara> suyas = new ArrayList<>();
+            caras.forEach((m, c) -> {
+                if (!sabeDe(l, j, m.id)) return;
+                // el casco, solo la primera vez que le llega el que lleva ahora
+                suyas.add(m.cascoVisto.add(para.id) ? c.conCasco(m.casco) : c);
+            });
+            if (!suyas.isEmpty()) MovilRed.enviar(j, APP.id(), "caras", b -> b.writeCollection(suyas, (x, c) -> c.escribir(x)));
         }
     }
 

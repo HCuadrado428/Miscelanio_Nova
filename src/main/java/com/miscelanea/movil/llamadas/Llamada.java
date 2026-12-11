@@ -1,5 +1,7 @@
 package com.miscelanea.movil.llamadas;
 
+import net.minecraft.world.item.ItemStack;
+
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -29,6 +31,12 @@ public final class Llamada {
         long entro = -1;
         /** El último fotograma de su cámara de atrás que se ha reenviado (para la prueba en el juego). */
         byte[] ultimoFotograma;
+        /**
+         * Lo que llevaba en la cabeza la última vez que se miró (con la cámara de delante) y a quién de la llamada se le
+         * ha mandado ya: en las caras solo viaja cuando cambia, o a quien aún no lo tiene.
+         */
+        ItemStack casco = ItemStack.EMPTY;
+        final Set<UUID> cascoVisto = new HashSet<>();
 
         Miembro(UUID id, String nombre, int estado) {
             this.id = id;
