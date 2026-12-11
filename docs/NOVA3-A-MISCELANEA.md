@@ -435,6 +435,10 @@ con las llamadas.
 - El vanish no necesita nada nuevo: `Llamadas.permitido` usa `Chats.permisoAbrir` y la agenda, que ya enchufó la junta 1.
 - Prueba en el juego: `PasosJunta2` (570 `moviles_llamadas`, 571 `moviles_lecturas_llamadas`).
 
+**Arreglo de paso (es de `nova-panel-2`):** `VistaMoviles.iniciarFotos` guardaba en cada fila un `subList` de
+`ModeracionCliente.FOTOS`; si llegaba otra página antes de rehacer la lista, el juego se cerraba al dibujar
+(`ConcurrentModificationException`, visto en el paso 522 de la prueba en el juego). Ahora cada fila guarda una copia.
+
 **Para volver a fusionar** `nova-movil-3` o `nova-panel-2` cuando cambien: los choques volverán a salir en los mismos
 sitios. Lo que `nova-panel-2` toque del teléfono viejo (`viejo.*`, `historialViejo`, `telefonoViejo`) aquí no existe:
 se pasa a `Llamadas` como arriba.

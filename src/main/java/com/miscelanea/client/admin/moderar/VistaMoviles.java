@@ -359,7 +359,8 @@ public class VistaMoviles extends VistaModeracion {
         List<PanelUi.Fila> filas = new ArrayList<>();
         List<FotoInfo> todas = ModeracionCliente.FOTOS;
         for (int i = 0; i < todas.size(); i += porFila) {
-            List<FotoInfo> trozo = todas.subList(i, Math.min(todas.size(), i + porFila));
+            // una copia: la lista cambia cuando llega otra página, y la fila se puede dibujar antes de rehacerse
+            List<FotoInfo> trozo = List.copyOf(todas.subList(i, Math.min(todas.size(), i + porFila)));
             filas.add(new PanelUi.Fila("f" + i, Component.literal(trozo.size() + ""), (g, fx, fy, fw, fh, mx, my, encima) -> {
                 for (int k = 0; k < trozo.size(); k++) {
                     FotoInfo f = trozo.get(k);
