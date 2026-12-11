@@ -53,6 +53,7 @@ import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiConsumer;
+import java.util.function.BiFunction;
 import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 import java.util.function.LongSupplier;
@@ -1284,16 +1285,90 @@ public class LlamadasPruebas {
         LongSupplier antes = Llamadas.reloj;
         Llamadas.reloj = () -> t[0];
         try {
-            ImportarHistorial.importar(archivo, d);
+            comprobar(ImportarHistorial.importar(archivo, d) == ImportarHistorial.PENDIENTE, "un archivo ilegible no queda pendiente de reintentar");
             comprobar(!ImportarHistorial.hecha(d), "un archivo que no se ha podido leer queda como ya traído");
             comprobar(!d.tiene(ana, Llamadas.APP.id()), "de un archivo ilegible se trae algo");
-            // el archivo ya se puede leer: pasado un rato, se trae
+            // el archivo ya se puede leer, pero no se vuelve a mirar hasta que pase la espera (se pregunta a cada momento)
             Files.copy(bueno, archivo, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-            t[0] += 3_600_000L;
-            comprobar(ImportarHistorial.importar(archivo, d) == 1 && ImportarHistorial.hecha(d), "pasado un rato no se vuelve a intentar");
-            comprobar(d.app(ana, Llamadas.APP.id()).getList("h", 10).size() == 1, "al reintentar no se trae el registro de Ana");
+            t[0] += ImportarHistorial.ESPERA_MS - 1;
+            comprobar(ImportarHistorial.importar(archivo, d) == ImportarHistorial.PENDIENTE && !d.tiene(ana, Llamadas.APP.id()),
+                    "se vuelve a leer el archivo antes de que pase la espera");
+            // lo pendiente se guarda (tras un reinicio se sigue por donde iba) y, pasada la espera, se trae
+            DatosMovil e = DatosMovil.desde(d.save(new CompoundTag()));
+            t[0] += 1;
+            comprobar(ImportarHistorial.importar(archivo, e) == 1 && ImportarHistorial.hecha(e), "pasada la espera no se vuelve a intentar");
+            comprobar(e.app(ana, Llamadas.APP.id()).getList("h", 10).size() == 1, "al reintentar no se trae el registro de Ana");
+            CompoundTag marca = e.general(Llamadas.APP.id()).getCompound("importado");
+            comprobar(marca.getInt("perfiles") == 1 && !marca.getBoolean("roto") && !e.general(Llamadas.APP.id()).contains("importando"),
+                    "la marca no queda bien después del reintento: " + e.general(Llamadas.APP.id()));
+            comprobar(ImportarHistorial.importar(archivo, e) == ImportarHistorial.YA_HECHA, "se trae dos veces");
         } finally {
             Llamadas.reloj = antes;
+        }
+        h.succeed();
+    }
+
+    /** Un archivo que no se deja leer nunca: se intenta unas pocas veces y se deja, con la marca de roto. */
+    @GameTest(template = Pruebas.VACIA)
+    public static void historialDeAntesRotoSeDeja(GameTestHelper h) throws IOException {
+        Path roto = Files.createTempDirectory("miscelanea-llamadas-roto").resolve("miscelanea_movil.dat");
+        Files.write(roto, new byte[]{1, 2, 3});
+        DatosMovil d = DatosMovil.desde(new CompoundTag());
+        long[] t = {95_000_000L};
+        LongSupplier antes = Llamadas.reloj;
+        Llamadas.reloj = () -> t[0];
+        try {
+            for (int i = 1; i < ImportarHistorial.INTENTOS; i++) {
+                comprobar(ImportarHistorial.importar(roto, d) == ImportarHistorial.PENDIENTE && !ImportarHistorial.hecha(d),
+                        "el intento " + i + " no queda pendiente");
+                t[0] += ImportarHistorial.ESPERA_MS;
+            }
+            comprobar(ImportarHistorial.importar(roto, d) == 0 && ImportarHistorial.hecha(d), "al último intento no se deja");
+            comprobar(d.general(Llamadas.APP.id()).getCompound("importado").getBoolean("roto"), "un archivo roto no deja la marca de roto");
+            t[0] += ImportarHistorial.ESPERA_MS;
+            comprobar(ImportarHistorial.importar(roto, d) == ImportarHistorial.YA_HECHA, "después de dejarlo se sigue intentando");
+        } finally {
+            Llamadas.reloj = antes;
+        }
+        h.succeed();
+    }
+
+    /**
+     * Si el registro de un jugador falla a medias, a él no le queda nada (ni medio historial), los demás se traen y no
+     * queda como hecho: al reintentar se trae el suyo y a los demás no se les toca.
+     */
+    @GameTest(template = Pruebas.VACIA)
+    public static void historialDeAntesUnoFallaYSeReintenta(GameTestHelper h) throws IOException {
+        UUID ana = UUID.randomUUID(), beto = UUID.randomUUID();
+        Path archivo = archivoViejo("miscelanea-llamadas-uno-falla",
+                perfilViejo(ana, "Ana", registroViejo(beto, 2000L, 0, 65, false)),
+                perfilViejo(beto, "Beto", registroViejo(ana, 2000L, 1, 65, false), registroViejo(ana, 1000L, 2, 0, false)));
+        DatosMovil d = DatosMovil.desde(new CompoundTag());
+        long[] t = {97_000_000L};
+        LongSupplier antes = Llamadas.reloj;
+        BiFunction<CompoundTag, Map<UUID, String>, ListTag> conversorAntes = ImportarHistorial.conversor;
+        Llamadas.reloj = () -> t[0];
+        ImportarHistorial.conversor = (p, nombres) -> {
+            if (p.getUUID("id").equals(beto)) throw new IllegalStateException("el registro de Beto falla (a propósito, en la prueba)");
+            return conversorAntes.apply(p, nombres);
+        };
+        try {
+            comprobar(ImportarHistorial.importar(archivo, d) == ImportarHistorial.PENDIENTE && !ImportarHistorial.hecha(d),
+                    "con el registro de uno fallado queda como hecho");
+            comprobar(d.app(ana, Llamadas.APP.id()).getList("h", 10).size() == 1, "por el fallo de uno no se trae el de los demás");
+            comprobar(!d.tiene(beto, Llamadas.APP.id()), "a quien le falla le queda algo a medias");
+            // ya no falla: pasada la espera se trae el suyo, y el de Ana (que ya lo tiene) no se toca
+            ImportarHistorial.conversor = conversorAntes;
+            d.app(ana, Llamadas.APP.id()).getList("h", 10).getCompound(0).putString("n", "tocado después");
+            t[0] += ImportarHistorial.ESPERA_MS;
+            comprobar(ImportarHistorial.importar(archivo, d) == 1 && ImportarHistorial.hecha(d), "al reintentar no se trae el que faltaba");
+            comprobar(d.app(beto, Llamadas.APP.id()).getList("h", 10).size() == 2, "el registro de Beto no llega entero");
+            ListTag ha = d.app(ana, Llamadas.APP.id()).getList("h", 10);
+            comprobar(ha.size() == 1 && ha.getCompound(0).getString("n").equals("tocado después"), "al reintentar se pisa el de quien ya lo tenía");
+            comprobar(d.general(Llamadas.APP.id()).getCompound("importado").getInt("perfiles") == 2, "la marca no cuenta a los dos");
+        } finally {
+            Llamadas.reloj = antes;
+            ImportarHistorial.conversor = conversorAntes;
         }
         h.succeed();
     }
